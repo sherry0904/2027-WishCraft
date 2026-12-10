@@ -1,0 +1,195 @@
+@import "tailwindcss";
+
+:root {
+  /* Daylight Illustrated Atlas Palette */
+  --bg-canvas: #f5efe3;
+  --bg-paper: #fcf9f2;
+  --bg-paper-soft: #efe7d6;
+  --bg-card: rgba(252, 249, 242, 0.92);
+  --ink-primary: #2d2a26;
+  --ink-secondary: #686055;
+  --ink-muted: #9a9082;
+  --border-warm: rgba(93, 76, 56, 0.14);
+  --border-strong: rgba(93, 76, 56, 0.24);
+
+  /* Accent Game Colors */
+  --sage: #4f8a6e;
+  --sage-soft: #e3f0e8;
+  --terracotta: #d96b43;
+  --terracotta-soft: #fae8df;
+  --amber: #e59a24;
+  --amber-soft: #fdf3dc;
+  --sky: #4a8db7;
+  --sky-soft: #e2eff8;
+  --plum: #8d6cab;
+  --plum-soft: #efe9f6;
+
+  /* Shadows */
+  --shadow-paper: 0 10px 30px -10px rgba(74, 57, 36, 0.14), 0 2px 6px rgba(74, 57, 36, 0.06);
+  --shadow-float: 0 16px 38px -12px rgba(62, 46, 28, 0.22);
+  --shadow-stamp: 0 4px 0 rgba(74, 57, 36, 0.18);
+}
+
+[data-theme="night"] {
+  /* Cozy Campfire Twilight Palette */
+  --bg-canvas: #191f2e;
+  --bg-paper: #222a3d;
+  --bg-paper-soft: #2b354d;
+  --bg-card: rgba(34, 42, 61, 0.92);
+  --ink-primary: #f6efe2;
+  --ink-secondary: #c1baa9;
+  --ink-muted: #848da3;
+  --border-warm: rgba(246, 239, 226, 0.12);
+  --border-strong: rgba(246, 239, 226, 0.22);
+
+  --sage: #6bc298;
+  --sage-soft: rgba(107, 194, 152, 0.16);
+  --terracotta: #f08a62;
+  --terracotta-soft: rgba(240, 138, 98, 0.18);
+  --amber: #f5b942;
+  --amber-soft: rgba(245, 185, 66, 0.16);
+  --sky: #72b5e0;
+  --sky-soft: rgba(114, 181, 224, 0.16);
+  --plum: #b794dc;
+  --plum-soft: rgba(183, 148, 220, 0.16);
+
+  --shadow-paper: 0 14px 36px -10px rgba(6, 10, 20, 0.55);
+  --shadow-float: 0 20px 44px -12px rgba(4, 8, 16, 0.72);
+  --shadow-stamp: 0 4px 0 rgba(6, 10, 20, 0.45);
+}
+
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg-canvas);
+  color: var(--ink-primary);
+  font-family: 'Zen Maru Gothic', 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+  transition: background-color 0.45s ease, color 0.35s ease;
+  overscroll-behavior-y: none;
+}
+
+.font-display {
+  font-family: 'Fredoka', 'Zen Maru Gothic', sans-serif;
+}
+
+/* Subtle handmade paper grain overlay */
+.paper-grain {
+  background-image:
+    radial-gradient(rgba(120, 96, 68, 0.055) 1px, transparent 0),
+    radial-gradient(rgba(120, 96, 68, 0.035) 1px, transparent 0);
+  background-size: 24px 24px;
+  background-position: 0 0, 12px 12px;
+}
+
+[data-theme="night"] .paper-grain {
+  background-image:
+    radial-gradient(rgba(255, 244, 214, 0.06) 1px, transparent 0),
+    radial-gradient(rgba(255, 244, 214, 0.03) 1px, transparent 0);
+}
+
+/* Tactile storybook card with dimensional depth (non-flat) */
+.atlas-card {
+  background: linear-gradient(180deg, var(--bg-paper) 0%, var(--bg-card) 100%);
+  border: 1.5px solid var(--border-strong);
+  border-bottom-width: 4px;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.72),
+    var(--shadow-paper);
+  backdrop-filter: blur(12px);
+}
+
+[data-theme="night"] .atlas-card {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    var(--shadow-paper);
+}
+
+/* Tactile 3D pressable game button */
+.btn-tactile {
+  border-bottom-width: 4px;
+  border-bottom-color: rgba(45, 34, 22, 0.24);
+  transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.14s ease, filter 0.18s ease;
+  box-shadow: 0 6px 14px -6px rgba(45, 34, 22, 0.28);
+}
+.btn-tactile:active:not(:disabled) {
+  transform: translateY(3px) scale(0.98);
+  border-bottom-width: 1px;
+  box-shadow: 0 2px 4px rgba(45, 34, 22, 0.2);
+}
+
+/* Dimensional map pin shadow */
+.map-pin-3d {
+  box-shadow:
+    0 10px 20px -4px rgba(24, 18, 10, 0.52),
+    0 3px 0 rgba(24, 18, 10, 0.35),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.75);
+}
+
+/* Postcard postage stamp perforation feel */
+.postcard-frame {
+  background: var(--bg-paper);
+  border: 2px solid var(--border-strong);
+  box-shadow: var(--shadow-paper);
+  position: relative;
+}
+
+.stamp-perforated {
+  border: 2px dashed var(--border-strong);
+  background: var(--bg-paper-soft);
+}
+
+/* Gentle floating & bobbing animations for map tokens */
+@keyframes floatSlow {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-5px); }
+}
+
+@keyframes pulseSoft {
+  0%, 100% { transform: scale(1); opacity: 0.9; }
+  50% { transform: scale(1.08); opacity: 1; }
+}
+
+@keyframes stampPop {
+  0% { transform: scale(1.45) rotate(-14deg); opacity: 0; }
+  60% { transform: scale(0.94) rotate(-5deg); opacity: 1; }
+  100% { transform: scale(1) rotate(-6deg); opacity: 1; }
+}
+
+@keyframes twinkle {
+  0%, 100% { opacity: 0.25; transform: scale(0.85); }
+  50% { opacity: 0.95; transform: scale(1.2); }
+}
+
+.animate-float-slow {
+  animation: floatSlow 3.4s ease-in-out infinite;
+}
+
+.animate-float-delayed {
+  animation: floatSlow 3.4s ease-in-out 1.4s infinite;
+}
+
+.animate-pulse-soft {
+  animation: pulseSoft 2.6s ease-in-out infinite;
+}
+
+.animate-stamp-pop {
+  animation: stampPop 0.38s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+.animate-twinkle {
+  animation: twinkle 3.2s ease-in-out infinite;
+}
+
+/* Hide scrollbar cleanly */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}

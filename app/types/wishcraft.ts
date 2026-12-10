@@ -1,0 +1,127 @@
+export type GoalType = 'weight_loss' | 'numeric_up' | 'milestone_only'
+
+export interface BiomeStation {
+  index: number
+  name: string
+  subtitle: string
+  postmarkLabel: string
+  borderAccent: string
+  emoji: string
+  accent: string
+  x: number
+  y: number
+}
+
+export interface StageMilestone {
+  index: number
+  title: string
+  targetLabel: string
+  targetValue: number
+  rewardTitle: string
+  unlocked: boolean
+  unlockedAt?: string
+  celebrated?: boolean
+}
+
+export interface HabitItem {
+  id: string
+  title: string
+  subtitle: string
+  icon: string
+  tier: 'core' | 'bonus'
+  points: number
+  doneToday: boolean
+}
+
+export interface MetricEntry {
+  date: string
+  value: number
+}
+
+export interface TravelerProfile {
+  id: 'A' | 'B'
+  name: string
+  avatarEmoji: string
+  avatarImage: string
+  color: string
+  softColor: string
+  goalTitle: string
+  goalType: GoalType
+  startValue: number
+  targetValue: number
+  currentValue: number
+  unit: string
+  mapProgress: number
+  stepPoints: number
+  starlight: number
+  rechargeUsedThisWeek: number
+  weeklyRechargeQuota: number
+  isRechargingToday: boolean
+  todayRechargeNote?: string
+  todayMood?: string
+  stages: StageMilestone[]
+  habits: HabitItem[]
+  metricLogs: MetricEntry[]
+}
+
+export type CouponStatus = 'unused' | 'requested' | 'fulfilled' | 'verified'
+
+export interface PostcardItem {
+  id: string
+  fromId: 'A' | 'B'
+  toId: 'A' | 'B'
+  stationIndex: number
+  stationName: string
+  postmarkLabel: string
+  stampEmoji: string
+  theme: 'terracotta' | 'sage' | 'sky' | 'amber' | 'plum'
+  message: string
+  couponTitle?: string
+  couponStatus?: CouponStatus
+  couponVerifiedAt?: string
+  createdAt: string
+  read: boolean
+}
+
+export interface DailyQuestionRecord {
+  id: string
+  date: string
+  prompt: string
+  answers: {
+    A?: string
+    B?: string
+  }
+  answeredAt?: {
+    A?: string
+    B?: string
+  }
+}
+
+export interface DailyChallengeRecord {
+  id: string
+  date: string
+  prompt: string
+  acceptedBy: ('A' | 'B')[]
+  submissions: {
+    A?: { note: string; photoDataUrl?: string; doneAt: string }
+    B?: { note: string; photoDataUrl?: string; doneAt: string }
+  }
+}
+
+export interface SpaceInfo {
+  name: string
+  inviteCode: string
+  sharedWish: string
+}
+
+export interface WishPoolItem {
+  id: string
+  authorId: 'A' | 'B'
+  scope: 'together' | 'personal'
+  title: string
+  note?: string
+  resonatedBy: ('A' | 'B')[]
+  fulfilled: boolean
+  fulfilledAt?: string
+  createdAt: string
+}

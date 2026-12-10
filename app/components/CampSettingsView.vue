@@ -1,0 +1,489 @@
+<template>
+  <div class="space-y-4">
+    <!-- 頂部分頁：個人資料 ｜ 雙人目標後台 ｜ 配對與系統 -->
+    <div class="grid grid-cols-3 gap-1.5 rounded-2xl bg-[var(--bg-paper-soft)] p-1 border border-[var(--border-warm)]">
+      <button
+        v-for="t in settingsTabs"
+        :key="t.key"
+        type="button"
+        class="rounded-xl py-2 text-xs font-bold cursor-pointer transition-colors"
+        :class="
+          section === t.key
+            ? 'bg-[var(--ink-primary)] text-[var(--bg-paper)]'
+            : 'text-[var(--ink-secondary)]'
+        "
+        @click="section = t.key"
+      >
+        {{ t.label }}
+      </button>
+    </div>
+
+    <!-- ============ 分頁 1：個人資料與頭像編輯 ============ -->
+    <div v-if="section === 'profile'" class="atlas-card rounded-3xl p-5 space-y-4">
+      <div>
+        <h2 class="text-base font-black text-[var(--ink-primary)]">個人資料與頭像</h2>
+        <p class="text-[11px] text-[var(--ink-secondary)] mt-0.5">
+          隨時更換暱稱、上傳自己的照片頭像或調整代表色。
+        </p>
+      </div>
+
+      <div class="flex flex-col items-center gap-3 py-1">
+        <div class="relative">
+          <img
+            :src="profileForm.avatarImage"
+            alt="個人頭像"
+            class="h-22 w-22 rounded-full object-cover border-[3px] shadow-md"
+            :style="{ borderColor: profileForm.color }"
+          />
+          <label
+            class="absolute -bottom-1 -right-1 flex h-8 w-8 items-center justify-center rounded-full bg-[var(--ink-primary)] text-[var(--bg-paper)] shadow cursor-pointer"
+            title="從相簿上傳自訂頭像"
+          >
+            <Camera class="h-4 w-4" />
+            <input type="file" accept="image/*" class="hidden" @change="onUploadProfileAvatar" />
+          </label>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button
+            v-for="preset in avatarPresets"
+            :key="preset.src"
+            type="button"
+            class="flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold border cursor-pointer"
+            :class="
+              profileForm.avatarImage === preset.src
+                ? 'bg-[var(--bg-paper-soft)] border-[var(--ink-primary)] text-[var(--ink-primary)]'
+                : 'border-[var(--border-warm)] text-[var(--ink-secondary)]'
+            "
+            @click="profileForm.avatarImage = preset.src"
+          >
+            <img :src="preset.src" :alt="preset.label" class="h-5 w-5 rounded-full object-cover" />
+            <span>{{ preset.label }}</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-bold text-[var(--ink-secondary)] mb-1">我的顯示名稱</label>
+          <input
+            v-model="profileForm.name"
+            type="text"
+            maxlength="12"
+            class="w-full rounded-xl bg-[var(--bg-paper-soft)] border border-[var(--border-strong)] px-3.5 py-2.5 text-xs font-bold text-[var(--ink-primary)]"
+          />
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-[var(--ink-secondary)] mb-1.5">代表色</label>
+          <div class="flex items-center gap-2.5">
+            <button
+              v-for="c in colorPalette"
+              :key="c"
+              type="button"
+              class="h-8 w-8 rounded-full cursor-pointer border-2 transition-transform"
+              :class="profileForm.color === c ? 'scale-110 border-[var(--ink-primary)]' : 'border-transparent'"
+              :style="{ backgroundColor: c }"
+              @click="profileForm.color = c"
+            />
+          </div>
+        </div>
+      </div>
+
+      <button
+        type="button"
+        class="btn-tactile w-full inline-flex items-center justify-center gap-1.5 rounded-2xl bg-[var(--sage)] py-3 text-xs font-bold text-white cursor-pointer"
+        @click="saveProfile"
+      >
+        <Save class="h-3.5 w-3.5" />
+        <span>儲存個人資料</span>
+      </button>
+    </div>
+
+    <!-- ============ 分頁 2：雙人目標管理後台 ============ -->
+    <div v-else-if="section === 'goals'" class="atlas-card rounded-3xl p-5 space-y-4">
+      <div>
+        <h2 class="text-base font-black text-[var(--ink-primary)]">雙人目標管理後台</h2>
+        <p class="text-[11px] text-[var(--ink-secondary)] mt-0.5">
+          隨時切換編輯自己或對方的目標類型、5 階段條件與犒賞。
+        </p>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <button
+          v-for="pid in (['A', 'B'] as const)"
+          :key="pid"
+          type="button"
+          class="flex items-center justify-center gap-2 rounded-2xl py-2.5 px-3 text-xs font-bold border cursor-pointer transition-all"
+          :class="
+            editingTargetId === pid
+              ? 'bg-[var(--ink-primary)] border-[var(--ink-primary)] text-[var(--bg-paper)]'
+              : 'bg-[var(--bg-paper)] border-[var(--border-warm)] text-[var(--ink-secondary)]'
+          "
+          @click="loadFormFor(pid)"
+        >
+          <img :src="travelers[pid].avatarImage" :alt="travelers[pid].name" class="h-5 w-5 rounded-full object-cover" />
+          <span>編輯 {{ travelers[pid].name }}</span>
+        </button>
+      </div>
+
+      <div class="space-y-3 rounded-2xl bg-[var(--bg-paper-soft)] p-4 border border-[var(--border-warm)]">
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-[11px] font-bold text-[var(--ink-secondary)] mb-1">旅伴暱稱</label>
+            <input
+              v-model="adminForm.name"
+              type="text"
+              class="w-full rounded-xl bg-[var(--bg-paper)] border border-[var(--border-warm)] px-3 py-2 text-xs text-[var(--ink-primary)]"
+            />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-[var(--ink-secondary)] mb-1">目標類型</label>
+            <select
+              v-model="adminForm.goalType"
+              class="w-full rounded-xl bg-[var(--bg-paper)] border border-[var(--border-warm)] px-2.5 py-2 text-xs text-[var(--ink-primary)]"
+            >
+              <option value="weight_loss">數值遞減（如減重）</option>
+              <option value="numeric_up">數值累積（如慢跑/存錢）</option>
+              <option value="milestone_only">純階段事件（手動插旗）</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-bold text-[var(--ink-secondary)] mb-1">年度目標名稱</label>
+          <input
+            v-model="adminForm.goalTitle"
+            type="text"
+            class="w-full rounded-xl bg-[var(--bg-paper)] border border-[var(--border-warm)] px-3 py-2 text-xs text-[var(--ink-primary)]"
+          />
+        </div>
+
+        <div v-if="adminForm.goalType !== 'milestone_only'" class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="block text-[11px] font-bold text-[var(--ink-secondary)] mb-1">起點</label>
+            <input v-model.number="adminForm.startValue" type="number" step="0.1" class="w-full rounded-xl bg-[var(--bg-paper)] border border-[var(--border-warm)] px-2.5 py-2 text-xs" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-[var(--ink-secondary)] mb-1">終點</label>
+            <input v-model.number="adminForm.targetValue" type="number" step="0.1" class="w-full rounded-xl bg-[var(--bg-paper)] border border-[var(--border-warm)] px-2.5 py-2 text-xs" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-[var(--ink-secondary)] mb-1">單位</label>
+            <input v-model="adminForm.unit" type="text" class="w-full rounded-xl bg-[var(--bg-paper)] border border-[var(--border-warm)] px-2.5 py-2 text-xs" />
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 pt-1">
+          <label class="text-[11px] font-bold text-[var(--ink-secondary)]">每週充電日額度（次／週）</label>
+          <input
+            v-model.number="adminForm.weeklyRechargeQuota"
+            type="number"
+            min="0"
+            max="7"
+            class="w-16 rounded-xl bg-[var(--bg-paper)] border border-[var(--border-warm)] px-2 py-1 text-center text-xs font-bold"
+          />
+        </div>
+      </div>
+
+      <div class="space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-[var(--ink-primary)]">5 階段里程碑與犒賞</span>
+          <label v-if="adminForm.goalType !== 'milestone_only'" class="inline-flex items-center gap-1.5 text-[11px] text-[var(--ink-secondary)] cursor-pointer">
+            <input v-model="autoRecalcStages" type="checkbox" />
+            <span>依起終點自動均分</span>
+          </label>
+        </div>
+
+        <div
+          v-for="st in adminForm.stages"
+          :key="st.index"
+          class="rounded-2xl bg-[var(--bg-paper-soft)] p-3 border border-[var(--border-warm)] space-y-1.5"
+        >
+          <div class="grid grid-cols-2 gap-2">
+            <input
+              v-model="st.title"
+              type="text"
+              :placeholder="`第 ${st.index} 站名稱`"
+              class="rounded-lg bg-[var(--bg-paper)] border border-[var(--border-warm)] px-2.5 py-1.5 text-xs font-bold"
+            />
+            <input
+              v-model="st.targetLabel"
+              type="text"
+              :disabled="autoRecalcStages && adminForm.goalType !== 'milestone_only'"
+              placeholder="達成條件"
+              class="rounded-lg bg-[var(--bg-paper)] border border-[var(--border-warm)] px-2.5 py-1.5 text-xs disabled:opacity-55"
+            />
+          </div>
+          <input
+            v-model="st.rewardTitle"
+            type="text"
+            placeholder="破關犒賞"
+            class="w-full rounded-lg bg-[var(--bg-paper)] border border-[var(--border-warm)] px-2.5 py-1.5 text-xs"
+          />
+        </div>
+      </div>
+
+      <button
+        type="button"
+        class="btn-tactile w-full inline-flex items-center justify-center gap-1.5 rounded-2xl bg-[var(--sage)] py-3 text-xs font-bold text-white cursor-pointer"
+        @click="saveAdminForm"
+      >
+        <Save class="h-3.5 w-3.5" />
+        <span>儲存 {{ adminForm.name }} 的目標設定</span>
+      </button>
+    </div>
+
+    <!-- ============ 分頁 3：配對、登入與測試工具 ============ -->
+    <template v-else>
+      <div class="atlas-card rounded-3xl p-5">
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <h3 class="text-sm font-black text-[var(--ink-primary)]">雙人配對碼與帳號</h3>
+          <span
+            class="rounded-full px-2.5 py-0.5 text-[10px] font-bold"
+            :class="isConfigured ? 'bg-[var(--sage-soft)] text-[var(--sage)]' : 'bg-[var(--bg-paper-soft)] text-[var(--ink-secondary)]'"
+          >
+            {{ isConfigured ? 'Supabase 已連線' : '本機體驗模式' }}
+          </span>
+        </div>
+
+        <div class="rounded-2xl bg-[var(--bg-paper-soft)] p-3.5 border border-[var(--border-warm)] flex items-center justify-between gap-3 mb-3">
+          <div>
+            <div class="text-[11px] text-[var(--ink-muted)]">專屬 6 碼邀請碼</div>
+            <div class="font-display text-xl font-bold tracking-widest text-[var(--ink-primary)] mt-0.5">
+              {{ space.inviteCode }}
+            </div>
+          </div>
+          <button
+            type="button"
+            class="inline-flex items-center gap-1.5 rounded-xl bg-[var(--ink-primary)] px-3 py-2 text-xs font-bold text-[var(--bg-paper)] cursor-pointer"
+            @click="copyInviteCode"
+          >
+            <Copy class="h-3.5 w-3.5" />
+            <span>複製</span>
+          </button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            class="inline-flex items-center justify-center gap-1.5 rounded-2xl bg-[var(--bg-paper)] border border-[var(--border-strong)] py-2.5 px-3 text-xs font-bold text-[var(--ink-primary)] cursor-pointer"
+            @click="handleGoogleLogin"
+          >
+            <LogIn class="h-3.5 w-3.5" />
+            <span>Google 登入</span>
+          </button>
+          <button
+            type="button"
+            class="inline-flex items-center justify-center gap-1.5 rounded-2xl bg-[var(--bg-paper-soft)] border border-[var(--border-warm)] py-2.5 px-3 text-xs font-bold text-[var(--ink-secondary)] cursor-pointer"
+            @click="switchDemoPlayer"
+          >
+            <ArrowLeftRight class="h-3.5 w-3.5" />
+            <span>切換視角（{{ me.name }}）</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="atlas-card rounded-3xl p-5 space-y-3">
+        <div>
+          <label class="block text-xs font-bold text-[var(--ink-primary)] mb-1.5">地圖視覺風格</label>
+          <div class="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              class="rounded-xl py-2 px-3 text-xs font-bold border cursor-pointer transition-colors"
+              :class="
+                mapStyle === 'fresh'
+                  ? 'bg-[var(--ink-primary)] text-[var(--bg-paper)] border-[var(--ink-primary)]'
+                  : 'bg-[var(--bg-paper-soft)] text-[var(--ink-secondary)] border-[var(--border-warm)]'
+              "
+              @click="mapStyle = 'fresh'"
+            >
+              明亮現代 3D 微縮
+            </button>
+            <button
+              type="button"
+              class="rounded-xl py-2 px-3 text-xs font-bold border cursor-pointer transition-colors"
+              :class="
+                mapStyle === 'storybook'
+                  ? 'bg-[var(--ink-primary)] text-[var(--bg-paper)] border-[var(--ink-primary)]'
+                  : 'bg-[var(--bg-paper-soft)] text-[var(--ink-secondary)] border-[var(--border-warm)]'
+              "
+              @click="mapStyle = 'storybook'"
+            >
+              經典繪本手繪
+            </button>
+          </div>
+        </div>
+
+        <label class="block text-xs font-bold text-[var(--ink-primary)]">2027 兩人共同終點心願</label>
+        <input
+          v-model="space.sharedWish"
+          type="text"
+          class="w-full rounded-xl bg-[var(--bg-paper-soft)] border border-[var(--border-warm)] px-3.5 py-2.5 text-xs text-[var(--ink-primary)]"
+        />
+
+        <div class="flex flex-wrap items-center gap-4 pt-2 border-t border-[var(--border-warm)]">
+          <button
+            type="button"
+            class="inline-flex items-center gap-1 text-xs font-bold text-[var(--ink-primary)] hover:underline cursor-pointer"
+            @click="reopenOnboarding"
+          >
+            <Sparkles class="h-3.5 w-3.5" />
+            <span>重新體驗初次設定</span>
+          </button>
+          <button
+            type="button"
+            class="inline-flex items-center gap-1 text-xs font-bold text-[var(--sage)] hover:underline cursor-pointer"
+            @click="previewStageCelebration"
+          >
+            <Award class="h-3.5 w-3.5" />
+            <span>預覽階段抵達卡</span>
+          </button>
+          <button
+            type="button"
+            class="inline-flex items-center gap-1 text-xs font-medium text-[var(--ink-muted)] hover:text-[var(--terracotta)] cursor-pointer"
+            @click="resetDemoData"
+          >
+            <RotateCcw class="h-3.5 w-3.5" />
+            <span>重置示範資料</span>
+          </button>
+        </div>
+      </div>
+    </template>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { reactive, ref, watch } from 'vue'
+import { ArrowLeftRight, Award, Camera, Copy, LogIn, RotateCcw, Save, Sparkles } from 'lucide-vue-next'
+import { useSupabaseClient } from '~/composables/useSupabaseClient'
+import { useWishcraftStore } from '~/composables/useWishcraftStore'
+import { compressImageToWebP } from '~/utils/imageCompress'
+import type { GoalType, StageMilestone } from '~/types/wishcraft'
+
+const { client, isConfigured } = useSupabaseClient()
+const {
+  space,
+  me,
+  mapStyle,
+  travelers,
+  showToast,
+  switchDemoPlayer,
+  resetDemoData,
+  updateTravelerAdmin,
+  updateMyProfile,
+  previewStageCelebration,
+  reopenOnboarding
+} = useWishcraftStore()
+
+const section = ref<'profile' | 'goals' | 'space'>('profile')
+const settingsTabs = [
+  { key: 'profile' as const, label: '個人資料' },
+  { key: 'goals' as const, label: '雙人目標' },
+  { key: 'space' as const, label: '配對設定' }
+]
+
+const avatarPresets = [
+  { label: '狐狸旅人', src: '/images/avatar-a.jpg' },
+  { label: '小熊旅人', src: '/images/avatar-b.jpg' }
+]
+const colorPalette = ['#d96b43', '#4f8a6e', '#4a8db7', '#e59a24', '#8d6cab']
+
+const profileForm = reactive({
+  name: me.value.name,
+  avatarImage: me.value.avatarImage,
+  color: me.value.color
+})
+
+watch(me, val => {
+  profileForm.name = val.name
+  profileForm.avatarImage = val.avatarImage
+  profileForm.color = val.color
+})
+
+async function onUploadProfileAvatar(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  if (!file) return
+  try {
+    profileForm.avatarImage = await compressImageToWebP(file, 400, 0.82)
+    showToast('已選取新頭像，記得點下方儲存')
+  } catch {
+    showToast('頭像讀取失敗，請換一張試試')
+  } finally {
+    input.value = ''
+  }
+}
+
+function saveProfile() {
+  updateMyProfile({ ...profileForm })
+}
+
+const editingTargetId = ref<'A' | 'B'>('A')
+const autoRecalcStages = ref(false)
+
+const adminForm = reactive<{
+  name: string
+  goalTitle: string
+  goalType: GoalType
+  startValue: number
+  targetValue: number
+  unit: string
+  weeklyRechargeQuota: number
+  stages: StageMilestone[]
+}>({
+  name: '',
+  goalTitle: '',
+  goalType: 'weight_loss',
+  startValue: 68,
+  targetValue: 58,
+  unit: 'kg',
+  weeklyRechargeQuota: 2,
+  stages: []
+})
+
+function loadFormFor(pid: 'A' | 'B') {
+  editingTargetId.value = pid
+  const t = travelers.value[pid]
+  adminForm.name = t.name
+  adminForm.goalTitle = t.goalTitle
+  adminForm.goalType = t.goalType
+  adminForm.startValue = t.startValue
+  adminForm.targetValue = t.targetValue
+  adminForm.unit = t.unit
+  adminForm.weeklyRechargeQuota = t.weeklyRechargeQuota
+  adminForm.stages = t.stages.map(s => ({ ...s }))
+  autoRecalcStages.value = false
+}
+
+loadFormFor('A')
+
+function saveAdminForm() {
+  updateTravelerAdmin(editingTargetId.value, {
+    ...adminForm,
+    autoRecalcStages: autoRecalcStages.value
+  })
+  loadFormFor(editingTargetId.value)
+}
+
+async function copyInviteCode() {
+  if (!import.meta.client) return
+  try {
+    await navigator.clipboard.writeText(space.value.inviteCode)
+    showToast(`已複製邀請碼 ${space.value.inviteCode}`)
+  } catch {
+    showToast(`邀請碼：${space.value.inviteCode}`)
+  }
+}
+
+async function handleGoogleLogin() {
+  if (!isConfigured || !client) {
+    showToast('目前為本機體驗模式，於 .env 設定 Supabase 金鑰後即可啟用 Google 登入')
+    return
+  }
+  await client.auth.signInWithOAuth({
+    provider: 'google',
+    options: { redirectTo: window.location.origin }
+  })
+}
+</script>

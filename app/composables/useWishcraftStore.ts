@@ -1,0 +1,1118 @@
+import { ref, computed, watch } from 'vue'
+import confetti from 'canvas-confetti'
+import type {
+  BiomeStation,
+  DailyChallengeRecord,
+  DailyQuestionRecord,
+  GoalType,
+  MetricEntry,
+  PostcardItem,
+  SpaceInfo,
+  StageMilestone,
+  TravelerProfile,
+  WishPoolItem
+} from '~/types/wishcraft'
+
+export const BIOME_STATIONS: BiomeStation[] = [
+  {
+    index: 0,
+    name: '草原起點營地',
+    subtitle: '出發！溫柔對待自己的第一天',
+    postmarkLabel: 'CAMP 00 · 草原郵戳',
+    borderAccent: '#4f8a6e',
+    emoji: '⛺',
+    accent: '#4f8a6e',
+    x: 24,
+    y: 86
+  },
+  {
+    index: 1,
+    name: '晨露森林站',
+    subtitle: '第 1 階段 · 建立舒服的節奏',
+    postmarkLabel: 'ST.01 · 晨霧松林郵戳',
+    borderAccent: '#5b9a72',
+    emoji: '🌲',
+    accent: '#5b9a72',
+    x: 70,
+    y: 79
+  },
+  {
+    index: 2,
+    name: '溪畔木屋站',
+    subtitle: '第 2 階段 · 身體開始覺得輕盈',
+    postmarkLabel: 'ST.02 · 溪橋木屋郵戳',
+    borderAccent: '#4a8db7',
+    emoji: '🏡',
+    accent: '#4a8db7',
+    x: 22,
+    y: 55
+  },
+  {
+    index: 3,
+    name: '霧林溫泉站',
+    subtitle: '第 3 階段 · 突破停滯、穩穩前進',
+    postmarkLabel: 'ST.03 · 秘境溫泉郵戳',
+    borderAccent: '#d96b43',
+    emoji: '♨️',
+    accent: '#d96b43',
+    x: 79,
+    y: 39
+  },
+  {
+    index: 4,
+    name: '星空營火站',
+    subtitle: '第 4 階段 · 習慣已經變成日常',
+    postmarkLabel: 'ST.04 · 星空營火郵戳',
+    borderAccent: '#e59a24',
+    emoji: '🔥',
+    accent: '#e59a24',
+    x: 23,
+    y: 28
+  },
+  {
+    index: 5,
+    name: '2027 榮耀山頂',
+    subtitle: '終點站 · 一起實現年度大心願',
+    postmarkLabel: 'SUMMIT · 雪頂榮耀郵戳',
+    borderAccent: '#8d6cab',
+    emoji: '🏔️',
+    accent: '#8d6cab',
+    x: 56,
+    y: 12
+  }
+]
+
+const DAILY_QUESTIONS_POOL = [
+  '如果我們突然獲得一筆只能在 48 小時內花完、而且只能用在兩個人身上的旅遊基金，你會怎麼規劃這兩天？',
+  '如果未來不用為錢工作，你最想保留現在生活中哪一個習慣或小日常？',
+  '猜猜看：對方最近一個月裡，覺得最被療癒或最開心的一個小瞬間是什麼？',
+  '如果可以瞬間學會對方身上的一個個性優點，你最想借走哪一個？',
+  '你覺得「過得很幸福的一天」裡，最不可或缺的三個小元素是什麼？',
+  '如果我們明天醒來突然在一個無人島，只能各帶兩樣東西，你會帶什麼？'
+]
+
+const DAILY_CHALLENGES_POOL = [
+  '拍一張「今天身邊最像一張臉的物品」傳上來，看看誰找的最搞笑！',
+  '今天挑一個瞬間，用 10 秒稱讚對方一件平常沒說出口的小優點。',
+  '找一條平常沒走過的巷子散步 10 分鐘，拍一張路上覺得可愛的角落！',
+  '拍一張今天你覺得最療癒的食物或飲料照片，幫它取一個超浮誇的菜單名字。',
+  '兩個人今天各自幫對方取一個「本日限定搞笑稱號」，看對方反應！'
+]
+
+function getRecentDate(daysAgo: number): string {
+  const d = new Date()
+  d.setDate(d.getDate() - daysAgo)
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${y}-${m}-${day}`
+}
+
+function getDailySeedIndex(dateStr: string, poolLen: number): number {
+  let hash = 0
+  for (let i = 0; i < dateStr.length; i++) {
+    hash = (hash * 31 + dateStr.charCodeAt(i)) % 100000
+  }
+  return hash % poolLen
+}
+
+function createTodayQuestion(dateStr: string): DailyQuestionRecord {
+  const idx = getDailySeedIndex(dateStr, DAILY_QUESTIONS_POOL.length)
+  return {
+    id: `dq-${dateStr}`,
+    date: dateStr,
+    prompt: DAILY_QUESTIONS_POOL[idx],
+    answers: {}
+  }
+}
+
+function createTodayChallenge(dateStr: string): DailyChallengeRecord {
+  const idx = getDailySeedIndex(dateStr + 'c', DAILY_CHALLENGES_POOL.length)
+  return {
+    id: `dc-${dateStr}`,
+    date: dateStr,
+    prompt: DAILY_CHALLENGES_POOL[idx],
+    acceptedBy: [],
+    submissions: {}
+  }
+}
+
+function createInitialState() {
+  const today = getRecentDate(0)
+  const todayQ = createTodayQuestion(today)
+  todayQ.answers.B = '第一天直接訂一間看得到海景又有私人湯屋的飯店，什麼行程都不排只吃當地料理；第二天睡到自然醒逛手作小店！'
+  todayQ.answeredAt = { B: today }
+
+  const todayC = createTodayChallenge(today)
+
+  return {
+    space: {
+      name: '2027 雙人旅途地圖',
+      inviteCode: 'WC2027',
+      sharedWish: '一起去日本來一趟不趕行程的溫泉美食小旅行'
+    } as SpaceInfo,
+    travelers: {
+      A: {
+        id: 'A',
+        name: '萱',
+        avatarEmoji: '🦊',
+        avatarImage: '/images/avatar-a.jpg',
+        color: '#d96b43',
+        softColor: 'rgba(217, 107, 67, 0.14)',
+        goalTitle: '不委屈自己・輕盈瘦下 10 公斤',
+        goalType: 'weight_loss',
+        startValue: 68.0,
+        targetValue: 58.0,
+        currentValue: 65.4,
+        unit: 'kg',
+        mapProgress: 29,
+        stepPoints: 145,
+        starlight: 120,
+        rechargeUsedThisWeek: 0,
+        weeklyRechargeQuota: 2,
+        isRechargingToday: false,
+        todayMood: '😌',
+        stages: [
+          { index: 1, title: '輕盈熱身', targetLabel: '-2kg', targetValue: 66.0, rewardTitle: '買一件喜歡的居家服', unlocked: true, unlockedAt: getRecentDate(5), celebrated: true },
+          { index: 2, title: '穩定節奏', targetLabel: '-4kg', targetValue: 64.0, rewardTitle: '週末挑一間質感早午餐約會', unlocked: false, celebrated: false },
+          { index: 3, title: '突破高原', targetLabel: '-6kg', targetValue: 62.0, rewardTitle: '去泡湯＋全身放鬆按摩', unlocked: false, celebrated: false },
+          { index: 4, title: '習慣成形', targetLabel: '-8kg', targetValue: 60.0, rewardTitle: '挑一雙新的好走運動鞋', unlocked: false, celebrated: false },
+          { index: 5, title: '榮耀山頂', targetLabel: '-10kg', targetValue: 58.0, rewardTitle: '一起拍組好看的紀念寫真！', unlocked: false, celebrated: false }
+        ],
+        habits: [
+          { id: 'a-water', title: '喝水 1800ml', subtitle: '保底微習慣 · 順順補充水分', icon: '💧', tier: 'core', points: 10, doneToday: true },
+          { id: 'a-veggie', title: '至少一餐有滿滿蔬菜', subtitle: '保底微習慣 · 用加法滋養身體', icon: '🥗', tier: 'core', points: 10, doneToday: true },
+          { id: 'a-walk', title: '飯後散步或伸展 10 分鐘', subtitle: '保底微習慣 · 輕鬆不流汗也可以', icon: '🌿', tier: 'core', points: 10, doneToday: false },
+          { id: 'a-workout', title: '有氧或肌力運動 25 分鐘', subtitle: '狀態好加分 · 沒做完全不扣分', icon: '✨', tier: 'bonus', points: 15, doneToday: false }
+        ],
+        metricLogs: [
+          { date: getRecentDate(11), value: 68.0 },
+          { date: getRecentDate(10), value: 67.7 },
+          { date: getRecentDate(9), value: 67.9 },
+          { date: getRecentDate(8), value: 67.3 },
+          { date: getRecentDate(7), value: 67.0 },
+          { date: getRecentDate(6), value: 66.8 },
+          { date: getRecentDate(5), value: 66.1 },
+          { date: getRecentDate(4), value: 66.4 },
+          { date: getRecentDate(3), value: 65.9 },
+          { date: getRecentDate(2), value: 65.7 },
+          { date: getRecentDate(1), value: 65.5 },
+          { date: getRecentDate(0), value: 65.4 }
+        ]
+      },
+      B: {
+        id: 'B',
+        name: '至',
+        avatarEmoji: '🐻',
+        avatarImage: '/images/avatar-b.jpg',
+        color: '#4a8db7',
+        softColor: 'rgba(74, 141, 183, 0.14)',
+        goalTitle: '2027 累積慢跑 300 公里',
+        goalType: 'numeric_up',
+        startValue: 0,
+        targetValue: 300,
+        currentValue: 118,
+        unit: 'km',
+        mapProgress: 41,
+        stepPoints: 210,
+        starlight: 160,
+        rechargeUsedThisWeek: 1,
+        weeklyRechargeQuota: 2,
+        isRechargingToday: false,
+        todayMood: '🔥',
+        stages: [
+          { index: 1, title: '暖身起步', targetLabel: '60km', targetValue: 60, rewardTitle: '換一雙新的運動襪', unlocked: true, unlockedAt: getRecentDate(14), celebrated: true },
+          { index: 2, title: '越跑越順', targetLabel: '120km', targetValue: 120, rewardTitle: '週末無罪惡感拉麵大餐', unlocked: false, celebrated: false },
+          { index: 3, title: '半程達標', targetLabel: '180km', targetValue: 180, rewardTitle: '解鎖一件機能運動上衣', unlocked: false, celebrated: false },
+          { index: 4, title: '耐力覺醒', targetLabel: '240km', targetValue: 240, rewardTitle: '報名一場好玩的主題路跑', unlocked: false, celebrated: false },
+          { index: 5, title: '300K 完賽', targetLabel: '300km', targetValue: 300, rewardTitle: '雙人慶功溫泉旅！', unlocked: false, celebrated: false }
+        ],
+        habits: [
+          { id: 'b-water', title: '喝水 2000ml', subtitle: '保底微習慣 · 保持專注力', icon: '💧', tier: 'core', points: 10, doneToday: true },
+          { id: 'b-sleep', title: '12 點前放下手機', subtitle: '保底微習慣 · 好好睡覺才有體力', icon: '🌙', tier: 'core', points: 10, doneToday: true },
+          { id: 'b-run', title: '輕鬆跑 3～5 公里', subtitle: '狀態好加分 · 累了改快走也行', icon: '🏃', tier: 'bonus', points: 15, doneToday: true }
+        ],
+        metricLogs: [
+          { date: getRecentDate(7), value: 96 },
+          { date: getRecentDate(5), value: 102 },
+          { date: getRecentDate(3), value: 109 },
+          { date: getRecentDate(1), value: 114 },
+          { date: getRecentDate(0), value: 118 }
+        ]
+      }
+    } as Record<'A' | 'B', TravelerProfile>,
+    postcards: [
+      {
+        id: 'pc-1',
+        fromId: 'B',
+        toId: 'A',
+        stationIndex: 2,
+        stationName: '溪畔木屋站',
+        postmarkLabel: 'ST.02 · 溪橋木屋郵戳',
+        stampEmoji: '🌲',
+        theme: 'sky',
+        message: '看到你已經穩定通過第 1 站 -2kg 了超厲害！我先在前面的溪畔木屋幫你生好營火，慢慢走完全沒關係，週末想吃什麼我請客 💛',
+        couponTitle: '週末無負擔質感早午餐招待券',
+        couponStatus: 'unused',
+        createdAt: getRecentDate(2),
+        read: false
+      },
+      {
+        id: 'pc-2',
+        fromId: 'A',
+        toId: 'B',
+        stationIndex: 1,
+        stationName: '晨露森林站',
+        postmarkLabel: 'ST.01 · 晨霧松林郵戳',
+        stampEmoji: '🔥',
+        theme: 'sage',
+        message: '你也跑太快了吧快破 120 公里了！記得跑完要好好拉筋喔，幫你送上一張肩頸放鬆券 ✨',
+        couponTitle: '15 分鐘專屬肩頸按摩券',
+        couponStatus: 'verified',
+        couponVerifiedAt: getRecentDate(3),
+        createdAt: getRecentDate(4),
+        read: true
+      }
+    ] as PostcardItem[],
+    // 只有「有人互動過」的問答與挑戰才會收進 savedQuestions / savedChallenges！
+    todayQuestion: todayQ,
+    todayChallenge: todayC,
+    hasOpenedTodayOrb: false,
+    savedQuestions: [
+      {
+        id: 'dq-past-1',
+        date: getRecentDate(3),
+        prompt: '你覺得「過得很幸福的一天」裡，最不可或缺的三個小元素是什麼？',
+        answers: {
+          A: '睡飽不被鬧鐘吵醒、吃到熱呼呼的喜歡料理、晚上有人可以一起散步講廢話。',
+          B: '早上有好喝的咖啡、下午沒有急事可以專心做喜歡的事、晚上跟喜歡的人一起吃飯！'
+        },
+        answeredAt: {
+          A: getRecentDate(3),
+          B: getRecentDate(2)
+        }
+      }
+    ] as DailyQuestionRecord[],
+    savedChallenges: [] as DailyChallengeRecord[],
+    wishPool: [
+      {
+        id: 'w-1',
+        authorId: 'A',
+        scope: 'together',
+        title: '假日找一間看得到海的咖啡廳放空一下午',
+        note: '不趕行程，單純喝咖啡看海聊天',
+        resonatedBy: ['A', 'B'],
+        fulfilled: false,
+        createdAt: getRecentDate(3)
+      },
+      {
+        id: 'w-2',
+        authorId: 'B',
+        scope: 'together',
+        title: '去吃一直想試的那家手工拉麵',
+        resonatedBy: ['B'],
+        fulfilled: false,
+        createdAt: getRecentDate(1)
+      }
+    ] as WishPoolItem[]
+  }
+}
+
+const STORAGE_KEY = 'wishcraft_2027_state_v5'
+
+const activeTab = ref<'map' | 'postcards' | 'journey' | 'settings'>('map')
+const activePlayerId = ref<'A' | 'B'>('A')
+const theme = ref<'day' | 'night'>('day')
+const mapStyle = ref<'fresh' | 'storybook'>('fresh')
+const toastMessage = ref<string>('')
+const initialized = ref(false)
+const hasCompletedOnboarding = ref<boolean>(false)
+
+const initData = createInitialState()
+const space = ref<SpaceInfo>(initData.space)
+const travelers = ref<Record<'A' | 'B', TravelerProfile>>(initData.travelers)
+const postcards = ref<PostcardItem[]>(initData.postcards)
+const todayQuestion = ref<DailyQuestionRecord>(initData.todayQuestion)
+const todayChallenge = ref<DailyChallengeRecord>(initData.todayChallenge)
+const hasOpenedTodayOrb = ref<boolean>(initData.hasOpenedTodayOrb)
+const savedQuestions = ref<DailyQuestionRecord[]>(initData.savedQuestions)
+const savedChallenges = ref<DailyChallengeRecord[]>(initData.savedChallenges)
+const wishPool = ref<WishPoolItem[]>(initData.wishPool)
+
+let toastTimer: ReturnType<typeof setTimeout> | null = null
+
+export function calculateMovingAverage(logs: MetricEntry[], windowSize = 7): { date: string; raw: number; avg: number }[] {
+  const sorted = [...logs].sort((a, b) => a.date.localeCompare(b.date))
+  return sorted.map((entry, idx) => {
+    const start = Math.max(0, idx - windowSize + 1)
+    const slice = sorted.slice(start, idx + 1)
+    const avg = slice.reduce((acc, cur) => acc + cur.value, 0) / slice.length
+    return {
+      date: entry.date,
+      raw: entry.value,
+      avg: Math.round(avg * 100) / 100
+    }
+  })
+}
+
+export function getStationIndexFromProgress(progress: number): number {
+  if (progress >= 99) return 5
+  return Math.min(4, Math.floor(progress / 20))
+}
+
+export function useWishcraftStore() {
+  if (import.meta.client && !initialized.value) {
+    initialized.value = true
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY)
+      if (saved) {
+        const parsed = JSON.parse(saved)
+        if (parsed.space) space.value = parsed.space
+        if (parsed.travelers) travelers.value = parsed.travelers
+        if (parsed.postcards) postcards.value = parsed.postcards
+        if (parsed.savedQuestions) savedQuestions.value = parsed.savedQuestions
+        if (parsed.savedChallenges) savedChallenges.value = parsed.savedChallenges
+        if (parsed.wishPool) wishPool.value = parsed.wishPool
+        if (parsed.theme === 'day' || parsed.theme === 'night') theme.value = parsed.theme
+        if (parsed.mapStyle === 'fresh' || parsed.mapStyle === 'storybook') mapStyle.value = parsed.mapStyle
+        if (parsed.activePlayerId === 'A' || parsed.activePlayerId === 'B') activePlayerId.value = parsed.activePlayerId
+        if (typeof parsed.hasCompletedOnboarding === 'boolean') {
+          hasCompletedOnboarding.value = parsed.hasCompletedOnboarding
+        }
+
+        const today = getRecentDate(0)
+        // 跨日自動規則：如果昨天的問答／挑戰有人參與過，就留進 saved 列表；都沒動過就直接略過換新題！
+        if (parsed.todayQuestion && parsed.todayQuestion.date === today) {
+          todayQuestion.value = parsed.todayQuestion
+          hasOpenedTodayOrb.value = Boolean(parsed.hasOpenedTodayOrb)
+        } else {
+          if (parsed.todayQuestion && (parsed.todayQuestion.answers?.A || parsed.todayQuestion.answers?.B)) {
+            if (!savedQuestions.value.some(q => q.id === parsed.todayQuestion.id)) {
+              savedQuestions.value.unshift(parsed.todayQuestion)
+            }
+          }
+          todayQuestion.value = createTodayQuestion(today)
+          hasOpenedTodayOrb.value = false
+        }
+
+        if (parsed.todayChallenge && parsed.todayChallenge.date === today) {
+          todayChallenge.value = parsed.todayChallenge
+        } else {
+          if (
+            parsed.todayChallenge &&
+            (parsed.todayChallenge.acceptedBy?.length > 0 ||
+              parsed.todayChallenge.submissions?.A ||
+              parsed.todayChallenge.submissions?.B)
+          ) {
+            if (!savedChallenges.value.some(c => c.id === parsed.todayChallenge.id)) {
+              savedChallenges.value.unshift(parsed.todayChallenge)
+            }
+          }
+          todayChallenge.value = createTodayChallenge(today)
+        }
+      }
+    } catch {
+      // Ignore corrupt local state
+    }
+
+    document.documentElement.setAttribute('data-theme', theme.value)
+
+    watch(
+      [space, travelers, postcards, todayQuestion, todayChallenge, hasOpenedTodayOrb, savedQuestions, savedChallenges, wishPool, theme, mapStyle, activePlayerId, hasCompletedOnboarding],
+      () => {
+        try {
+          localStorage.setItem(
+            STORAGE_KEY,
+            JSON.stringify({
+              space: space.value,
+              travelers: travelers.value,
+              postcards: postcards.value,
+              todayQuestion: todayQuestion.value,
+              todayChallenge: todayChallenge.value,
+              hasOpenedTodayOrb: hasOpenedTodayOrb.value,
+              savedQuestions: savedQuestions.value,
+              savedChallenges: savedChallenges.value,
+              wishPool: wishPool.value,
+              theme: theme.value,
+              mapStyle: mapStyle.value,
+              activePlayerId: activePlayerId.value,
+              hasCompletedOnboarding: hasCompletedOnboarding.value
+            })
+          )
+        } catch {
+          // Ignore quota errors
+        }
+      },
+      { deep: true }
+    )
+  }
+
+  const me = computed(() => travelers.value[activePlayerId.value])
+  const partner = computed(() => travelers.value[activePlayerId.value === 'A' ? 'B' : 'A'])
+
+  // 進行中的支線（跨日也保留！只要有人互動但尚未雙方完成）
+  const pendingQuestions = computed(() => {
+    const all = [todayQuestion.value, ...savedQuestions.value].filter(
+      (q, i, arr) => arr.findIndex(x => x.id === q.id) === i
+    )
+    return all.filter(q => {
+      const hasA = Boolean(q.answers.A)
+      const hasB = Boolean(q.answers.B)
+      return (hasA || hasB) && !(hasA && hasB)
+    })
+  })
+
+  const completedQuestions = computed(() => {
+    const all = [todayQuestion.value, ...savedQuestions.value].filter(
+      (q, i, arr) => arr.findIndex(x => x.id === q.id) === i
+    )
+    return all.filter(q => Boolean(q.answers.A) && Boolean(q.answers.B))
+  })
+
+  const pendingChallenges = computed(() => {
+    const all = [todayChallenge.value, ...savedChallenges.value].filter(
+      (c, i, arr) => arr.findIndex(x => x.id === c.id) === i
+    )
+    return all.filter(c => {
+      const engaged = c.acceptedBy.length > 0 || Boolean(c.submissions.A) || Boolean(c.submissions.B)
+      const bothDone = Boolean(c.submissions.A) && Boolean(c.submissions.B)
+      return engaged && !bothDone
+    })
+  })
+
+  const completedChallenges = computed(() => {
+    const all = [todayChallenge.value, ...savedChallenges.value].filter(
+      (c, i, arr) => arr.findIndex(x => x.id === c.id) === i
+    )
+    return all.filter(c => Boolean(c.submissions.A) && Boolean(c.submissions.B))
+  })
+
+  // 等待「我」回應的支線數量（用來顯示在懸浮球上）
+  const waitingForMeSideQuestCount = computed(() => {
+    const qWait = pendingQuestions.value.filter(q => !q.answers[activePlayerId.value]).length
+    const cWait = pendingChallenges.value.filter(c => !c.submissions[activePlayerId.value]).length
+    return qWait + cWait
+  })
+
+  const unreadPostcardCount = computed(() => {
+    const postcardAlerts = postcards.value.filter(
+      p =>
+        (p.toId === activePlayerId.value && !p.read) ||
+        (p.fromId === activePlayerId.value && p.couponStatus === 'requested') ||
+        (p.toId === activePlayerId.value && p.couponStatus === 'fulfilled')
+    ).length
+    return postcardAlerts + waitingForMeSideQuestCount.value
+  })
+
+  const progressGap = computed(() => Math.round(me.value.mapProgress - partner.value.mapProgress))
+  const isPartnerBehind = computed(() => partner.value.mapProgress < me.value.mapProgress - 3)
+  const isMeBehind = computed(() => me.value.mapProgress < partner.value.mapProgress - 3)
+
+  const isCoopCampfireLit = computed(() => {
+    const meActive = me.value.isRechargingToday || me.value.habits.some(h => h.doneToday)
+    const partnerActive = partner.value.isRechargingToday || partner.value.habits.some(h => h.doneToday)
+    return meActive && partnerActive
+  })
+
+  // 本週旅途週報摘要數據
+  const weeklySummary = computed(() => {
+    const myMa = calculateMovingAverage(me.value.metricLogs, 7)
+    const latest = myMa.length ? myMa[myMa.length - 1].avg : me.value.currentValue
+    const weekAgo = myMa.length >= 7 ? myMa[myMa.length - 7].avg : (myMa[0]?.avg ?? me.value.startValue)
+    const delta = Math.round((latest - weekAgo) * 100) / 100
+
+    const myDoneHabits = me.value.habits.filter(h => h.doneToday).length
+    const partnerDoneHabits = partner.value.habits.filter(h => h.doneToday).length
+
+    return {
+      myDelta: delta,
+      myDeltaLabel:
+        me.value.goalType === 'milestone_only'
+          ? `已解鎖 ${me.value.stages.filter(s => s.unlocked).length} / 5 站`
+          : `${delta > 0 ? '+' : ''}${delta} ${me.value.unit}`,
+      myDoneHabits,
+      myTotalHabits: me.value.habits.length,
+      partnerDoneHabits,
+      partnerTotalHabits: partner.value.habits.length,
+      postcardsThisWeek: postcards.value.length,
+      completedSideQuests: completedQuestions.value.length + completedChallenges.value.length,
+      rechargeLeft: Math.max(0, me.value.weeklyRechargeQuota - me.value.rechargeUsedThisWeek)
+    }
+  })
+
+  function showToast(msg: string) {
+    toastMessage.value = msg
+    if (toastTimer) clearTimeout(toastTimer)
+    toastTimer = setTimeout(() => {
+      toastMessage.value = ''
+    }, 3400)
+  }
+
+  function fireWarmConfetti() {
+    if (!import.meta.client) return
+    confetti({
+      particleCount: 55,
+      spread: 68,
+      origin: { y: 0.72 },
+      colors: ['#d96b43', '#4f8a6e', '#e59a24', '#4a8db7', '#f6efe2']
+    })
+  }
+
+  function notifyPartnerBg(title: string, body: string) {
+    if (!import.meta.client) return
+    $fetch('/api/notify/partner', {
+      method: 'POST',
+      body: { title, body }
+    }).catch(() => {})
+  }
+
+  // 尚未展示過慶賀的已達標站點（支援從 LINE 達標後，下次開網頁只跳一次質感紀念卡）
+  const pendingCelebrationStage = computed(() =>
+    me.value.stages.find(st => st.unlocked && !st.celebrated) || null
+  )
+
+  function dismissStageCelebration(shouldNotifyPartner: boolean) {
+    const st = pendingCelebrationStage.value
+    if (!st) return
+    st.celebrated = true
+    if (shouldNotifyPartner) {
+      const biome = BIOME_STATIONS[st.index]
+      showToast(`已向 ${partner.value.name} 報喜：抵達【${biome?.name || st.title}】`)
+      notifyPartnerBg(
+        `${me.value.name} 已抵達【${biome?.name || st.title}】`,
+        `完成第 ${st.index} 階段目標（${st.targetLabel}），一起為這段累積留念。`
+      )
+    }
+  }
+
+  function previewStageCelebration() {
+    const nextStage = me.value.stages.find(st => !st.unlocked) || me.value.stages[0]
+    if (!nextStage) return
+    nextStage.unlocked = true
+    nextStage.unlockedAt = nextStage.unlockedAt || getRecentDate(0)
+    nextStage.celebrated = false
+    recomputeMapProgress(me.value)
+  }
+
+  function recomputeMapProgress(t: TravelerProfile) {
+    let goalPct = 0
+    if (t.goalType === 'milestone_only') {
+      const doneStages = t.stages.filter(s => s.unlocked).length
+      goalPct = (doneStages / Math.max(1, t.stages.length)) * 100
+    } else {
+      const ma = calculateMovingAverage(t.metricLogs)
+      const latestAvg = ma.length ? ma[ma.length - 1].avg : t.currentValue
+      if (t.goalType === 'weight_loss') {
+        const totalDrop = Math.max(0.1, t.startValue - t.targetValue)
+        goalPct = Math.max(0, Math.min(100, ((t.startValue - latestAvg) / totalDrop) * 100))
+      } else {
+        const totalGain = Math.max(0.1, t.targetValue - t.startValue)
+        goalPct = Math.max(0, Math.min(100, ((latestAvg - t.startValue) / totalGain) * 100))
+      }
+
+      let newlyUnlocked: string | null = null
+      for (const st of t.stages) {
+        const hit =
+          t.goalType === 'weight_loss'
+            ? latestAvg <= st.targetValue
+            : latestAvg >= st.targetValue
+        if (hit && !st.unlocked) {
+          st.unlocked = true
+          st.unlockedAt = getRecentDate(0)
+          st.celebrated = false
+          newlyUnlocked = st.title
+        }
+      }
+      const stepBonus = Math.min(18, (t.stepPoints / 300) * 18)
+      t.mapProgress = Math.max(2, Math.min(100, Math.round(goalPct * 0.85 + stepBonus)))
+      return newlyUnlocked
+    }
+
+    const stepBonus = Math.min(18, (t.stepPoints / 300) * 18)
+    t.mapProgress = Math.max(2, Math.min(100, Math.round(goalPct * 0.85 + stepBonus)))
+    return null
+  }
+
+  function toggleHabit(habitId: string) {
+    const t = me.value
+    const habit = t.habits.find(h => h.id === habitId)
+    if (!habit) return
+
+    habit.doneToday = !habit.doneToday
+    if (habit.doneToday) {
+      t.stepPoints += habit.points
+      recomputeMapProgress(t)
+      const allCoreDone = t.habits.filter(h => h.tier === 'core').every(h => h.doneToday)
+      if (allCoreDone) {
+        showToast(`${t.name} 今天的保底微習慣全部完成了，地圖往前推進一步`)
+      } else {
+        showToast(`已完成「${habit.title}」`)
+      }
+    } else {
+      t.stepPoints = Math.max(0, t.stepPoints - habit.points)
+      recomputeMapProgress(t)
+    }
+  }
+
+  function activateRechargeDay(note: string) {
+    const t = me.value
+    if (t.isRechargingToday) return
+    if (t.rechargeUsedThisWeek >= t.weeklyRechargeQuota) {
+      showToast('本週的快樂充電日額度已用完，下週一會自動補滿 💛')
+      return
+    }
+    t.isRechargingToday = true
+    t.rechargeUsedThisWeek += 1
+    t.todayRechargeNote = note.trim() || '好好休息、不委屈自己！'
+    t.todayMood = '🫖'
+    showToast(`🫖 已啟動今日充電日：「${t.todayRechargeNote}」，已通知 ${partner.value.name}`)
+    notifyPartnerBg(`🫖 ${t.name} 今天啟動了快樂充電日`, `今日寵愛自己：${t.todayRechargeNote}`)
+  }
+
+  function logMetric(value: number, customDate?: string) {
+    if (!Number.isFinite(value) || value <= 0) return
+    const t = me.value
+    const targetDate = customDate || getRecentDate(0)
+    const existing = t.metricLogs.find(m => m.date === targetDate)
+    if (existing) {
+      existing.value = value
+    } else {
+      t.metricLogs.push({ date: targetDate, value })
+      t.metricLogs.sort((a, b) => a.date.localeCompare(b.date))
+    }
+    const latestEntry = t.metricLogs[t.metricLogs.length - 1]
+    if (latestEntry) t.currentValue = latestEntry.value
+    if (!customDate) t.starlight += 10
+    const unlockedStage = recomputeMapProgress(t)
+    if (!unlockedStage) {
+      showToast(`已記錄 ${targetDate}：${value} ${t.unit}`)
+    }
+  }
+
+  function toggleStageManual(travelerId: 'A' | 'B', stageIndex: number) {
+    const t = travelers.value[travelerId]
+    const st = t.stages.find(s => s.index === stageIndex)
+    if (!st) return
+    st.unlocked = !st.unlocked
+    st.unlockedAt = st.unlocked ? getRecentDate(0) : undefined
+    st.celebrated = st.unlocked ? false : true
+    recomputeMapProgress(t)
+  }
+
+  function sendPostcard(payload: {
+    message: string
+    stampEmoji: string
+    theme: PostcardItem['theme']
+    couponTitle?: string
+  }) {
+    const sender = me.value
+    const receiver = partner.value
+    const stationIdx = getStationIndexFromProgress(sender.mapProgress)
+    const station = BIOME_STATIONS[stationIdx] || BIOME_STATIONS[0]
+
+    const card: PostcardItem = {
+      id: `pc-${Date.now()}`,
+      fromId: sender.id,
+      toId: receiver.id,
+      stationIndex: station.index,
+      stationName: station.name,
+      postmarkLabel: station.postmarkLabel,
+      stampEmoji: payload.stampEmoji,
+      theme: payload.theme,
+      message: payload.message.trim(),
+      couponTitle: payload.couponTitle?.trim() || undefined,
+      couponStatus: payload.couponTitle?.trim() ? 'unused' : undefined,
+      createdAt: getRecentDate(0),
+      read: false
+    }
+
+    postcards.value.unshift(card)
+    sender.starlight += 15
+    receiver.stepPoints += 5
+    recomputeMapProgress(receiver)
+
+    fireWarmConfetti()
+    showToast(`💌 已蓋上【${station.postmarkLabel}】寄給 ${receiver.name}！`)
+    notifyPartnerBg(`💌 ${sender.name} 從【${station.name}】寄了一張明信片給你！`, card.message.slice(0, 60))
+  }
+
+  function markPostcardRead(id: string) {
+    const card = postcards.value.find(p => p.id === id)
+    if (card) card.read = true
+  }
+
+  function requestCouponRedeem(id: string) {
+    const card = postcards.value.find(p => p.id === id)
+    if (!card || !card.couponTitle) return
+    card.couponStatus = 'requested'
+    showToast(`🔔 已召喚 ${travelers.value[card.fromId].name} 兌現「${card.couponTitle}」！`)
+    notifyPartnerBg(`🔔 ${me.value.name} 正在使用小券！`, `快去現實中幫對方兌現【${card.couponTitle}】`)
+  }
+
+  function fulfillCouponRedeem(id: string) {
+    const card = postcards.value.find(p => p.id === id)
+    if (!card || !card.couponTitle) return
+    card.couponStatus = 'fulfilled'
+    showToast(`✅ 已回報完成兌現！等待 ${travelers.value[card.toId].name} 驗收蓋章`)
+    notifyPartnerBg(`✅ ${me.value.name} 已完成兌現【${card.couponTitle}】！`, '快進來點「驗收蓋章」收進紀念冊')
+  }
+
+  function verifyCouponRedeem(id: string) {
+    const card = postcards.value.find(p => p.id === id)
+    if (!card || !card.couponTitle) return
+    card.couponStatus = 'verified'
+    card.couponVerifiedAt = getRecentDate(0)
+    fireWarmConfetti()
+    showToast('🎉 已蓋上「已實現」紀念章！')
+  }
+
+  function markTodayOrbOpened() {
+    hasOpenedTodayOrb.value = true
+  }
+
+  // 回答今日或進行中的問答（只有答過才會進紀念冊，未答的跨日自動略過）
+  function answerDailyQuestion(questionId: string, answer: string) {
+    if (!answer.trim()) return
+    const target =
+      todayQuestion.value.id === questionId
+        ? todayQuestion.value
+        : savedQuestions.value.find(q => q.id === questionId)
+    if (!target) return
+
+    target.answers[activePlayerId.value] = answer.trim()
+    if (!target.answeredAt) target.answeredAt = {}
+    target.answeredAt[activePlayerId.value] = getRecentDate(0)
+    me.value.stepPoints += 10
+    me.value.starlight += 15
+    recomputeMapProgress(me.value)
+
+    const bothAnswered = Boolean(target.answers.A) && Boolean(target.answers.B)
+    if (bothAnswered) {
+      fireWarmConfetti()
+      showToast(`🔓 雙方都作答完成！已解鎖 ${partner.value.name} 的回答並收入紀念冊`)
+    } else {
+      showToast(`🔥 已送出回答並保留至「進行中」，等待 ${partner.value.name} 解鎖！`)
+      notifyPartnerBg(`🔥 ${me.value.name} 回答了今日營火問答！`, `「${target.prompt.slice(0, 32)}…」快來答題解鎖`)
+    }
+  }
+
+  // 接受今日小挑戰（只要 1 人按下接受，就會保留在進行中等雙方完成）
+  function acceptDailyChallenge(challengeId: string) {
+    const target =
+      todayChallenge.value.id === challengeId
+        ? todayChallenge.value
+        : savedChallenges.value.find(c => c.id === challengeId)
+    if (!target) return
+    if (!target.acceptedBy.includes(activePlayerId.value)) {
+      target.acceptedBy.push(activePlayerId.value)
+      showToast(`⚡ 已接下今日小挑戰！已保留到進行中並邀請 ${partner.value.name}`)
+      notifyPartnerBg(`⚡ ${me.value.name} 接下了今日搞笑小挑戰！`, target.prompt.slice(0, 48))
+    }
+  }
+
+  // 提交小挑戰成果（支援文字＋壓縮後 WebP 照片）
+  function submitDailyChallenge(challengeId: string, note: string, photoDataUrl?: string) {
+    if (!note.trim() && !photoDataUrl) return
+    const target =
+      todayChallenge.value.id === challengeId
+        ? todayChallenge.value
+        : savedChallenges.value.find(c => c.id === challengeId)
+    if (!target) return
+
+    if (!target.acceptedBy.includes(activePlayerId.value)) {
+      target.acceptedBy.push(activePlayerId.value)
+    }
+    target.submissions[activePlayerId.value] = {
+      note: note.trim() || '完成今日小挑戰！',
+      photoDataUrl,
+      doneAt: getRecentDate(0)
+    }
+    me.value.stepPoints += 12
+    me.value.starlight += 20
+    recomputeMapProgress(me.value)
+
+    const bothDone = Boolean(target.submissions.A) && Boolean(target.submissions.B)
+    if (bothDone) {
+      fireWarmConfetti()
+      showToast('🎉 兩人皆完成小挑戰！已永久收進紀念冊')
+    } else {
+      showToast(`📸 已上傳你的挑戰紀錄！保留在進行中等待 ${partner.value.name} 完成`)
+      notifyPartnerBg(`📸 ${me.value.name} 完成了今日小挑戰！`, '快來看看對方傳了什麼並接力完成')
+    }
+  }
+
+  function updateTravelerAdmin(
+    travelerId: 'A' | 'B',
+    payload: {
+      name: string
+      goalTitle: string
+      goalType: GoalType
+      startValue: number
+      targetValue: number
+      unit: string
+      weeklyRechargeQuota: number
+      stages: StageMilestone[]
+      autoRecalcStages?: boolean
+    }
+  ) {
+    const t = travelers.value[travelerId]
+    t.name = payload.name.trim() || t.name
+    t.goalTitle = payload.goalTitle.trim() || t.goalTitle
+    t.goalType = payload.goalType
+    t.startValue = payload.startValue
+    t.targetValue = payload.targetValue
+    t.unit = payload.unit.trim() || t.unit
+    t.weeklyRechargeQuota = Math.max(0, Math.min(7, payload.weeklyRechargeQuota))
+
+    if (payload.autoRecalcStages && payload.goalType !== 'milestone_only') {
+      const diff = (t.targetValue - t.startValue) / 5
+      t.stages = payload.stages.map((st, idx) => {
+        const stepVal = Math.round((t.startValue + diff * (idx + 1)) * 10) / 10
+        const delta = Math.round((stepVal - t.startValue) * 10) / 10
+        return {
+          ...st,
+          targetValue: stepVal,
+          targetLabel: t.goalType === 'weight_loss' ? `${delta}${t.unit}` : `${stepVal}${t.unit}`
+        }
+      })
+    } else {
+      t.stages = payload.stages.map(st => ({ ...st }))
+    }
+
+    recomputeMapProgress(t)
+    showToast(`🛠️ 已更新 ${t.name} 的 2027 目標與 5 階段設定！`)
+  }
+
+  function addHabit(payload: { title: string; subtitle: string; icon: string; tier: 'core' | 'bonus' }) {
+    const t = me.value
+    t.habits.push({
+      id: `${t.id.toLowerCase()}-${Date.now()}`,
+      title: payload.title.trim(),
+      subtitle: payload.subtitle.trim() || (payload.tier === 'core' ? '保底微習慣' : '狀態好加分'),
+      icon: payload.icon || '🌱',
+      tier: payload.tier,
+      points: payload.tier === 'core' ? 10 : 15,
+      doneToday: false
+    })
+    showToast(`🌱 已新增微習慣「${payload.title}」`)
+  }
+
+  function removeHabit(habitId: string) {
+    me.value.habits = me.value.habits.filter(h => h.id !== habitId)
+  }
+
+  function toggleTheme() {
+    theme.value = theme.value === 'day' ? 'night' : 'day'
+    if (import.meta.client) {
+      document.documentElement.setAttribute('data-theme', theme.value)
+    }
+  }
+
+  function switchDemoPlayer() {
+    activePlayerId.value = activePlayerId.value === 'A' ? 'B' : 'A'
+    showToast(`已切換視角為：${me.value.name}`)
+  }
+
+  function updateMyProfile(payload: { name: string; avatarImage: string; color: string }) {
+    const t = me.value
+    t.name = payload.name.trim() || t.name
+    t.avatarImage = payload.avatarImage || t.avatarImage
+    t.color = payload.color || t.color
+    t.softColor = `${t.color}24`
+    showToast('已更新個人資料與頭像')
+  }
+
+  function addWishToPool(payload: { title: string; note?: string; scope: 'together' | 'personal' }) {
+    if (!payload.title.trim()) return
+    wishPool.value.unshift({
+      id: `w-${Date.now()}`,
+      authorId: activePlayerId.value,
+      scope: payload.scope,
+      title: payload.title.trim(),
+      note: payload.note?.trim() || undefined,
+      resonatedBy: [activePlayerId.value],
+      fulfilled: false,
+      createdAt: getRecentDate(0)
+    })
+    showToast('已把心願丟進許願池')
+    notifyPartnerBg(`${me.value.name} 在許願池丟了一個新心願`, payload.title.trim())
+  }
+
+  function toggleWishResonate(wishId: string) {
+    const item = wishPool.value.find(w => w.id === wishId)
+    if (!item) return
+    if (item.resonatedBy.includes(activePlayerId.value)) {
+      item.resonatedBy = item.resonatedBy.filter(id => id !== activePlayerId.value)
+    } else {
+      item.resonatedBy.push(activePlayerId.value)
+      showToast('已對這個心願按下「我也想」')
+    }
+  }
+
+  function toggleWishFulfilled(wishId: string) {
+    const item = wishPool.value.find(w => w.id === wishId)
+    if (!item) return
+    item.fulfilled = !item.fulfilled
+    item.fulfilledAt = item.fulfilled ? getRecentDate(0) : undefined
+    if (item.fulfilled) {
+      showToast(`已實現心願「${item.title}」`)
+    }
+  }
+
+  function removeWish(wishId: string) {
+    wishPool.value = wishPool.value.filter(w => w.id !== wishId)
+  }
+
+  function completeOnboarding(payload?: {
+    name: string
+    avatarImage: string
+    color: string
+    goalTitle: string
+    goalType: GoalType
+    startValue: number
+    targetValue: number
+    unit: string
+    customMilestoneTitles?: string[]
+    sharedWish: string
+    selectedHabits: { title: string; subtitle: string; tier: 'core' | 'bonus' }[]
+  }) {
+    if (payload) {
+      const t = me.value
+      t.name = payload.name.trim() || t.name
+      t.avatarImage = payload.avatarImage || t.avatarImage
+      t.color = payload.color || t.color
+      t.softColor = `${t.color}24`
+      t.goalTitle = payload.goalTitle.trim() || t.goalTitle
+      t.goalType = payload.goalType
+      t.startValue = payload.startValue
+      t.targetValue = payload.targetValue
+      t.currentValue = payload.startValue
+      t.unit = payload.unit.trim() || t.unit
+      t.stepPoints = 0
+      t.metricLogs = [{ date: getRecentDate(0), value: payload.startValue }]
+
+      if (payload.goalType === 'milestone_only' && payload.customMilestoneTitles?.length === 5) {
+        t.stages = t.stages.map((st, idx) => {
+          const label = payload.customMilestoneTitles?.[idx]?.trim() || `階段 ${idx + 1}`
+          return {
+            ...st,
+            title: label,
+            targetLabel: label,
+            unlocked: false,
+            celebrated: false
+          }
+        })
+      } else if (payload.goalType !== 'milestone_only') {
+        const diff = (t.targetValue - t.startValue) / 5
+        t.stages = t.stages.map((st, idx) => {
+          const stepVal = Math.round((t.startValue + diff * (idx + 1)) * 10) / 10
+          const delta = Math.round((stepVal - t.startValue) * 10) / 10
+          return {
+            ...st,
+            targetValue: stepVal,
+            targetLabel: t.goalType === 'weight_loss' ? `${delta}${t.unit}` : `${stepVal}${t.unit}`,
+            unlocked: false,
+            celebrated: false
+          }
+        })
+      }
+
+      if (payload.selectedHabits.length > 0) {
+        t.habits = payload.selectedHabits.map((h, i) => ({
+          id: `${t.id.toLowerCase()}-init-${i}-${Date.now()}`,
+          title: h.title,
+          subtitle: h.subtitle,
+          icon: '',
+          tier: h.tier,
+          points: h.tier === 'core' ? 10 : 15,
+          doneToday: false
+        }))
+      }
+
+      if (payload.sharedWish.trim()) {
+        space.value.sharedWish = payload.sharedWish.trim()
+      }
+      recomputeMapProgress(t)
+    }
+    hasCompletedOnboarding.value = true
+    showToast(`歡迎啟程，${me.value.name}！`)
+  }
+
+  function reopenOnboarding() {
+    hasCompletedOnboarding.value = false
+  }
+
+  function resetDemoData() {
+    const fresh = createInitialState()
+    space.value = fresh.space
+    travelers.value = fresh.travelers
+    postcards.value = fresh.postcards
+    todayQuestion.value = fresh.todayQuestion
+    todayChallenge.value = fresh.todayChallenge
+    hasOpenedTodayOrb.value = false
+    savedQuestions.value = fresh.savedQuestions
+    savedChallenges.value = fresh.savedChallenges
+    wishPool.value = fresh.wishPool
+    hasCompletedOnboarding.value = true
+    showToast('已重置示範旅途資料')
+  }
+
+  return {
+    activeTab,
+    activePlayerId,
+    theme,
+    mapStyle,
+    toastMessage,
+    hasCompletedOnboarding,
+    space,
+    travelers,
+    postcards,
+    todayQuestion,
+    todayChallenge,
+    hasOpenedTodayOrb,
+    pendingQuestions,
+    completedQuestions,
+    pendingChallenges,
+    completedChallenges,
+    wishPool,
+    waitingForMeSideQuestCount,
+    weeklySummary,
+    pendingCelebrationStage,
+    dismissStageCelebration,
+    previewStageCelebration,
+    me,
+    partner,
+    unreadPostcardCount,
+    progressGap,
+    isPartnerBehind,
+    isMeBehind,
+    isCoopCampfireLit,
+    showToast,
+    toggleHabit,
+    activateRechargeDay,
+    logMetric,
+    toggleStageManual,
+    sendPostcard,
+    markPostcardRead,
+    requestCouponRedeem,
+    fulfillCouponRedeem,
+    verifyCouponRedeem,
+    markTodayOrbOpened,
+    answerDailyQuestion,
+    acceptDailyChallenge,
+    submitDailyChallenge,
+    addWishToPool,
+    toggleWishResonate,
+    toggleWishFulfilled,
+    removeWish,
+    updateTravelerAdmin,
+    updateMyProfile,
+    completeOnboarding,
+    reopenOnboarding,
+    addHabit,
+    removeHabit,
+    toggleTheme,
+    switchDemoPlayer,
+    resetDemoData
+  }
+}

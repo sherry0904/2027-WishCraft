@@ -1,0 +1,339 @@
+<template>
+  <div class="relative h-[100dvh] w-full overflow-hidden bg-[#191f2e]">
+    <!-- 全域輕提示 -->
+    <Transition
+      enter-active-class="transition duration-300 ease-out"
+      enter-from-class="opacity-0 -translate-y-4"
+      enter-to-class="opacity-100 translate-y-0"
+      leave-active-class="transition duration-200 ease-in"
+      leave-from-class="opacity-100 translate-y-0"
+      leave-to-class="opacity-0 -translate-y-3"
+    >
+      <div
+        v-if="toastMessage"
+        class="fixed top-20 left-1/2 -translate-x-1/2 z-50 w-[88%] max-w-sm rounded-2xl bg-[#181a20]/92 backdrop-blur-md text-[#f8f3e8] px-4 py-2.5 text-xs font-bold shadow-xl text-center border border-white/15"
+      >
+        {{ toastMessage }}
+      </div>
+    </Transition>
+
+    <!-- 100% 滿版沉浸冒險地圖（整個螢幕就是世界，無堆疊卡片） -->
+    <JourneyMapCanvas
+      @open-cheer="isPostcardModalOpen = true"
+      @open-partner="activeSheet = 'partner'"
+      @open-passport="activeSheet = 'passport'"
+    />
+
+    <!-- 頂部手遊浮動 HUD：雙人進度狀態條 ＋ 極簡工具鈕 -->
+    <header class="pointer-events-none fixed inset-x-0 top-0 z-30 mx-auto max-w-[540px] px-3 pt-3">
+      <div class="flex items-start justify-between gap-2">
+        <!-- 左上：我的狀態 HUD（點擊開啟今日打卡抽屜） -->
+        <button
+          type="button"
+          class="pointer-events-auto flex items-center gap-2 rounded-2xl bg-[#181b24]/76 backdrop-blur-md border border-white/18 px-2.5 py-2 text-left text-[#f8f3e8] shadow-lg cursor-pointer transition-transform active:scale-95 min-w-0 max-w-[44%]"
+          @click="activeSheet = 'passport'"
+        >
+          <img
+            :src="me.avatarImage"
+            :alt="me.name"
+            class="h-8 w-8 rounded-full object-cover shrink-0 border-2"
+            :style="{ borderColor: me.color }"
+          />
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <span class="text-xs font-black truncate">{{ me.name }}</span>
+              <span class="font-display text-[10px] font-bold text-[#f6d365]">{{ me.mapProgress }}%</span>
+            </div>
+            <div class="text-[10px] text-white/75 truncate">
+              {{ me.currentValue }}→{{ me.targetValue }}{{ me.unit }}
+            </div>
+          </div>
+        </button>
+
+        <!-- 右上：對方狀態 HUD（點擊查看對方目標與進度）＋ 極簡設定/日夜切換 -->
+        <div class="pointer-events-auto flex items-center gap-1.5">
+          <button
+            type="button"
+            class="flex items-center gap-2 rounded-2xl bg-[#181b24]/76 backdrop-blur-md border border-white/18 px-2.5 py-2 text-left text-[#f8f3e8] shadow-lg cursor-pointer transition-transform active:scale-95"
+            @click="activeSheet = 'partner'"
+          >
+            <img
+              :src="partner.avatarImage"
+              :alt="partner.name"
+              class="h-8 w-8 rounded-full object-cover shrink-0 border-2"
+              :style="{ borderColor: partner.color }"
+            />
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span class="text-xs font-black truncate">{{ partner.name }}</span>
+                <span class="font-display text-[10px] font-bold text-[#89c7eb]">{{ partner.mapProgress }}%</span>
+              </div>
+              <div class="text-[10px] text-white/75 truncate max-w-[74px]">
+                {{ partner.currentValue }}→{{ partner.targetValue }}{{ partner.unit }}
+              </div>
+            </div>
+          </button>
+
+          <div class="flex flex-col gap-1">
+            <button
+              type="button"
+              class="flex h-7 w-7 items-center justify-center rounded-full bg-[#181b24]/76 backdrop-blur-md border border-white/18 text-white/85 hover:text-white cursor-pointer"
+              :aria-label="theme === 'day' ? '切換夜間模式' : '切換日間模式'"
+              @click="toggleTheme"
+            >
+              <Moon v-if="theme === 'day'" class="h-3.5 w-3.5" />
+              <Sun v-else class="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              class="flex h-7 w-7 items-center justify-center rounded-full bg-[#181b24]/76 backdrop-blur-md border border-white/18 text-white/85 hover:text-white cursor-pointer"
+              aria-label="設定與目標後台"
+              @click="activeSheet = 'settings'"
+            >
+              <SlidersHorizontal class="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 頂部中下方極低調的共同終點＋營火微狀態 -->
+      <div class="mt-2 flex justify-center">
+        <button
+          type="button"
+          class="pointer-events-auto inline-flex items-center gap-1.5 rounded-full bg-[#181b24]/65 backdrop-blur-md border border-white/15 px-3 py-1 text-[10px] font-bold text-[#f8f3e8]/92 cursor-pointer"
+          @click="switchDemoPlayer"
+          title="點擊切換體驗視角"
+        >
+          <span
+            class="h-1.5 w-1.5 rounded-full"
+            :class="isCoopCampfireLit ? 'bg-[#f6d365] animate-pulse-soft' : 'bg-white/40'"
+          />
+          <span class="truncate max-w-[240px]">2027 終點：{{ space.sharedWish }}</span>
+          <ArrowLeftRight class="h-2.5 w-2.5 opacity-70 shrink-0" />
+        </button>
+      </div>
+    </header>
+
+    <!-- 底部極簡手遊 HUD 行動列（取代厚重白底 Tab Bar） -->
+    <nav class="fixed bottom-4 left-1/2 -translate-x-1/2 z-30 w-[92%] max-w-[420px]">
+      <div class="flex items-center justify-between gap-2 rounded-full bg-[#181b24]/84 backdrop-blur-lg border border-white/18 px-2.5 py-2 shadow-[0_14px_34px_rgba(0,0,0,0.45)]">
+        <!-- 紀念冊 -->
+        <button
+          type="button"
+          class="relative flex h-11 w-11 items-center justify-center rounded-full text-white/80 hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
+          aria-label="旅途紀念冊"
+          @click="activeSheet = 'postcards'"
+        >
+          <BookOpen class="h-5 w-5" :stroke-width="1.8" />
+          <span
+            v-if="unreadPostcardCount > 0"
+            class="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--terracotta)] px-1 text-[9px] font-black text-white"
+          >
+            {{ unreadPostcardCount }}
+          </span>
+        </button>
+
+        <!-- 中央主行動鈕：今日打卡與記體重 -->
+        <button
+          type="button"
+          class="btn-tactile flex-1 inline-flex items-center justify-center gap-2 rounded-full bg-[#4f8a6e] py-2.5 px-4 text-xs font-black text-white cursor-pointer"
+          @click="activeSheet = 'passport'"
+        >
+          <PenLine class="h-4 w-4" :stroke-width="2.2" />
+          <span>今日打卡 · {{ meCoreDone }}/{{ meCoreTotal }}</span>
+        </button>
+
+        <!-- 趨勢與週報 -->
+        <button
+          type="button"
+          class="flex h-11 w-11 items-center justify-center rounded-full text-white/80 hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
+          aria-label="體重趨勢與週報"
+          @click="activeSheet = 'journey'"
+        >
+          <TrendingUp class="h-5 w-5" :stroke-width="1.8" />
+        </button>
+
+        <!-- 寄明信片 -->
+        <button
+          type="button"
+          class="flex h-11 w-11 items-center justify-center rounded-full bg-[var(--terracotta)]/90 text-white hover:bg-[var(--terracotta)] transition-colors cursor-pointer"
+          aria-label="寄明信片給對方"
+          @click="isPostcardModalOpen = true"
+        >
+          <Mail class="h-4 w-4" :stroke-width="2" />
+        </button>
+      </div>
+    </nav>
+
+    <!-- ============ 底部滑出遊戲抽屜（永遠不離開地圖世界） ============ -->
+
+    <!-- 1. 今日打卡與體重抽屜 -->
+    <GameBottomSheet
+      :open="activeSheet === 'passport'"
+      :title="`${me.name} 的今日小腳步`"
+      :subtitle="`目前 ${me.currentValue} ${me.unit} · 目標 ${me.targetValue} ${me.unit}`"
+      @close="activeSheet = null"
+    >
+      <div class="-mt-4">
+        <DailyPassportDrawer />
+      </div>
+    </GameBottomSheet>
+
+    <!-- 2. 對方目標與今日動態抽屜 -->
+    <GameBottomSheet
+      :open="activeSheet === 'partner'"
+      :title="`${partner.name} 的 2027 旅途`"
+      :subtitle="partner.goalTitle"
+      @close="activeSheet = null"
+    >
+      <div class="space-y-4">
+        <div class="flex items-center justify-between rounded-2xl bg-[var(--bg-paper-soft)] p-3.5 border border-[var(--border-warm)]">
+          <div class="flex items-center gap-3">
+            <img :src="partner.avatarImage" :alt="partner.name" class="h-11 w-11 rounded-full object-cover border-2" :style="{ borderColor: partner.color }" />
+            <div>
+              <div class="text-xs font-black text-[var(--ink-primary)]">
+                目前 {{ partner.currentValue }} / {{ partner.targetValue }} {{ partner.unit }}
+              </div>
+              <div class="text-[11px] text-[var(--ink-secondary)]">地圖總進度 {{ partner.mapProgress }}%</div>
+            </div>
+          </div>
+          <button
+            type="button"
+            class="btn-tactile rounded-xl bg-[var(--terracotta)] px-3 py-2 text-xs font-bold text-white cursor-pointer"
+            @click="activeSheet = null; isPostcardModalOpen = true"
+          >
+            寄明信片
+          </button>
+        </div>
+
+        <div>
+          <div class="text-xs font-bold text-[var(--ink-secondary)] mb-2">{{ partner.name }} 今日微習慣</div>
+          <div class="space-y-1.5">
+            <div
+              v-for="h in partner.habits"
+              :key="h.id"
+              class="flex items-center justify-between rounded-xl px-3 py-2.5 text-xs border"
+              :class="
+                h.doneToday
+                  ? 'bg-[var(--sage-soft)] border-[var(--sage)]/30 text-[var(--sage)]'
+                  : 'bg-[var(--bg-paper-soft)] border-[var(--border-warm)] text-[var(--ink-secondary)]'
+              "
+            >
+              <span class="font-bold">{{ h.title }}</span>
+              <span class="font-bold">{{ h.doneToday ? '已完成' : '進行中' }}</span>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="text-xs font-bold text-[var(--ink-secondary)] mb-2">5 階段目標與犒賞</div>
+          <div class="space-y-1.5">
+            <div
+              v-for="st in partner.stages"
+              :key="st.index"
+              class="flex items-center justify-between gap-2 rounded-xl bg-[var(--bg-paper-soft)] px-3 py-2.5 text-xs border border-[var(--border-warm)]"
+            >
+              <div class="min-w-0">
+                <div class="font-bold text-[var(--ink-primary)]">
+                  第 {{ st.index }} 站 · {{ st.title }}（{{ st.targetLabel }}）
+                </div>
+                <div class="text-[11px] text-[var(--ink-secondary)] truncate mt-0.5">犒賞：{{ st.rewardTitle }}</div>
+              </div>
+              <span
+                class="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold"
+                :class="st.unlocked ? 'bg-[var(--sage)] text-white' : 'bg-[var(--bg-paper)] text-[var(--ink-muted)]'"
+              >
+                {{ st.unlocked ? '已達成' : '未解鎖' }}
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </GameBottomSheet>
+
+    <!-- 3. 紀念冊抽屜 -->
+    <GameBottomSheet
+      :open="activeSheet === 'postcards'"
+      title="2027 旅途紀念冊"
+      subtitle="明信片、現實小券與雙方支線回憶"
+      @close="activeSheet = null"
+    >
+      <PostcardBookView @open-compose="activeSheet = null; isPostcardModalOpen = true" />
+    </GameBottomSheet>
+
+    <!-- 4. 體重趨勢與週報抽屜 -->
+    <GameBottomSheet
+      :open="activeSheet === 'journey'"
+      title="階段趨勢與每週回顧"
+      subtitle="點擊曲線上任意一天可細看單日紀錄"
+      @close="activeSheet = null"
+    >
+      <JourneyTrendView />
+    </GameBottomSheet>
+
+    <!-- 5. 雙人目標管理後台與設定抽屜 -->
+    <GameBottomSheet
+      :open="activeSheet === 'settings'"
+      title="雙人目標後台與設定"
+      subtitle="隨時編輯彼此目標、配對碼與預覽階段紀念卡"
+      @close="activeSheet = null"
+    >
+      <CampSettingsView />
+    </GameBottomSheet>
+
+    <!-- 初次登入 4 步驟引導（名稱、頭像、目標、微習慣、邀請碼） -->
+    <OnboardingWizard />
+
+    <!-- 側邊可拖曳「今日支線」懸浮圓球 -->
+    <FloatingSideQuestOrb />
+
+    <!-- 階段抵達藏書票紀念卡 -->
+    <StageKeepsakeModal />
+
+    <!-- 寄明信片彈窗 -->
+    <PostcardModal :open="isPostcardModalOpen" @close="isPostcardModalOpen = false" />
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import {
+  ArrowLeftRight,
+  BookOpen,
+  Mail,
+  Moon,
+  PenLine,
+  SlidersHorizontal,
+  Sun,
+  TrendingUp
+} from 'lucide-vue-next'
+import { useWishcraftStore } from '~/composables/useWishcraftStore'
+
+const {
+  activeTab,
+  space,
+  me,
+  partner,
+  theme,
+  toastMessage,
+  unreadPostcardCount,
+  isCoopCampfireLit,
+  toggleTheme,
+  switchDemoPlayer
+} = useWishcraftStore()
+
+type SheetKey = null | 'passport' | 'partner' | 'postcards' | 'journey' | 'settings'
+const activeSheet = ref<SheetKey>(null)
+const isPostcardModalOpen = ref(false)
+
+// 若其他元件（如懸浮球、週報按鈕）切換 activeTab，自動同步打開對應抽屜
+watch(activeTab, tab => {
+  if (tab === 'postcards' || tab === 'journey' || tab === 'settings') {
+    activeSheet.value = tab
+    activeTab.value = 'map'
+  }
+})
+
+const meCoreTotal = computed(() => me.value.habits.filter(h => h.tier === 'core').length)
+const meCoreDone = computed(() => me.value.habits.filter(h => h.tier === 'core' && h.doneToday).length)
+</script>
