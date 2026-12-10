@@ -19,7 +19,7 @@
     </div>
 
     <!-- ============ 分頁 1：個人資料與頭像編輯 ============ -->
-    <div v-if="section === 'profile'" class="atlas-card rounded-3xl p-5 space-y-4">
+    <div v-if="section === 'profile'" class="space-y-5 pb-4">
       <div>
         <h2 class="text-base font-black text-[var(--ink-primary)]">個人資料與頭像</h2>
         <p class="text-[11px] text-[var(--ink-secondary)] mt-0.5">
@@ -100,8 +100,8 @@
       </button>
     </div>
 
-    <!-- ============ 分頁 2：雙人目標管理後台 ============ -->
-    <div v-else-if="section === 'goals'" class="atlas-card rounded-3xl p-5 space-y-4">
+    <!-- ============ 分頁 2：雙人目標管理後台（折疊式階段編輯，擺脫雜亂表單感） ============ -->
+    <div v-else-if="section === 'goals'" class="space-y-5 pb-4">
       <div>
         <h2 class="text-base font-black text-[var(--ink-primary)]">雙人目標管理後台</h2>
         <p class="text-[11px] text-[var(--ink-secondary)] mt-0.5">
@@ -188,39 +188,61 @@
 
       <div class="space-y-2">
         <div class="flex items-center justify-between">
-          <span class="text-xs font-bold text-[var(--ink-primary)]">5 階段里程碑與犒賞</span>
+          <span class="text-xs font-bold text-[var(--ink-primary)]">5 階段里程碑（點選任一站展開編輯）</span>
           <label v-if="adminForm.goalType !== 'milestone_only'" class="inline-flex items-center gap-1.5 text-[11px] text-[var(--ink-secondary)] cursor-pointer">
             <input v-model="autoRecalcStages" type="checkbox" />
-            <span>依起終點自動均分</span>
+            <span>依起終點均分</span>
           </label>
         </div>
 
-        <div
-          v-for="st in adminForm.stages"
-          :key="st.index"
-          class="rounded-2xl bg-[var(--bg-paper-soft)] p-3 border border-[var(--border-warm)] space-y-1.5"
-        >
-          <div class="grid grid-cols-2 gap-2">
-            <input
-              v-model="st.title"
-              type="text"
-              :placeholder="`第 ${st.index} 站名稱`"
-              class="rounded-lg bg-[var(--bg-paper)] border border-[var(--border-warm)] px-2.5 py-1.5 text-xs font-bold"
-            />
-            <input
-              v-model="st.targetLabel"
-              type="text"
-              :disabled="autoRecalcStages && adminForm.goalType !== 'milestone_only'"
-              placeholder="達成條件"
-              class="rounded-lg bg-[var(--bg-paper)] border border-[var(--border-warm)] px-2.5 py-1.5 text-xs disabled:opacity-55"
-            />
+        <div class="divide-y divide-[var(--border-warm)] rounded-2xl border border-[var(--border-warm)] bg-[var(--bg-paper-soft)]/60 overflow-hidden">
+          <div v-for="st in adminForm.stages" :key="st.index">
+            <button
+              type="button"
+              class="w-full flex items-center justify-between gap-2 px-3.5 py-3 text-left cursor-pointer hover:bg-[var(--bg-paper-soft)] transition-colors"
+              @click="expandedStageIndex = expandedStageIndex === st.index ? null : st.index"
+            >
+              <div class="flex items-center gap-2.5 min-w-0">
+                <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--bg-paper)] font-display text-[11px] font-bold text-[var(--ink-primary)] border border-[var(--border-warm)]">
+                  {{ st.index }}
+                </span>
+                <div class="min-w-0">
+                  <div class="text-xs font-bold text-[var(--ink-primary)] truncate">
+                    {{ st.title }} · {{ st.targetLabel }}
+                  </div>
+                  <div class="text-[10.5px] text-[var(--ink-muted)] truncate">{{ st.rewardTitle }}</div>
+                </div>
+              </div>
+              <ChevronDown
+                class="h-4 w-4 text-[var(--ink-muted)] shrink-0 transition-transform"
+                :class="expandedStageIndex === st.index ? 'rotate-180' : ''"
+              />
+            </button>
+
+            <div v-if="expandedStageIndex === st.index" class="px-3.5 pb-3.5 pt-1 space-y-2 bg-[var(--bg-paper)]/60">
+              <div class="grid grid-cols-2 gap-2">
+                <input
+                  v-model="st.title"
+                  type="text"
+                  :placeholder="`第 ${st.index} 站名稱`"
+                  class="rounded-xl bg-[var(--bg-paper)] border border-[var(--border-warm)] px-2.5 py-2 text-xs font-bold"
+                />
+                <input
+                  v-model="st.targetLabel"
+                  type="text"
+                  :disabled="autoRecalcStages && adminForm.goalType !== 'milestone_only'"
+                  placeholder="達成條件"
+                  class="rounded-xl bg-[var(--bg-paper)] border border-[var(--border-warm)] px-2.5 py-2 text-xs disabled:opacity-55"
+                />
+              </div>
+              <input
+                v-model="st.rewardTitle"
+                type="text"
+                placeholder="破關犒賞"
+                class="w-full rounded-xl bg-[var(--bg-paper)] border border-[var(--border-warm)] px-2.5 py-2 text-xs"
+              />
+            </div>
           </div>
-          <input
-            v-model="st.rewardTitle"
-            type="text"
-            placeholder="破關犒賞"
-            class="w-full rounded-lg bg-[var(--bg-paper)] border border-[var(--border-warm)] px-2.5 py-1.5 text-xs"
-          />
         </div>
       </div>
 
@@ -236,7 +258,7 @@
 
     <!-- ============ 分頁 3：配對、登入與測試工具 ============ -->
     <template v-else>
-      <div class="atlas-card rounded-3xl p-5">
+      <div class="pb-5 border-b border-[var(--border-warm)]">
         <div class="flex items-center justify-between gap-2 mb-3">
           <h3 class="text-sm font-black text-[var(--ink-primary)]">雙人配對碼與帳號</h3>
           <span
@@ -284,7 +306,7 @@
         </div>
       </div>
 
-      <div class="atlas-card rounded-3xl p-5 space-y-3">
+      <div class="space-y-4 pb-4">
         <div>
           <label class="block text-xs font-bold text-[var(--ink-primary)] mb-1.5">地圖視覺風格</label>
           <div class="grid grid-cols-2 gap-2">
@@ -355,7 +377,7 @@
 
 <script setup lang="ts">
 import { reactive, ref, watch } from 'vue'
-import { ArrowLeftRight, Award, Camera, Copy, LogIn, RotateCcw, Save, Sparkles } from 'lucide-vue-next'
+import { ArrowLeftRight, Award, Camera, ChevronDown, Copy, LogIn, RotateCcw, Save, Sparkles } from 'lucide-vue-next'
 import { useSupabaseClient } from '~/composables/useSupabaseClient'
 import { useWishcraftStore } from '~/composables/useWishcraftStore'
 import { compressImageToWebP } from '~/utils/imageCompress'
@@ -420,6 +442,7 @@ function saveProfile() {
 }
 
 const editingTargetId = ref<'A' | 'B'>('A')
+const expandedStageIndex = ref<number | null>(1)
 const autoRecalcStages = ref(false)
 
 const adminForm = reactive<{

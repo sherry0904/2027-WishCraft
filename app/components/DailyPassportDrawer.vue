@@ -1,7 +1,7 @@
 <template>
-  <section class="mt-4 space-y-3">
-    <div class="atlas-card rounded-3xl p-4 sm:p-5">
-      <div class="flex items-center justify-between gap-2 mb-4">
+  <section class="space-y-4">
+    <div class="space-y-4">
+      <div class="flex items-center justify-between gap-2">
         <div class="flex items-center gap-2.5">
           <img
             :src="me.avatarImage"
@@ -13,7 +13,7 @@
             <h2 class="text-sm font-black text-[var(--ink-primary)]">
               {{ me.name }} 的今日小腳步
             </h2>
-            <p class="text-[11px] text-[var(--ink-muted)]">保底輕鬆做，加分看狀態</p>
+            <p class="text-[11px] text-[var(--ink-muted)]">完成任一項就會在地圖上往前走</p>
           </div>
         </div>
 
@@ -116,23 +116,11 @@
               <component :is="resolveHabitIcon(habit.title)" class="h-4 w-4" :stroke-width="1.9" />
             </span>
             <div class="min-w-0">
-              <div class="flex flex-wrap items-center gap-1.5">
-                <span
-                  class="text-sm font-bold leading-snug"
-                  :class="habit.doneToday ? 'text-[var(--sage)]' : 'text-[var(--ink-primary)]'"
-                >
-                  {{ habit.title }}
-                </span>
-                <span
-                  class="shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-bold border"
-                  :class="
-                    habit.tier === 'core'
-                      ? 'border-[var(--sage)]/30 text-[var(--sage)]'
-                      : 'border-[var(--border-strong)] text-[var(--ink-muted)]'
-                  "
-                >
-                  {{ habit.tier === 'core' ? '保底' : '加分' }}
-                </span>
+              <div
+                class="text-sm font-bold leading-snug"
+                :class="habit.doneToday ? 'text-[var(--sage)]' : 'text-[var(--ink-primary)]'"
+              >
+                {{ habit.title }}
               </div>
               <div class="text-[11px] text-[var(--ink-secondary)] mt-0.5">{{ habit.subtitle }}</div>
             </div>

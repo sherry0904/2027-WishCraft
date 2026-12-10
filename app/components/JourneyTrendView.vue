@@ -1,8 +1,8 @@
 <template>
-  <div class="space-y-4">
-    <!-- 本週旅途週報 -->
-    <div class="atlas-card rounded-3xl p-5">
-      <div class="flex items-start justify-between gap-3 mb-3.5">
+  <div class="space-y-6 pb-4">
+    <!-- 本週旅途週報（扁平留白區塊，消除嵌套卡片感） -->
+    <section class="pb-5 border-b border-[var(--border-warm)]">
+      <div class="flex items-center justify-between gap-3 mb-3">
         <div>
           <h2 class="text-sm font-black text-[var(--ink-primary)]">本週旅途週報</h2>
           <p class="text-[11px] text-[var(--ink-secondary)] mt-0.5">
@@ -11,29 +11,29 @@
         </div>
         <button
           type="button"
-          class="inline-flex items-center gap-1 rounded-xl bg-[var(--ink-primary)] px-3 py-1.5 text-xs font-bold text-[var(--bg-paper)] cursor-pointer"
+          class="inline-flex items-center gap-1 rounded-full bg-[var(--ink-primary)] px-3.5 py-1.5 text-xs font-bold text-[var(--bg-paper)] cursor-pointer"
           @click="showWeeklyModal = true"
         >
-          <span>查看週報</span>
+          <span>查看</span>
           <ChevronRight class="h-3.5 w-3.5" />
         </button>
       </div>
 
       <div class="grid grid-cols-3 gap-2">
-        <div class="rounded-2xl bg-[var(--bg-paper-soft)] p-2.5 text-center border border-[var(--border-warm)]">
+        <div class="rounded-2xl bg-[var(--bg-paper-soft)]/70 p-2.5 text-center">
           <div class="text-[10px] font-medium text-[var(--ink-muted)]">近 7 日變化</div>
           <div class="font-display text-sm font-bold text-[var(--sage)] mt-0.5">{{ weeklySummary.myDeltaLabel }}</div>
         </div>
-        <div class="rounded-2xl bg-[var(--bg-paper-soft)] p-2.5 text-center border border-[var(--border-warm)]">
+        <div class="rounded-2xl bg-[var(--bg-paper-soft)]/70 p-2.5 text-center">
           <div class="text-[10px] font-medium text-[var(--ink-muted)]">完成支線</div>
           <div class="font-display text-sm font-bold text-[var(--ink-primary)] mt-0.5">{{ weeklySummary.completedSideQuests }} 則</div>
         </div>
-        <div class="rounded-2xl bg-[var(--bg-paper-soft)] p-2.5 text-center border border-[var(--border-warm)]">
+        <div class="rounded-2xl bg-[var(--bg-paper-soft)]/70 p-2.5 text-center">
           <div class="text-[10px] font-medium text-[var(--ink-muted)]">剩餘充電</div>
           <div class="font-display text-sm font-bold text-[var(--amber)] mt-0.5">{{ weeklySummary.rechargeLeft }} 次</div>
         </div>
       </div>
-    </div>
+    </section>
 
     <!-- 週報詳細彈窗 -->
     <Teleport to="body">
@@ -86,8 +86,8 @@
       </div>
     </Teleport>
 
-    <!-- 完整互動體重／進度曲線（多區間＋點擊看單日數值＋每日明細表） -->
-    <div class="atlas-card rounded-3xl p-5">
+    <!-- 完整互動體重／進度曲線 -->
+    <section class="pb-5 border-b border-[var(--border-warm)]">
       <div class="flex items-start justify-between gap-2 mb-3">
         <div>
           <h2 class="text-base font-black text-[var(--ink-primary)]">{{ me.goalTitle }}</h2>
@@ -300,10 +300,10 @@
           </div>
         </div>
       </div>
-    </div>
+    </section>
 
     <!-- 5 階段里程碑一覽 -->
-    <div class="atlas-card rounded-3xl p-5">
+    <section class="pb-5 border-b border-[var(--border-warm)]">
       <h3 class="text-sm font-black text-[var(--ink-primary)] mb-3">5 階段里程碑與犒賞</h3>
 
       <div class="space-y-2">
@@ -341,11 +341,11 @@
           </span>
         </div>
       </div>
-    </div>
+    </section>
 
     <!-- 管理我的日常微習慣（預設快選＋自由自訂） -->
-    <div class="atlas-card rounded-3xl p-5">
-      <h3 class="text-sm font-black text-[var(--ink-primary)] mb-2">管理日常微習慣</h3>
+    <section>
+      <h3 class="text-sm font-black text-[var(--ink-primary)] mb-1.5">管理日常微習慣</h3>
       <p class="text-[11px] text-[var(--ink-muted)] mb-3">可直接點下方預設項目加入，或自行輸入微習慣</p>
 
       <!-- 預設微習慣快選膠囊 -->
@@ -361,20 +361,13 @@
         </button>
       </div>
 
-      <div class="flex flex-wrap gap-2 mb-3">
+      <div class="flex gap-2 mb-3">
         <input
           v-model="newHabitTitle"
           type="text"
           placeholder="新增微習慣（例如：睡前拉筋 5 分鐘）"
           class="flex-1 min-w-[180px] rounded-xl bg-[var(--bg-paper-soft)] border border-[var(--border-warm)] px-3 py-2 text-xs text-[var(--ink-primary)]"
         />
-        <select
-          v-model="newHabitTier"
-          class="rounded-xl bg-[var(--bg-paper-soft)] border border-[var(--border-warm)] px-2.5 py-2 text-xs text-[var(--ink-primary)]"
-        >
-          <option value="core">保底</option>
-          <option value="bonus">加分</option>
-        </select>
         <button
           type="button"
           class="btn-tactile rounded-xl bg-[var(--ink-primary)] px-3.5 py-2 text-xs font-bold text-[var(--bg-paper)] cursor-pointer"
@@ -400,7 +393,7 @@
           </button>
         </div>
       </div>
-    </div>
+    </section>
   </div>
 </template>
 

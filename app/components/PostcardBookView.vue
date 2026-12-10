@@ -1,15 +1,12 @@
 <template>
-  <div class="space-y-4">
-    <!-- 紀念冊頂部雙分頁 -->
-    <div class="atlas-card rounded-3xl p-4 space-y-3">
+  <div class="space-y-5 pb-4">
+    <!-- 紀念冊頂部三頁籤（無嵌套外框） -->
+    <div class="space-y-3 pb-4 border-b border-[var(--border-warm)]">
       <div class="flex items-center justify-between gap-2">
-        <div>
-          <h2 class="text-base font-black text-[var(--ink-primary)]">雙人旅途紀念冊</h2>
-          <p class="text-[11px] text-[var(--ink-muted)] mt-0.5">收錄明信片、現實小券與雙方支線回憶</p>
-        </div>
+        <p class="text-xs text-[var(--ink-secondary)]">收錄明信片、支線回憶與雙人許願</p>
         <button
           type="button"
-          class="btn-tactile shrink-0 inline-flex items-center gap-1.5 rounded-2xl bg-[var(--terracotta)] px-3.5 py-2 text-xs font-bold text-white cursor-pointer"
+          class="btn-tactile shrink-0 inline-flex items-center gap-1.5 rounded-full bg-[var(--terracotta)] px-3.5 py-1.5 text-xs font-bold text-white cursor-pointer"
           @click="$emit('openCompose')"
         >
           <PenLine class="h-3.5 w-3.5" />
@@ -226,7 +223,7 @@
 
     <!-- 分頁 2：問答與挑戰冊 -->
     <template v-else-if="albumTab === 'campfire'">
-      <div class="atlas-card rounded-3xl p-5 space-y-3">
+      <section class="pb-5 border-b border-[var(--border-warm)] space-y-3">
         <div class="flex items-center gap-2">
           <Clock class="h-4 w-4 text-[var(--amber)]" />
           <h3 class="text-sm font-black text-[var(--ink-primary)]">進行中（等待彼此完成）</h3>
@@ -314,9 +311,9 @@
             你已完成：「{{ c.submissions[activePlayerId]?.note }}」，等待 {{ partner.name }} 接力完成。
           </div>
         </div>
-      </div>
+      </section>
 
-      <div class="atlas-card rounded-3xl p-5 space-y-3">
+      <section class="space-y-3">
         <h3 class="text-sm font-black text-[var(--ink-primary)]">雙方已完成的問答與挑戰</h3>
 
         <div
@@ -380,12 +377,12 @@
             </div>
           </div>
         </div>
-      </div>
+      </section>
     </template>
 
     <!-- 分頁 3：雙人許願池（零門檻、隨時丟進想一起做的事或小願望） -->
     <template v-else>
-      <div class="atlas-card rounded-3xl p-5 space-y-3">
+      <section class="pb-4 border-b border-[var(--border-warm)] space-y-3">
         <div>
           <h3 class="text-sm font-black text-[var(--ink-primary)]">雙人許願池</h3>
           <p class="text-[11px] text-[var(--ink-secondary)] mt-0.5">
@@ -435,7 +432,7 @@
             </button>
           </div>
         </div>
-      </div>
+      </section>
 
       <!-- 許願清單（未實現置頂，已實現收錄在下方） -->
       <div class="space-y-2.5">

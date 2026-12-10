@@ -137,24 +137,49 @@
         </div>
       </button>
 
-      <!-- 我的角色立牌 -->
+      <!-- 我的角色立牌（平滑慢走沿路前進，絕對定位提示不造成抖動） -->
       <button
         type="button"
-        class="absolute z-25 -translate-x-1/2 -translate-y-1/2 cursor-pointer focus:outline-none transition-all duration-700"
+        class="absolute z-25 -translate-x-1/2 -translate-y-1/2 cursor-pointer focus:outline-none"
         :style="{ left: `${meCoord.left}%`, top: `${meCoord.top}%` }"
         @click="$emit('openPassport')"
       >
-        <div class="animate-float-slow flex flex-col items-center">
-          <div
-            class="mb-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold text-white shadow-md whitespace-nowrap border border-white/60"
-            :style="{ backgroundColor: me.color }"
+        <div class="relative flex flex-col items-center">
+          <!-- 絕對定位的前進提示（消失時絕不改變元素高度，零抖動） -->
+          <Transition
+            enter-active-class="transition duration-300 ease-out"
+            enter-from-class="opacity-0 translate-y-1"
+            enter-to-class="opacity-100 translate-y-0"
+            leave-active-class="transition duration-500 ease-in"
+            leave-from-class="opacity-100 translate-y-0"
+            leave-to-class="opacity-0 -translate-y-2"
           >
-            {{ me.name }} · {{ me.mapProgress }}%
+            <div
+              v-if="walkDelta > 0"
+              class="pointer-events-none absolute -top-7 left-1/2 -translate-x-1/2 rounded-full bg-[#f6d365] px-2.5 py-0.5 font-display text-[10px] font-black text-[#2b2112] shadow-md whitespace-nowrap"
+            >
+              +{{ walkDelta }}%
+            </div>
+          </Transition>
+
+          <div class="animate-float-slow flex flex-col items-center">
+            <div
+              class="mb-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold text-white shadow-md whitespace-nowrap border border-white/60"
+              :style="{ backgroundColor: me.color }"
+            >
+              {{ me.name }} · {{ Math.round(displayMeProgress) }}%
+            </div>
+            <div class="relative">
+              <span
+                v-if="isWalking"
+                class="pointer-events-none absolute -inset-1.5 rounded-full border-2 border-[#f6d365]/80 animate-pulse"
+              />
+              <div class="map-pin-3d h-14 w-14 overflow-hidden rounded-full border-[3.5px] border-white bg-[#fcf8ee]">
+                <img :src="me.avatarImage" :alt="me.name" class="h-full w-full object-cover" />
+              </div>
+            </div>
+            <div class="mt-0.5 h-2.5 w-8 rounded-full bg-black/45 blur-[2px]" />
           </div>
-          <div class="map-pin-3d h-14 w-14 overflow-hidden rounded-full border-[3.5px] border-white bg-[#fcf8ee]">
-            <img :src="me.avatarImage" :alt="me.name" class="h-full w-full object-cover" />
-          </div>
-          <div class="mt-0.5 h-2.5 w-8 rounded-full bg-black/45 blur-[2px]" />
         </div>
       </button>
     </div>
@@ -238,9 +263,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { BIOME_STATIONS, useWishcraftStore } from '~/composables/useWishcraftStore'
 import type { BiomeStation, TravelerProfile } from '~/types/wishcraft'
+
+const props = defineProps<{
+  sheetOpen?: boolean
+}>()
 
 defineEmits<{
   (e: 'openCheer'): void
@@ -251,6 +280,97 @@ defineEmits<{
 const { me, partner, theme, mapStyle, toggleStageManual } = useWishcraftStore()
 
 const selectedStation = ref<BiomeStation | null>(null)
+
+// 關閉抽屜後才沿路播放角色推進動畫（切換視角時直接定位，絕不誤觸動畫）
+const displayMeProgress = ref(me.value.mapProgress)
+const displayPartnerProgress = ref(partner.value.mapProgress)
+const isWalking = ref(false)
+const walkDelta = ref(0)
+let walkRaf = 0
+let deltaTimer: ReturnType<typeof setTimeout> | null = null
+let lastPlayerId = me.value.id
+
+function cancelWalkAnimation() {
+  if (walkRaf) {
+    cancelAnimationFrame(walkRaf)
+    walkRaf = 0
+  }
+  isWalking.value = false
+  walkDelta.value = 0
+}
+
+function animateProgressTo(targetVal: number) {
+  const startVal = displayMeProgress.value
+  const diff = targetVal - startVal
+  if (Math.abs(diff) < 0.2) {
+    displayMeProgress.value = targetVal
+    return
+  }
+
+  if (diff > 0) {
+    walkDelta.value = Math.max(1, Math.round(diff))
+    if (deltaTimer) clearTimeout(deltaTimer)
+    deltaTimer = setTimeout(() => {
+      walkDelta.value = 0
+    }, 2400)
+  }
+
+  isWalking.value = true
+  // 溫柔不急躁的平滑漫步速度（1.5s ~ 2.2s ease-in-out）
+  const duration = Math.min(2200, Math.max(1450, Math.abs(diff) * 160))
+  const startTime = performance.now()
+
+  if (walkRaf) cancelAnimationFrame(walkRaf)
+  const step = (now: number) => {
+    const t = Math.min(1, (now - startTime) / duration)
+    // Smooth sine ease-in-out：起步輕柔、收尾完全不頓挫
+    const eased = -(Math.cos(Math.PI * t) - 1) / 2
+    displayMeProgress.value = startVal + diff * eased
+    if (t < 1) {
+      walkRaf = requestAnimationFrame(step)
+    } else {
+      displayMeProgress.value = targetVal
+      isWalking.value = false
+    }
+  }
+  walkRaf = requestAnimationFrame(step)
+}
+
+// 合併監聽：只有在「同一位角色」且抽屜關閉時才觸發走路動畫；切換視角立即靜態定位
+watch(
+  [() => me.value.id, () => me.value.mapProgress],
+  ([newId, newProg]) => {
+    if (newId !== lastPlayerId) {
+      lastPlayerId = newId
+      cancelWalkAnimation()
+      displayMeProgress.value = newProg
+      displayPartnerProgress.value = partner.value.mapProgress
+      return
+    }
+    if (!props.sheetOpen) {
+      animateProgressTo(newProg)
+    }
+  }
+)
+
+watch(
+  () => props.sheetOpen,
+  (isOpen, wasOpen) => {
+    if (wasOpen && !isOpen) {
+      setTimeout(() => {
+        animateProgressTo(me.value.mapProgress)
+        displayPartnerProgress.value = partner.value.mapProgress
+      }, 240)
+    }
+  }
+)
+
+watch(
+  () => partner.value.mapProgress,
+  val => {
+    if (!props.sheetOpen) displayPartnerProgress.value = val
+  }
+)
 
 const MAP_PINS = computed(() =>
   mapStyle.value === 'fresh'
@@ -303,7 +423,7 @@ const ROUTE_SVG_PATH = computed(() =>
     : 'M 45 92 Q 70 86 73 80 Q 60 74 45 70 Q 44 64 53 59 Q 76 55 82 50 Q 70 46 58 42 Q 44 39 32 35 Q 45 27 54 22 Q 57 18 56 14'
 )
 
-const maxProgress = computed(() => Math.max(me.value.mapProgress, partner.value.mapProgress))
+const maxProgress = computed(() => Math.max(displayMeProgress.value, displayPartnerProgress.value))
 
 function interpolateOnTrail(progress: number, lateralShift: number): { left: number; top: number } {
   const waypoints = TRAIL_WAYPOINTS.value
@@ -319,8 +439,8 @@ function interpolateOnTrail(progress: number, lateralShift: number): { left: num
   }
 }
 
-const meCoord = computed(() => interpolateOnTrail(me.value.mapProgress, -6))
-const partnerCoord = computed(() => interpolateOnTrail(partner.value.mapProgress, 7))
+const meCoord = computed(() => interpolateOnTrail(displayMeProgress.value, -6))
+const partnerCoord = computed(() => interpolateOnTrail(displayPartnerProgress.value, 7))
 
 function getStage(traveler: TravelerProfile, stageIndex: number) {
   return traveler.stages.find(s => s.index === stageIndex)

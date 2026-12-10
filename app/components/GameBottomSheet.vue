@@ -10,23 +10,23 @@
     >
       <div
         v-if="open"
-        class="fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-[3px]"
+        class="fixed inset-0 z-50 flex items-end justify-center bg-[#121621]/55 backdrop-blur-[4px]"
         @click.self="$emit('close')"
       >
+        <!-- 與滿版地圖 HUD 統一的霧面紙感玻璃抽屜（消除工具感雙重卡片） -->
         <div
-          class="sheet-panel w-full max-w-lg rounded-t-[28px] bg-[var(--bg-canvas)] border-t border-[var(--border-strong)] shadow-[0_-18px_48px_rgba(12,10,8,0.45)] flex flex-col max-h-[86dvh]"
+          class="sheet-panel w-full max-w-lg rounded-t-[30px] bg-[var(--bg-paper)]/94 backdrop-blur-2xl border-t border-white/40 shadow-[0_-20px_56px_rgba(10,14,24,0.42)] flex flex-col max-h-[85dvh]"
         >
-          <!-- 頂部滑動把手與標題欄 -->
-          <div class="shrink-0 px-5 pt-3 pb-3 border-b border-[var(--border-warm)]">
-            <div class="mx-auto mb-3 h-1 w-10 rounded-full bg-[var(--border-strong)]" />
+          <div class="shrink-0 px-5 pt-3 pb-3.5 border-b border-[var(--border-warm)]">
+            <div class="mx-auto mb-3 h-1 w-9 rounded-full bg-[var(--ink-muted)]/35" />
             <div class="flex items-center justify-between gap-3">
               <div>
-                <h2 class="text-base font-black text-[var(--ink-primary)]">{{ title }}</h2>
-                <p v-if="subtitle" class="text-[11px] text-[var(--ink-muted)] mt-0.5">{{ subtitle }}</p>
+                <h2 class="text-base font-black tracking-tight text-[var(--ink-primary)]">{{ title }}</h2>
+                <p v-if="subtitle" class="text-[11px] text-[var(--ink-secondary)] mt-0.5">{{ subtitle }}</p>
               </div>
               <button
                 type="button"
-                class="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--bg-paper-soft)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer"
+                class="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--bg-paper-soft)]/85 text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer transition-colors"
                 aria-label="關閉視窗"
                 @click="$emit('close')"
               >
@@ -35,8 +35,7 @@
             </div>
           </div>
 
-          <!-- 內容捲動區 -->
-          <div class="flex-1 overflow-y-auto px-4 py-4 no-scrollbar">
+          <div class="flex-1 overflow-y-auto px-5 py-4 no-scrollbar">
             <slot />
           </div>
         </div>
@@ -62,8 +61,8 @@ defineEmits<{
 <style scoped>
 @keyframes sheetSlideUp {
   0% {
-    transform: translateY(36px);
-    opacity: 0.6;
+    transform: translateY(34px);
+    opacity: 0.7;
   }
   100% {
     transform: translateY(0);

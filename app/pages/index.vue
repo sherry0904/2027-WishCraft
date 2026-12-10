@@ -17,8 +17,9 @@
       </div>
     </Transition>
 
-    <!-- 100% 滿版沉浸冒險地圖（整個螢幕就是世界，無堆疊卡片） -->
+    <!-- 100% 滿版沉浸冒險地圖（關閉抽屜後才沿路播放角色移動動畫） -->
     <JourneyMapCanvas
+      :sheet-open="activeSheet !== null"
       @open-cheer="isPostcardModalOpen = true"
       @open-partner="activeSheet = 'partner'"
       @open-passport="activeSheet = 'passport'"
@@ -334,6 +335,6 @@ watch(activeTab, tab => {
   }
 })
 
-const meCoreTotal = computed(() => me.value.habits.filter(h => h.tier === 'core').length)
-const meCoreDone = computed(() => me.value.habits.filter(h => h.tier === 'core' && h.doneToday).length)
+const meCoreTotal = computed(() => me.value.habits.length)
+const meCoreDone = computed(() => me.value.habits.filter(h => h.doneToday).length)
 </script>

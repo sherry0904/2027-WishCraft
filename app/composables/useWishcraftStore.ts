@@ -1,5 +1,7 @@
 import { ref, computed, watch } from 'vue'
 import confetti from 'canvas-confetti'
+import { DAILY_QUESTIONS_365 } from '~/data/dailyQuestions'
+import { DAILY_CHALLENGES_365 } from '~/data/dailyChallenges'
 import type {
   BiomeStation,
   DailyChallengeRecord,
@@ -82,23 +84,6 @@ export const BIOME_STATIONS: BiomeStation[] = [
   }
 ]
 
-const DAILY_QUESTIONS_POOL = [
-  '如果我們突然獲得一筆只能在 48 小時內花完、而且只能用在兩個人身上的旅遊基金，你會怎麼規劃這兩天？',
-  '如果未來不用為錢工作，你最想保留現在生活中哪一個習慣或小日常？',
-  '猜猜看：對方最近一個月裡，覺得最被療癒或最開心的一個小瞬間是什麼？',
-  '如果可以瞬間學會對方身上的一個個性優點，你最想借走哪一個？',
-  '你覺得「過得很幸福的一天」裡，最不可或缺的三個小元素是什麼？',
-  '如果我們明天醒來突然在一個無人島，只能各帶兩樣東西，你會帶什麼？'
-]
-
-const DAILY_CHALLENGES_POOL = [
-  '拍一張「今天身邊最像一張臉的物品」傳上來，看看誰找的最搞笑！',
-  '今天挑一個瞬間，用 10 秒稱讚對方一件平常沒說出口的小優點。',
-  '找一條平常沒走過的巷子散步 10 分鐘，拍一張路上覺得可愛的角落！',
-  '拍一張今天你覺得最療癒的食物或飲料照片，幫它取一個超浮誇的菜單名字。',
-  '兩個人今天各自幫對方取一個「本日限定搞笑稱號」，看對方反應！'
-]
-
 function getRecentDate(daysAgo: number): string {
   const d = new Date()
   d.setDate(d.getDate() - daysAgo)
@@ -113,37 +98,85 @@ function getDailySeedIndex(dateStr: string, poolLen: number): number {
   for (let i = 0; i < dateStr.length; i++) {
     hash = (hash * 31 + dateStr.charCodeAt(i)) % 100000
   }
-  return hash % poolLen
+  return hash % Math.max(1, poolLen)
 }
 
-function createTodayQuestion(dateStr: string): DailyQuestionRecord {
-  const idx = getDailySeedIndex(dateStr, DAILY_QUESTIONS_POOL.length)
+/**
+ * 智慧 365 題庫抽選規則：
+ * 1. 優先抽出「從未出現過」的題目
+ * 2. 若 365 題皆已出現過，則只從「先前被略過、尚未完成」的題目中遞補
+ * 3. 已完成過的題目永不再重複出現
+ */
+function pickSmartPromptIndex(
+  dateStr: string,
+  poolLen: number,
+  seenIndices: number[],
+  completedIndices: number[]
+): number {
+  const seenSet = new Set(seenIndices)
+  const completedSet = new Set(completedIndices)
+
+  const unseen: number[] = []
+  for (let i = 0; i < poolLen; i++) {
+    if (!seenSet.has(i) && !completedSet.has(i)) unseen.push(i)
+  }
+  if (unseen.length > 0) {
+    return unseen[getDailySeedIndex(dateStr, unseen.length)]
+  }
+
+  const skipped: number[] = []
+  for (let i = 0; i < poolLen; i++) {
+    if (!completedSet.has(i)) skipped.push(i)
+  }
+  if (skipped.length > 0) {
+    return skipped[getDailySeedIndex(dateStr, skipped.length)]
+  }
+
+  return getDailySeedIndex(dateStr, poolLen)
+}
+
+function createTodayQuestion(
+  dateStr: string,
+  seenIndices: number[] = [],
+  completedIndices: number[] = []
+): { record: DailyQuestionRecord; pickedIndex: number } {
+  const idx = pickSmartPromptIndex(dateStr, DAILY_QUESTIONS_365.length, seenIndices, completedIndices)
   return {
-    id: `dq-${dateStr}`,
-    date: dateStr,
-    prompt: DAILY_QUESTIONS_POOL[idx],
-    answers: {}
+    pickedIndex: idx,
+    record: {
+      id: `dq-${dateStr}-${idx}`,
+      date: dateStr,
+      prompt: DAILY_QUESTIONS_365[idx],
+      answers: {}
+    }
   }
 }
 
-function createTodayChallenge(dateStr: string): DailyChallengeRecord {
-  const idx = getDailySeedIndex(dateStr + 'c', DAILY_CHALLENGES_POOL.length)
+function createTodayChallenge(
+  dateStr: string,
+  seenIndices: number[] = [],
+  completedIndices: number[] = []
+): { record: DailyChallengeRecord; pickedIndex: number } {
+  const idx = pickSmartPromptIndex(dateStr + 'c', DAILY_CHALLENGES_365.length, seenIndices, completedIndices)
   return {
-    id: `dc-${dateStr}`,
-    date: dateStr,
-    prompt: DAILY_CHALLENGES_POOL[idx],
-    acceptedBy: [],
-    submissions: {}
+    pickedIndex: idx,
+    record: {
+      id: `dc-${dateStr}-${idx}`,
+      date: dateStr,
+      prompt: DAILY_CHALLENGES_365[idx],
+      acceptedBy: [],
+      submissions: {}
+    }
   }
 }
 
 function createInitialState() {
   const today = getRecentDate(0)
-  const todayQ = createTodayQuestion(today)
+  const { record: todayQ, pickedIndex: qIdx } = createTodayQuestion(today, [], [])
   todayQ.answers.B = '第一天直接訂一間看得到海景又有私人湯屋的飯店，什麼行程都不排只吃當地料理；第二天睡到自然醒逛手作小店！'
   todayQ.answeredAt = { B: today }
 
-  const todayC = createTodayChallenge(today)
+  const { record: todayC, pickedIndex: cIdx } = createTodayChallenge(today, [], [])
 
   return {
     space: {
@@ -277,6 +310,8 @@ function createInitialState() {
     // 只有「有人互動過」的問答與挑戰才會收進 savedQuestions / savedChallenges！
     todayQuestion: todayQ,
     todayChallenge: todayC,
+    seenQuestionIndices: [qIdx],
+    seenChallengeIndices: [cIdx],
     hasOpenedTodayOrb: false,
     savedQuestions: [
       {
@@ -334,6 +369,8 @@ const travelers = ref<Record<'A' | 'B', TravelerProfile>>(initData.travelers)
 const postcards = ref<PostcardItem[]>(initData.postcards)
 const todayQuestion = ref<DailyQuestionRecord>(initData.todayQuestion)
 const todayChallenge = ref<DailyChallengeRecord>(initData.todayChallenge)
+const seenQuestionIndices = ref<number[]>(initData.seenQuestionIndices)
+const seenChallengeIndices = ref<number[]>(initData.seenChallengeIndices)
 const hasOpenedTodayOrb = ref<boolean>(initData.hasOpenedTodayOrb)
 const savedQuestions = ref<DailyQuestionRecord[]>(initData.savedQuestions)
 const savedChallenges = ref<DailyChallengeRecord[]>(initData.savedChallenges)
@@ -368,7 +405,12 @@ export function useWishcraftStore() {
       if (saved) {
         const parsed = JSON.parse(saved)
         if (parsed.space) space.value = parsed.space
-        if (parsed.travelers) travelers.value = parsed.travelers
+        if (parsed.travelers) {
+          travelers.value = parsed.travelers
+          // 啟動時先以最新公式靜默對齊進度，避免版本更新後第一次打卡因舊快取數值倒退
+          recomputeMapProgress(travelers.value.A)
+          recomputeMapProgress(travelers.value.B)
+        }
         if (parsed.postcards) postcards.value = parsed.postcards
         if (parsed.savedQuestions) savedQuestions.value = parsed.savedQuestions
         if (parsed.savedChallenges) savedChallenges.value = parsed.savedChallenges
@@ -380,8 +422,11 @@ export function useWishcraftStore() {
           hasCompletedOnboarding.value = parsed.hasCompletedOnboarding
         }
 
+        if (parsed.seenQuestionIndices) seenQuestionIndices.value = parsed.seenQuestionIndices
+        if (parsed.seenChallengeIndices) seenChallengeIndices.value = parsed.seenChallengeIndices
+
         const today = getRecentDate(0)
-        // 跨日自動規則：如果昨天的問答／挑戰有人參與過，就留進 saved 列表；都沒動過就直接略過換新題！
+        // 跨日自動規則：若昨日有人參與就留進 saved 列表；沒動過就略過，並以智慧規則抽未出現過的新題
         if (parsed.todayQuestion && parsed.todayQuestion.date === today) {
           todayQuestion.value = parsed.todayQuestion
           hasOpenedTodayOrb.value = Boolean(parsed.hasOpenedTodayOrb)
@@ -391,7 +436,15 @@ export function useWishcraftStore() {
               savedQuestions.value.unshift(parsed.todayQuestion)
             }
           }
-          todayQuestion.value = createTodayQuestion(today)
+          const completedQIdx = savedQuestions.value
+            .filter(q => q.answers?.A && q.answers?.B)
+            .map(q => DAILY_QUESTIONS_365.indexOf(q.prompt))
+            .filter(i => i >= 0)
+          const nextQ = createTodayQuestion(today, seenQuestionIndices.value, completedQIdx)
+          todayQuestion.value = nextQ.record
+          if (!seenQuestionIndices.value.includes(nextQ.pickedIndex)) {
+            seenQuestionIndices.value.push(nextQ.pickedIndex)
+          }
           hasOpenedTodayOrb.value = false
         }
 
@@ -408,7 +461,15 @@ export function useWishcraftStore() {
               savedChallenges.value.unshift(parsed.todayChallenge)
             }
           }
-          todayChallenge.value = createTodayChallenge(today)
+          const completedCIdx = savedChallenges.value
+            .filter(c => c.submissions?.A && c.submissions?.B)
+            .map(c => DAILY_CHALLENGES_365.indexOf(c.prompt))
+            .filter(i => i >= 0)
+          const nextC = createTodayChallenge(today, seenChallengeIndices.value, completedCIdx)
+          todayChallenge.value = nextC.record
+          if (!seenChallengeIndices.value.includes(nextC.pickedIndex)) {
+            seenChallengeIndices.value.push(nextC.pickedIndex)
+          }
         }
       }
     } catch {
@@ -418,7 +479,7 @@ export function useWishcraftStore() {
     document.documentElement.setAttribute('data-theme', theme.value)
 
     watch(
-      [space, travelers, postcards, todayQuestion, todayChallenge, hasOpenedTodayOrb, savedQuestions, savedChallenges, wishPool, theme, mapStyle, activePlayerId, hasCompletedOnboarding],
+      [space, travelers, postcards, todayQuestion, todayChallenge, seenQuestionIndices, seenChallengeIndices, hasOpenedTodayOrb, savedQuestions, savedChallenges, wishPool, theme, mapStyle, activePlayerId, hasCompletedOnboarding],
       () => {
         try {
           localStorage.setItem(
@@ -429,6 +490,8 @@ export function useWishcraftStore() {
               postcards: postcards.value,
               todayQuestion: todayQuestion.value,
               todayChallenge: todayChallenge.value,
+              seenQuestionIndices: seenQuestionIndices.value,
+              seenChallengeIndices: seenChallengeIndices.value,
               hasOpenedTodayOrb: hasOpenedTodayOrb.value,
               savedQuestions: savedQuestions.value,
               savedChallenges: savedChallenges.value,
@@ -623,13 +686,13 @@ export function useWishcraftStore() {
           newlyUnlocked = st.title
         }
       }
-      const stepBonus = Math.min(18, (t.stepPoints / 300) * 18)
-      t.mapProgress = Math.max(2, Math.min(100, Math.round(goalPct * 0.85 + stepBonus)))
+      const stepBonus = Math.min(18, (t.stepPoints / 220) * 18)
+      t.mapProgress = Math.max(2, Math.min(100, Math.round((goalPct * 0.82 + stepBonus) * 10) / 10))
       return newlyUnlocked
     }
 
-    const stepBonus = Math.min(18, (t.stepPoints / 300) * 18)
-    t.mapProgress = Math.max(2, Math.min(100, Math.round(goalPct * 0.85 + stepBonus)))
+    const stepBonus = Math.min(18, (t.stepPoints / 220) * 18)
+    t.mapProgress = Math.max(2, Math.min(100, Math.round((goalPct * 0.82 + stepBonus) * 10) / 10))
     return null
   }
 
@@ -642,9 +705,9 @@ export function useWishcraftStore() {
     if (habit.doneToday) {
       t.stepPoints += habit.points
       recomputeMapProgress(t)
-      const allCoreDone = t.habits.filter(h => h.tier === 'core').every(h => h.doneToday)
-      if (allCoreDone) {
-        showToast(`${t.name} 今天的保底微習慣全部完成了，地圖往前推進一步`)
+      const allDone = t.habits.every(h => h.doneToday)
+      if (allDone) {
+        showToast(`${t.name} 今天的微習慣全部完成了，關掉抽屜看角色前進！`)
       } else {
         showToast(`已完成「${habit.title}」`)
       }

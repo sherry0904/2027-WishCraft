@@ -214,12 +214,12 @@
               <div>
                 <h2 class="text-lg font-black text-[var(--ink-primary)]">挑選或自訂日常微習慣</h2>
                 <p class="text-xs text-[var(--ink-secondary)] mt-1">
-                  先從預設挑 3～4 個輕鬆的保底習慣，也可以直接在下方自訂屬於自己的項目。
+                  先從預設挑 3～4 個輕鬆做得到的習慣，也可以在下方自訂自己的項目。
                 </p>
               </div>
 
               <!-- 自訂微習慣輸入列 -->
-              <div class="flex flex-wrap gap-1.5 rounded-2xl bg-[var(--bg-paper-soft)] p-2.5 border border-[var(--border-warm)]">
+              <div class="flex gap-1.5 rounded-2xl bg-[var(--bg-paper-soft)] p-2.5 border border-[var(--border-warm)]">
                 <input
                   v-model="customHabitInput"
                   type="text"
@@ -227,16 +227,9 @@
                   class="flex-1 min-w-[160px] rounded-xl bg-[var(--bg-paper)] border border-[var(--border-warm)] px-3 py-2 text-xs text-[var(--ink-primary)]"
                   @keydown.enter.prevent="addCustomHabit"
                 />
-                <select
-                  v-model="customHabitTier"
-                  class="rounded-xl bg-[var(--bg-paper)] border border-[var(--border-warm)] px-2 py-2 text-xs text-[var(--ink-primary)]"
-                >
-                  <option value="core">保底</option>
-                  <option value="bonus">加分</option>
-                </select>
                 <button
                   type="button"
-                  class="rounded-xl bg-[var(--ink-primary)] px-3 py-2 text-xs font-bold text-[var(--bg-paper)] cursor-pointer"
+                  class="rounded-xl bg-[var(--ink-primary)] px-3.5 py-2 text-xs font-bold text-[var(--bg-paper)] cursor-pointer"
                   @click="addCustomHabit"
                 >
                   加入
@@ -257,15 +250,7 @@
                   @click="toggleHabitPreset(item)"
                 >
                   <div class="pr-2">
-                    <div class="flex items-center gap-1.5">
-                      <span class="text-xs font-bold">{{ item.title }}</span>
-                      <span
-                        class="rounded px-1.5 py-0.5 text-[9px] font-bold border"
-                        :class="item.tier === 'core' ? 'border-[var(--sage)]/35 text-[var(--sage)]' : 'border-[var(--border-strong)] text-[var(--ink-muted)]'"
-                      >
-                        {{ item.tier === 'core' ? '保底' : '加分' }}
-                      </span>
-                    </div>
+                    <div class="text-xs font-bold">{{ item.title }}</div>
                     <div class="text-[11px] opacity-75 mt-0.5">{{ item.subtitle }}</div>
                   </div>
                   <span
