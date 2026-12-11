@@ -43,7 +43,7 @@
           <div class="min-w-0">
             <div class="flex items-center gap-1.5">
               <span class="text-xs font-black truncate">{{ me.name }}</span>
-              <span class="font-display text-[10px] font-bold text-[#f6d365]">{{ me.mapProgress }}%</span>
+              <span class="font-display text-[10px] font-bold text-[#f6d365]">{{ Math.round(me.mapProgress) }}%</span>
             </div>
             <div class="text-[10px] text-white/75 truncate">
               {{ me.currentValue }}→{{ me.targetValue }}{{ me.unit }}
@@ -51,9 +51,25 @@
           </div>
         </button>
 
-        <!-- 右上：對方狀態 HUD（點擊查看對方目標與進度）＋ 極簡設定/日夜切換 -->
+        <!-- 右上：對方狀態 HUD（若旅伴尚未加入則顯示一鍵複製邀請連結）＋ 極簡設定/日夜切換 -->
         <div class="pointer-events-auto flex items-center gap-1.5">
           <button
+            v-if="isWaitingForPartner"
+            type="button"
+            class="flex items-center gap-2 rounded-2xl bg-[#181b24]/76 backdrop-blur-md border border-[#f6d365]/40 px-3 py-2 text-left text-[#f8f3e8] shadow-lg cursor-pointer transition-transform active:scale-95"
+            @click="copyInviteLink"
+          >
+            <div class="flex h-8 w-8 items-center justify-center rounded-full bg-[#f6d365]/20 text-[#f6d365] shrink-0">
+              <UserPlus class="h-4 w-4" />
+            </div>
+            <div class="min-w-0">
+              <div class="text-[11px] font-black text-[#f6d365]">等待旅伴加入</div>
+              <div class="text-[10px] text-white/80">點此複製邀請連結</div>
+            </div>
+          </button>
+
+          <button
+            v-else
             type="button"
             class="flex items-center gap-2 rounded-2xl bg-[#181b24]/76 backdrop-blur-md border border-white/18 px-2.5 py-2 text-left text-[#f8f3e8] shadow-lg cursor-pointer transition-transform active:scale-95"
             @click="activeSheet = 'partner'"
@@ -67,7 +83,7 @@
             <div class="min-w-0">
               <div class="flex items-center gap-1.5">
                 <span class="text-xs font-black truncate">{{ partner.name }}</span>
-                <span class="font-display text-[10px] font-bold text-[#89c7eb]">{{ partner.mapProgress }}%</span>
+                <span class="font-display text-[10px] font-bold text-[#89c7eb]">{{ Math.round(partner.mapProgress) }}%</span>
               </div>
               <div class="text-[10px] text-white/75 truncate max-w-[74px]">
                 {{ partner.currentValue }}→{{ partner.targetValue }}{{ partner.unit }}
@@ -195,7 +211,7 @@
               <div class="text-xs font-black text-[var(--ink-primary)]">
                 目前 {{ partner.currentValue }} / {{ partner.targetValue }} {{ partner.unit }}
               </div>
-              <div class="text-[11px] text-[var(--ink-secondary)]">地圖總進度 {{ partner.mapProgress }}%</div>
+              <div class="text-[11px] text-[var(--ink-secondary)]">地圖總進度 {{ Math.round(partner.mapProgress) }}%</div>
             </div>
           </div>
           <button
@@ -282,6 +298,9 @@
       <CampSettingsView />
     </GameBottomSheet>
 
+    <!-- Email 6 碼免密碼登入閘道（有設 Supabase 且未登入時出現） -->
+    <AuthGateModal />
+
     <!-- 初次登入 4 步驟引導（名稱、頭像、目標、微習慣、邀請碼） -->
     <OnboardingWizard />
 
@@ -306,9 +325,11 @@ import {
   PenLine,
   SlidersHorizontal,
   Sun,
-  TrendingUp
+  TrendingUp,
+  UserPlus
 } from 'lucide-vue-next'
 import { useWishcraftStore } from '~/composables/useWishcraftStore'
+import { useSupabaseSync } from '~/composables/useSupabaseSync'
 
 const {
   activeTab,
@@ -319,9 +340,24 @@ const {
   toastMessage,
   unreadPostcardCount,
   isCoopCampfireLit,
+  showToast,
   toggleTheme,
   switchDemoPlayer
 } = useWishcraftStore()
+
+const { authUser, partnerUserId } = useSupabaseSync()
+const isWaitingForPartner = computed(() => Boolean(authUser.value && !partnerUserId.value))
+
+async function copyInviteLink() {
+  if (!import.meta.client) return
+  const link = `${window.location.origin}/?invite=${space.value.inviteCode}`
+  try {
+    await navigator.clipboard.writeText(link)
+    showToast(`已複製邀請連結（邀請碼 ${space.value.inviteCode}），直接傳給對方吧！`)
+  } catch {
+    showToast(`邀請碼：${space.value.inviteCode}`)
+  }
+}
 
 type SheetKey = null | 'passport' | 'partner' | 'postcards' | 'journey' | 'settings'
 const activeSheet = ref<SheetKey>(null)

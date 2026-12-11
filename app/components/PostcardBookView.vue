@@ -27,6 +27,12 @@
         >
           <Mail class="h-3.5 w-3.5" />
           <span>明信片</span>
+          <span
+            v-if="postcardAlertCount > 0"
+            class="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--terracotta)] px-1 text-[9px] text-white"
+          >
+            {{ postcardAlertCount }}
+          </span>
         </button>
         <button
           type="button"
@@ -59,6 +65,12 @@
         >
           <Sparkles class="h-3.5 w-3.5" />
           <span>許願池</span>
+          <span
+            v-if="pendingWishResponseCount > 0"
+            class="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--terracotta)] px-1 text-[9px] text-white"
+          >
+            {{ pendingWishResponseCount }}
+          </span>
         </button>
       </div>
     </div>
@@ -479,21 +491,49 @@
             </button>
           </div>
 
-          <div class="flex items-center justify-between pt-1 border-t border-[var(--border-warm)] text-[11px]">
+          <div class="flex items-center justify-between gap-2 pt-2 border-t border-[var(--border-warm)] text-[11px]">
             <div class="flex items-center gap-2">
-              <button
-                type="button"
-                class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10.5px] font-bold border cursor-pointer transition-colors"
-                :class="
-                  wish.resonatedBy.includes(activePlayerId)
-                    ? 'bg-[var(--terracotta-soft)] text-[var(--terracotta)] border-[var(--terracotta)]/35'
-                    : 'bg-[var(--bg-paper-soft)] text-[var(--ink-secondary)] border-[var(--border-warm)]'
-                "
-                @click="toggleWishResonate(wish.id)"
-              >
-                <Heart class="h-3 w-3" :class="wish.resonatedBy.includes(activePlayerId) ? 'fill-current' : ''" />
-                <span>{{ wish.resonatedBy.length >= 2 ? '兩人都想去' : '我也想' }}</span>
-              </button>
+              <!-- 自己發出的願望：顯示狀態（不給自己按「我也想」） -->
+              <template v-if="wish.authorId === activePlayerId">
+                <span
+                  v-if="wish.resonatedBy.length >= 2"
+                  class="inline-flex items-center gap-1 rounded-full bg-[var(--terracotta-soft)] px-2.5 py-1 text-[11px] font-bold text-[var(--terracotta)]"
+                >
+                  <Heart class="h-3 w-3 fill-current" />
+                  <span>{{ wish.scope === 'together' ? `${partner.name} 也想去` : `${partner.name} 幫你加油` }}</span>
+                </span>
+                <span
+                  v-else
+                  class="inline-flex items-center gap-1 rounded-full bg-[var(--bg-paper-soft)] px-2.5 py-1 text-[11px] font-medium text-[var(--ink-muted)]"
+                >
+                  <Clock class="h-3 w-3" />
+                  <span>等待 {{ partner.name }} 回應</span>
+                </span>
+              </template>
+
+              <!-- 對方發出的願望：醒目可點擊的回應按鈕 -->
+              <template v-else>
+                <button
+                  type="button"
+                  class="btn-tactile inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[11px] font-bold cursor-pointer transition-colors"
+                  :class="
+                    wish.resonatedBy.includes(activePlayerId)
+                      ? 'bg-[var(--terracotta-soft)] text-[var(--terracotta)] border border-[var(--terracotta)]/40'
+                      : 'bg-[var(--terracotta)] text-white'
+                  "
+                  @click="toggleWishResonate(wish.id)"
+                >
+                  <Heart class="h-3.5 w-3.5" :class="wish.resonatedBy.includes(activePlayerId) ? 'fill-current' : ''" />
+                  <span>
+                    {{
+                      wish.resonatedBy.includes(activePlayerId)
+                        ? (wish.scope === 'together' ? '已回應：我也想去' : '已回應：幫你加油')
+                        : (wish.scope === 'together' ? '我也想去！' : '幫你加油！')
+                    }}
+                  </span>
+                </button>
+              </template>
+
               <span class="text-[10px] text-[var(--ink-muted)]">許願 {{ wish.createdAt }}</span>
             </div>
 
@@ -529,7 +569,9 @@ const {
   pendingChallenges,
   completedChallenges,
   wishPool,
+  postcardAlertCount,
   waitingForMeSideQuestCount,
+  pendingWishResponseCount,
   markPostcardRead,
   requestCouponRedeem,
   fulfillCouponRedeem,

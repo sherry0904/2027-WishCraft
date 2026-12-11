@@ -1,7 +1,9 @@
 import { ref, computed, watch } from 'vue'
 import confetti from 'canvas-confetti'
+import type { User } from '@supabase/supabase-js'
 import { DAILY_QUESTIONS_365 } from '~/data/dailyQuestions'
 import { DAILY_CHALLENGES_365 } from '~/data/dailyChallenges'
+import { useSupabaseSync } from '~/composables/useSupabaseSync'
 import type {
   BiomeStation,
   DailyChallengeRecord,
@@ -398,8 +400,184 @@ export function getStationIndexFromProgress(progress: number): number {
 }
 
 export function useWishcraftStore() {
+  const sync = useSupabaseSync()
+
+  async function hydrateFromSupabase(user: User) {
+    if (!sync.client) return
+    const uid = user.id
+
+    // 1. 讀取自己的 Profile
+    const { data: myProfile } = await sync.client
+      .from('profiles')
+      .select('*')
+      .eq('id', uid)
+      .maybeSingle()
+
+    if (myProfile) {
+      travelers.value.A.name = myProfile.display_name || travelers.value.A.name
+      travelers.value.A.avatarImage = myProfile.avatar_url || travelers.value.A.avatarImage
+      travelers.value.A.color = myProfile.accent_color || travelers.value.A.color
+      travelers.value.A.softColor = `${travelers.value.A.color}24`
+      if (myProfile.map_style === 'fresh' || myProfile.map_style === 'storybook') {
+        mapStyle.value = myProfile.map_style
+      }
+      hasCompletedOnboarding.value = Boolean(myProfile.has_completed_onboarding)
+    } else {
+      hasCompletedOnboarding.value = false
+    }
+
+    // 2. 讀取自己所屬的雙人空間
+    const { data: myMembership } = await sync.client
+      .from('space_members')
+      .select('*')
+      .eq('user_id', uid)
+      .limit(1)
+      .maybeSingle()
+
+    if (!myMembership) return
+
+    const spaceId = myMembership.space_id as string
+    sync.currentSpaceId.value = spaceId
+    activePlayerId.value = 'A'
+
+    const [{ data: sp }, { data: members }, { data: allStages }, { data: allHabits }, { data: allLogs }, { data: todayCheckins }, { data: allPostcards }, { data: allWishes }] =
+      await Promise.all([
+        sync.client.from('spaces').select('*').eq('id', spaceId).maybeSingle(),
+        sync.client.from('space_members').select('*').eq('space_id', spaceId),
+        sync.client.from('stages').select('*').eq('space_id', spaceId).order('stage_index'),
+        sync.client.from('habits').select('*').eq('space_id', spaceId).eq('active', true).order('sort_order'),
+        sync.client.from('metric_logs').select('*').eq('space_id', spaceId).order('log_date'),
+        sync.client.from('checkins').select('*').eq('space_id', spaceId).eq('log_date', getRecentDate(0)),
+        sync.client.from('postcards').select('*').eq('space_id', spaceId).order('created_at', { ascending: false }),
+        sync.client.from('wish_pool').select('*').eq('space_id', spaceId).order('created_at', { ascending: false })
+      ])
+
+    if (sp) {
+      space.value = {
+        name: sp.name,
+        inviteCode: sp.invite_code,
+        sharedWish: sp.shared_wish
+      }
+    }
+
+    const partnerMember = (members || []).find(m => m.user_id !== uid)
+    sync.partnerUserId.value = partnerMember?.user_id || null
+
+    if (partnerMember) {
+      const { data: pProf } = await sync.client
+        .from('profiles')
+        .select('*')
+        .eq('id', partnerMember.user_id)
+        .maybeSingle()
+
+      if (pProf) {
+        travelers.value.B.name = pProf.display_name || '旅伴'
+        travelers.value.B.avatarImage = pProf.avatar_url || '/images/avatar-b.jpg'
+        travelers.value.B.color = pProf.accent_color || '#4a8db7'
+        travelers.value.B.softColor = `${travelers.value.B.color}24`
+      }
+    }
+
+    const applyMemberToSlot = (slot: 'A' | 'B', memberRow: any) => {
+      if (!memberRow) return
+      const t = travelers.value[slot]
+      const mUid = memberRow.user_id
+      t.goalTitle = memberRow.goal_title || t.goalTitle
+      t.goalType = memberRow.goal_type || t.goalType
+      t.startValue = Number(memberRow.goal_start_value ?? t.startValue)
+      t.targetValue = Number(memberRow.goal_target_value ?? t.targetValue)
+      t.unit = memberRow.goal_unit || t.unit
+      t.stepPoints = Number(memberRow.step_points ?? 0)
+      t.weeklyRechargeQuota = Number(memberRow.weekly_recharge_quota ?? 2)
+
+      const mStages = (allStages || []).filter(s => s.user_id === mUid)
+      if (mStages.length > 0) {
+        t.stages = mStages.map(s => ({
+          index: s.stage_index,
+          title: s.title,
+          targetLabel: s.target_label,
+          targetValue: Number(s.target_value ?? 0),
+          rewardTitle: s.reward_title,
+          unlocked: Boolean(s.unlocked_at),
+          unlockedAt: s.unlocked_at ? String(s.unlocked_at).slice(0, 10) : undefined,
+          celebrated: Boolean(s.celebrated_at)
+        }))
+      }
+
+      const mCheckins = (todayCheckins || []).filter(c => c.user_id === mUid)
+      t.isRechargingToday = mCheckins.some(c => c.is_recharge_day)
+      const doneHabitIds = new Set(mCheckins.filter(c => c.habit_id).map(c => c.habit_id))
+
+      const mHabits = (allHabits || []).filter(h => h.user_id === mUid)
+      if (mHabits.length > 0) {
+        t.habits = mHabits.map(h => ({
+          id: h.id,
+          title: h.title,
+          subtitle: h.subtitle || '',
+          icon: '',
+          tier: 'core',
+          points: 10,
+          doneToday: doneHabitIds.has(h.id)
+        }))
+      }
+
+      const mLogs = (allLogs || []).filter(l => l.user_id === mUid)
+      if (mLogs.length > 0) {
+        t.metricLogs = mLogs.map(l => ({ date: l.log_date, value: Number(l.value) }))
+        t.currentValue = t.metricLogs[t.metricLogs.length - 1].value
+      } else {
+        t.currentValue = t.startValue
+      }
+      recomputeMapProgress(t)
+    }
+
+    applyMemberToSlot('A', myMembership)
+    if (partnerMember) applyMemberToSlot('B', partnerMember)
+
+    const idToSlot = (id: string): 'A' | 'B' => (id === uid ? 'A' : 'B')
+
+    if (allPostcards) {
+      postcards.value = allPostcards.map(p => ({
+        id: p.id,
+        fromId: idToSlot(p.from_user_id),
+        toId: idToSlot(p.to_user_id),
+        stationIndex: p.station_index ?? 0,
+        stationName: p.station_name,
+        postmarkLabel: p.postmark_label,
+        stampEmoji: '',
+        theme: 'terracotta',
+        message: p.message,
+        couponTitle: p.coupon_title || undefined,
+        couponStatus: p.coupon_status || undefined,
+        couponVerifiedAt: p.coupon_verified_at ? String(p.coupon_verified_at).slice(0, 10) : undefined,
+        createdAt: String(p.created_at).slice(0, 10),
+        read: Boolean(p.read_at)
+      }))
+    }
+
+    if (allWishes) {
+      wishPool.value = allWishes.map(w => ({
+        id: w.id,
+        authorId: idToSlot(w.author_id),
+        scope: w.scope === 'personal' ? 'personal' : 'together',
+        title: w.title,
+        note: w.note || undefined,
+        resonatedBy: (w.resonated_by || []).map((rid: string) => idToSlot(rid)),
+        fulfilled: Boolean(w.fulfilled),
+        fulfilledAt: w.fulfilled_at || undefined,
+        createdAt: String(w.created_at).slice(0, 10)
+      }))
+    }
+
+    sync.isCloudSynced.value = true
+    sync.subscribeSpaceRealtime(spaceId, () => {
+      hydrateFromSupabase(user)
+    })
+  }
+
   if (import.meta.client && !initialized.value) {
     initialized.value = true
+    sync.initAuth(hydrateFromSupabase)
     try {
       const saved = localStorage.getItem(STORAGE_KEY)
       if (saved) {
@@ -557,15 +735,25 @@ export function useWishcraftStore() {
     return qWait + cWait
   })
 
-  const unreadPostcardCount = computed(() => {
-    const postcardAlerts = postcards.value.filter(
+  const postcardAlertCount = computed(() =>
+    postcards.value.filter(
       p =>
         (p.toId === activePlayerId.value && !p.read) ||
         (p.fromId === activePlayerId.value && p.couponStatus === 'requested') ||
         (p.toId === activePlayerId.value && p.couponStatus === 'fulfilled')
     ).length
-    return postcardAlerts + waitingForMeSideQuestCount.value
-  })
+  )
+
+  // 對方新丟進許願池、而我尚未回應（按「我也想去／幫你加油」）的數量
+  const pendingWishResponseCount = computed(() =>
+    wishPool.value.filter(
+      w => !w.fulfilled && w.authorId !== activePlayerId.value && !w.resonatedBy.includes(activePlayerId.value)
+    ).length
+  )
+
+  const unreadPostcardCount = computed(
+    () => postcardAlertCount.value + waitingForMeSideQuestCount.value + pendingWishResponseCount.value
+  )
 
   const progressGap = computed(() => Math.round(me.value.mapProgress - partner.value.mapProgress))
   const isPartnerBehind = computed(() => partner.value.mapProgress < me.value.mapProgress - 3)
@@ -625,7 +813,11 @@ export function useWishcraftStore() {
     if (!import.meta.client) return
     $fetch('/api/notify/partner', {
       method: 'POST',
-      body: { title, body }
+      body: {
+        toUserId: sync.partnerUserId.value || undefined,
+        title,
+        body
+      }
     }).catch(() => {})
   }
 
@@ -711,9 +903,33 @@ export function useWishcraftStore() {
       } else {
         showToast(`已完成「${habit.title}」`)
       }
+      if (sync.client && sync.authUser.value && sync.currentSpaceId.value) {
+        sync.client.from('checkins').insert({
+          space_id: sync.currentSpaceId.value,
+          user_id: sync.authUser.value.id,
+          habit_id: habit.id,
+          log_date: getRecentDate(0)
+        }).then(() => {})
+        sync.client
+          .from('space_members')
+          .update({ step_points: t.stepPoints })
+          .eq('space_id', sync.currentSpaceId.value)
+          .eq('user_id', sync.authUser.value.id)
+          .then(() => {})
+      }
     } else {
       t.stepPoints = Math.max(0, t.stepPoints - habit.points)
       recomputeMapProgress(t)
+      if (sync.client && sync.authUser.value && sync.currentSpaceId.value) {
+        sync.client
+          .from('checkins')
+          .delete()
+          .eq('space_id', sync.currentSpaceId.value)
+          .eq('user_id', sync.authUser.value.id)
+          .eq('habit_id', habit.id)
+          .eq('log_date', getRecentDate(0))
+          .then(() => {})
+      }
     }
   }
 
@@ -749,6 +965,20 @@ export function useWishcraftStore() {
     const unlockedStage = recomputeMapProgress(t)
     if (!unlockedStage) {
       showToast(`已記錄 ${targetDate}：${value} ${t.unit}`)
+    }
+    if (sync.client && sync.authUser.value && sync.currentSpaceId.value) {
+      sync.client
+        .from('metric_logs')
+        .upsert(
+          {
+            space_id: sync.currentSpaceId.value,
+            user_id: sync.authUser.value.id,
+            log_date: targetDate,
+            value
+          },
+          { onConflict: 'space_id,user_id,log_date' }
+        )
+        .then(() => {})
     }
   }
 
@@ -1003,12 +1233,14 @@ export function useWishcraftStore() {
 
   function toggleWishResonate(wishId: string) {
     const item = wishPool.value.find(w => w.id === wishId)
-    if (!item) return
+    if (!item || item.authorId === activePlayerId.value) return
     if (item.resonatedBy.includes(activePlayerId.value)) {
       item.resonatedBy = item.resonatedBy.filter(id => id !== activePlayerId.value)
     } else {
       item.resonatedBy.push(activePlayerId.value)
-      showToast('已對這個心願按下「我也想」')
+      const label = item.scope === 'together' ? '我也想去！' : '幫你加油！'
+      showToast(`已回應對方：「${label}」`)
+      notifyPartnerBg(`${me.value.name} 回應了你的許願池心願`, `「${item.title}」→ ${label}`)
     }
   }
 
@@ -1027,6 +1259,7 @@ export function useWishcraftStore() {
   }
 
   function completeOnboarding(payload?: {
+    spaceName?: string
     name: string
     avatarImage: string
     color: string
@@ -1036,6 +1269,7 @@ export function useWishcraftStore() {
     targetValue: number
     unit: string
     customMilestoneTitles?: string[]
+    partnerInviteCode?: string
     sharedWish: string
     selectedHabits: { title: string; subtitle: string; tier: 'core' | 'bonus' }[]
   }) {
@@ -1092,10 +1326,41 @@ export function useWishcraftStore() {
         }))
       }
 
+      if (payload.spaceName?.trim()) {
+        space.value.name = payload.spaceName.trim()
+      }
       if (payload.sharedWish.trim()) {
         space.value.sharedWish = payload.sharedWish.trim()
       }
       recomputeMapProgress(t)
+
+      // 若已登入 Supabase，背景建立或加入真實雙人空間並上傳頭像
+      if (sync.authUser.value) {
+        sync
+          .ensureSpaceAndSaveOnboarding({
+            spaceName: space.value.name,
+            name: t.name,
+            avatarImage: t.avatarImage,
+            color: t.color,
+            goalTitle: t.goalTitle,
+            goalType: t.goalType,
+            startValue: t.startValue,
+            targetValue: t.targetValue,
+            unit: t.unit,
+            sharedWish: space.value.sharedWish,
+            partnerInviteCode: payload.partnerInviteCode,
+            stages: t.stages,
+            habits: t.habits.map(h => ({ title: h.title, subtitle: h.subtitle }))
+          })
+          .then(res => {
+            if (res?.inviteCode) {
+              space.value.inviteCode = res.inviteCode
+            }
+            if (sync.authUser.value) {
+              hydrateFromSupabase(sync.authUser.value)
+            }
+          })
+      }
     }
     hasCompletedOnboarding.value = true
     showToast(`歡迎啟程，${me.value.name}！`)
@@ -1138,7 +1403,9 @@ export function useWishcraftStore() {
     pendingChallenges,
     completedChallenges,
     wishPool,
+    postcardAlertCount,
     waitingForMeSideQuestCount,
+    pendingWishResponseCount,
     weeklySummary,
     pendingCelebrationStage,
     dismissStageCelebration,

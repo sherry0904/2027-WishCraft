@@ -37,7 +37,8 @@ export default defineNuxtConfig({
       background_color: '#f6f1e7'
     },
     workbox: {
-      globPatterns: ['**/*.{js,css,html,ico,png,svg}']
+      importScripts: ['/push-sw.js'],
+      globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg}']
     },
     devOptions: {
       enabled: false

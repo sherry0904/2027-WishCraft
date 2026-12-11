@@ -1,0 +1,309 @@
+import { ref } from 'vue'
+import type { RealtimeChannel, User } from '@supabase/supabase-js'
+import { useSupabaseClient } from '~/composables/useSupabaseClient'
+import type { GoalType, StageMilestone } from '~/types/wishcraft'
+
+const authUser = ref<User | null>(null)
+const authLoading = ref(true)
+const bypassAuthForDemo = ref(false)
+const currentSpaceId = ref<string | null>(null)
+const partnerUserId = ref<string | null>(null)
+const isCloudSynced = ref(false)
+const pendingInviteCode = ref('')
+const pendingAdventureMode = ref<'create' | 'join'>('create')
+
+let authListenerBound = false
+let realtimeChannel: RealtimeChannel | null = null
+
+function dataUrlToBlob(dataUrl: string): Blob {
+  const [header, base64] = dataUrl.split(',')
+  const mime = header.match(/:(.*?);/)?.[1] || 'image/webp'
+  const binary = atob(base64)
+  const arr = new Uint8Array(binary.length)
+  for (let i = 0; i < binary.length; i++) arr[i] = binary.charCodeAt(i)
+  return new Blob([arr], { type: mime })
+}
+
+export function useSupabaseSync() {
+  const { client, isConfigured } = useSupabaseClient()
+
+  async function initAuth(onSignedIn?: (user: User) => Promise<void>) {
+    if (!import.meta.client) return
+    if (!isConfigured || !client) {
+      authLoading.value = false
+      return
+    }
+
+    const { data } = await client.auth.getSession()
+    authUser.value = data.session?.user ?? null
+    authLoading.value = false
+
+    if (authUser.value && onSignedIn) {
+      await onSignedIn(authUser.value)
+    }
+
+    if (!authListenerBound) {
+      authListenerBound = true
+      client.auth.onAuthStateChange(async (_event, session) => {
+        authUser.value = session?.user ?? null
+        if (authUser.value && onSignedIn) {
+          await onSignedIn(authUser.value)
+        } else if (!authUser.value) {
+          currentSpaceId.value = null
+          partnerUserId.value = null
+          isCloudSynced.value = false
+          if (realtimeChannel) {
+            client.removeChannel(realtimeChannel)
+            realtimeChannel = null
+          }
+        }
+      })
+    }
+  }
+
+  async function signUpWithPassword(email: string, password: string): Promise<{ ok: boolean; error?: string }> {
+    if (!client) return { ok: false, error: '尚未設定 Supabase 連線' }
+    const { data, error } = await client.auth.signUp({
+      email: email.trim(),
+      password
+    })
+    if (error) return { ok: false, error: error.message }
+    if (!data.session) {
+      return {
+        ok: false,
+        error: '帳號已建立，請至 Supabase 的 Authentication → Providers → Email 關閉 Confirm email，即可 0 秒免驗證信直接登入！'
+      }
+    }
+    return { ok: true }
+  }
+
+  async function signInWithPassword(email: string, password: string): Promise<{ ok: boolean; error?: string }> {
+    if (!client) return { ok: false, error: '尚未設定 Supabase 連線' }
+    const { error } = await client.auth.signInWithPassword({
+      email: email.trim(),
+      password
+    })
+    if (error) return { ok: false, error: error.message }
+    return { ok: true }
+  }
+
+  async function signOut() {
+    if (!client) return
+    await client.auth.signOut()
+    authUser.value = null
+    currentSpaceId.value = null
+    partnerUserId.value = null
+    isCloudSynced.value = false
+  }
+
+  async function uploadMediaToStorage(dataUrl: string, path: string): Promise<string> {
+    if (!client || !authUser.value || !dataUrl.startsWith('data:')) {
+      return dataUrl
+    }
+    try {
+      const blob = dataUrlToBlob(dataUrl)
+      const { error } = await client.storage
+        .from('wishcraft-media')
+        .upload(path, blob, { upsert: true, contentType: blob.type })
+      if (error) return dataUrl
+      const { data } = client.storage.from('wishcraft-media').getPublicUrl(path)
+      return data.publicUrl ? `${data.publicUrl}?t=${Date.now()}` : dataUrl
+    } catch {
+      return dataUrl
+    }
+  }
+
+  async function ensureSpaceAndSaveOnboarding(payload: {
+    spaceName?: string
+    name: string
+    avatarImage: string
+    color: string
+    goalTitle: string
+    goalType: GoalType
+    startValue: number
+    targetValue: number
+    unit: string
+    sharedWish: string
+    partnerInviteCode?: string
+    stages: StageMilestone[]
+    habits: { title: string; subtitle: string }[]
+  }): Promise<{ spaceId: string; inviteCode: string } | null> {
+    if (!client || !authUser.value) return null
+    const uid = authUser.value.id
+
+    // 若頭像是 data URL，自動上傳到 Supabase Storage
+    let finalAvatar = payload.avatarImage
+    if (finalAvatar.startsWith('data:')) {
+      finalAvatar = await uploadMediaToStorage(finalAvatar, `avatars/${uid}/avatar.webp`)
+    }
+
+    await client.from('profiles').upsert({
+      id: uid,
+      display_name: payload.name,
+      avatar_url: finalAvatar,
+      accent_color: payload.color,
+      has_completed_onboarding: true,
+      updated_at: new Date().toISOString()
+    })
+
+    let spaceId = currentSpaceId.value
+    let inviteCode = ''
+
+    // 若有輸入對方邀請碼，直接透過安全 RPC 加入對方空間
+    if (payload.partnerInviteCode?.trim()) {
+      const { data: joinedId, error } = await client.rpc('join_space_by_code', {
+        code: payload.partnerInviteCode.trim()
+      })
+      if (!error && joinedId) {
+        spaceId = joinedId as string
+      }
+    }
+
+    // 否則查詢現有空間，或建立一間新的雙人空間
+    if (!spaceId) {
+      const { data: existingMember } = await client
+        .from('space_members')
+        .select('space_id')
+        .eq('user_id', uid)
+        .limit(1)
+        .maybeSingle()
+
+      if (existingMember?.space_id) {
+        spaceId = existingMember.space_id
+      } else {
+        const { data: createdSpace } = await client
+          .from('spaces')
+          .insert({
+            name: payload.spaceName?.trim() || '2027 雙人旅途',
+            shared_wish: payload.sharedWish || '一起去日本來一趟不趕行程的溫泉美食小旅行',
+            created_by: uid
+          })
+          .select('id, invite_code')
+          .single()
+
+        if (createdSpace) {
+          spaceId = createdSpace.id
+          inviteCode = createdSpace.invite_code
+        }
+      }
+    }
+
+    if (!spaceId) return null
+    currentSpaceId.value = spaceId
+
+    if (!inviteCode) {
+      const { data: sp } = await client.from('spaces').select('invite_code').eq('id', spaceId).maybeSingle()
+      inviteCode = sp?.invite_code || 'WC2027'
+    }
+
+    // 寫入 space_members
+    await client.from('space_members').upsert(
+      {
+        space_id: spaceId,
+        user_id: uid,
+        role: payload.partnerInviteCode?.trim() ? 'member' : 'owner',
+        goal_title: payload.goalTitle,
+        goal_type: payload.goalType,
+        goal_start_value: payload.startValue,
+        goal_target_value: payload.targetValue,
+        goal_unit: payload.unit
+      },
+      { onConflict: 'space_id,user_id' }
+    )
+
+    // 寫入 5 個階段站點
+    const stageRows = payload.stages.map(st => ({
+      space_id: spaceId,
+      user_id: uid,
+      stage_index: st.index,
+      title: st.title,
+      target_label: st.targetLabel,
+      target_value: st.targetValue,
+      reward_title: st.rewardTitle
+    }))
+    await client.from('stages').upsert(stageRows, { onConflict: 'space_id,user_id,stage_index' })
+
+    // 寫入初始微習慣
+    const { data: existingHabits } = await client
+      .from('habits')
+      .select('id')
+      .eq('space_id', spaceId)
+      .eq('user_id', uid)
+    if (!existingHabits || existingHabits.length === 0) {
+      await client.from('habits').insert(
+        payload.habits.map((h, i) => ({
+          space_id: spaceId,
+          user_id: uid,
+          title: h.title,
+          subtitle: h.subtitle,
+          sort_order: i
+        }))
+      )
+    }
+
+    // 寫入第一筆起始數值紀錄
+    if (payload.goalType !== 'milestone_only') {
+      const today = new Date().toISOString().slice(0, 10)
+      await client.from('metric_logs').upsert(
+        {
+          space_id: spaceId,
+          user_id: uid,
+          log_date: today,
+          value: payload.startValue
+        },
+        { onConflict: 'space_id,user_id,log_date' }
+      )
+    }
+
+    isCloudSynced.value = true
+    return { spaceId, inviteCode }
+  }
+
+  async function joinSpaceByCode(code: string): Promise<{ ok: boolean; error?: string; spaceId?: string }> {
+    if (!client || !authUser.value) return { ok: false, error: '請先登入帳號' }
+    const { data, error } = await client.rpc('join_space_by_code', { code: code.trim() })
+    if (error) return { ok: false, error: error.message }
+    currentSpaceId.value = data as string
+    return { ok: true, spaceId: data as string }
+  }
+
+  function subscribeSpaceRealtime(spaceId: string, onChange: () => void) {
+    if (!client) return
+    if (realtimeChannel) {
+      client.removeChannel(realtimeChannel)
+    }
+    const tables = ['checkins', 'metric_logs', 'postcards', 'daily_questions', 'daily_challenges', 'wish_pool']
+    let channel = client.channel(`space:${spaceId}`)
+    for (const table of tables) {
+      channel = channel.on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table, filter: `space_id=eq.${spaceId}` },
+        () => {
+          onChange()
+        }
+      )
+    }
+    realtimeChannel = channel.subscribe()
+  }
+
+  return {
+    client,
+    isConfigured,
+    authUser,
+    authLoading,
+    bypassAuthForDemo,
+    currentSpaceId,
+    partnerUserId,
+    isCloudSynced,
+    pendingInviteCode,
+    pendingAdventureMode,
+    initAuth,
+    signUpWithPassword,
+    signInWithPassword,
+    signOut,
+    uploadMediaToStorage,
+    ensureSpaceAndSaveOnboarding,
+    joinSpaceByCode,
+    subscribeSpaceRealtime
+  }
+}

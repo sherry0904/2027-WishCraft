@@ -260,12 +260,15 @@
     <template v-else>
       <div class="pb-5 border-b border-[var(--border-warm)]">
         <div class="flex items-center justify-between gap-2 mb-3">
-          <h3 class="text-sm font-black text-[var(--ink-primary)]">雙人配對碼與帳號</h3>
+          <div>
+            <h3 class="text-sm font-black text-[var(--ink-primary)]">雙人配對碼與帳號</h3>
+            <p v-if="authUser" class="text-[11px] text-[var(--ink-muted)] mt-0.5">{{ authUser.email }}</p>
+          </div>
           <span
             class="rounded-full px-2.5 py-0.5 text-[10px] font-bold"
-            :class="isConfigured ? 'bg-[var(--sage-soft)] text-[var(--sage)]' : 'bg-[var(--bg-paper-soft)] text-[var(--ink-secondary)]'"
+            :class="authUser ? 'bg-[var(--sage-soft)] text-[var(--sage)]' : 'bg-[var(--bg-paper-soft)] text-[var(--ink-secondary)]'"
           >
-            {{ isConfigured ? 'Supabase 已連線' : '本機體驗模式' }}
+            {{ authUser ? '已雲端同步' : isConfigured ? '尚未登入' : '本機體驗模式' }}
           </span>
         </div>
 
@@ -286,15 +289,59 @@
           </button>
         </div>
 
-        <div class="grid grid-cols-2 gap-2">
+        <!-- 輸入對方邀請碼加入雙人空間 -->
+        <div v-if="authUser" class="flex gap-2 mb-3">
+          <input
+            v-model="joinCodeInput"
+            type="text"
+            maxlength="8"
+            placeholder="輸入對方給的 6 碼邀請碼"
+            class="flex-1 rounded-xl bg-[var(--bg-paper-soft)] border border-[var(--border-warm)] px-3 py-2 text-xs uppercase tracking-widest"
+          />
           <button
             type="button"
-            class="inline-flex items-center justify-center gap-1.5 rounded-2xl bg-[var(--bg-paper)] border border-[var(--border-strong)] py-2.5 px-3 text-xs font-bold text-[var(--ink-primary)] cursor-pointer"
-            @click="handleGoogleLogin"
+            class="rounded-xl bg-[var(--sage)] px-3.5 py-2 text-xs font-bold text-white cursor-pointer"
+            @click="handleJoinByCode"
+          >
+            配對加入
+          </button>
+        </div>
+
+        <!-- 即時 PWA Web Push 推播開關（完全免費無上限） -->
+        <button
+          type="button"
+          class="mb-3 w-full inline-flex items-center justify-center gap-1.5 rounded-2xl py-2.5 px-3 text-xs font-bold border cursor-pointer transition-colors"
+          :class="
+            isSubscribed
+              ? 'bg-[var(--sage-soft)] border-[var(--sage)]/40 text-[var(--sage)]'
+              : 'bg-[var(--bg-paper)] border-[var(--border-strong)] text-[var(--ink-primary)]'
+          "
+          @click="handleEnablePush"
+        >
+          <Bell class="h-3.5 w-3.5" />
+          <span>{{ isSubscribed ? '已開啟即時推播通知（PWA Web Push）' : '開啟即時推播通知（免費無上限）' }}</span>
+        </button>
+
+        <div class="grid grid-cols-2 gap-2">
+          <button
+            v-if="!authUser"
+            type="button"
+            class="inline-flex items-center justify-center gap-1.5 rounded-2xl bg-[var(--ink-primary)] py-2.5 px-3 text-xs font-bold text-[var(--bg-paper)] cursor-pointer"
+            @click="bypassAuthForDemo = false"
           >
             <LogIn class="h-3.5 w-3.5" />
-            <span>Google 登入</span>
+            <span>Email 驗證登入</span>
           </button>
+          <button
+            v-else
+            type="button"
+            class="inline-flex items-center justify-center gap-1.5 rounded-2xl bg-[var(--bg-paper)] border border-[var(--border-strong)] py-2.5 px-3 text-xs font-bold text-[var(--terracotta)] cursor-pointer"
+            @click="handleSignOut"
+          >
+            <LogIn class="h-3.5 w-3.5" />
+            <span>登出帳號</span>
+          </button>
+
           <button
             type="button"
             class="inline-flex items-center justify-center gap-1.5 rounded-2xl bg-[var(--bg-paper-soft)] border border-[var(--border-warm)] py-2.5 px-3 text-xs font-bold text-[var(--ink-secondary)] cursor-pointer"
@@ -377,13 +424,16 @@
 
 <script setup lang="ts">
 import { reactive, ref, watch } from 'vue'
-import { ArrowLeftRight, Award, Camera, ChevronDown, Copy, LogIn, RotateCcw, Save, Sparkles } from 'lucide-vue-next'
-import { useSupabaseClient } from '~/composables/useSupabaseClient'
+import { ArrowLeftRight, Award, Bell, Camera, ChevronDown, Copy, LogIn, RotateCcw, Save, Sparkles } from 'lucide-vue-next'
+import { useSupabaseSync } from '~/composables/useSupabaseSync'
+import { useWebPush } from '~/composables/useWebPush'
 import { useWishcraftStore } from '~/composables/useWishcraftStore'
 import { compressImageToWebP } from '~/utils/imageCompress'
 import type { GoalType, StageMilestone } from '~/types/wishcraft'
 
-const { client, isConfigured } = useSupabaseClient()
+const { isConfigured, authUser, bypassAuthForDemo, joinSpaceByCode, signOut } = useSupabaseSync()
+const { isSubscribed, enablePush } = useWebPush()
+const joinCodeInput = ref('')
 const {
   space,
   me,
@@ -499,14 +549,25 @@ async function copyInviteCode() {
   }
 }
 
-async function handleGoogleLogin() {
-  if (!isConfigured || !client) {
-    showToast('目前為本機體驗模式，於 .env 設定 Supabase 金鑰後即可啟用 Google 登入')
-    return
+async function handleJoinByCode() {
+  if (!joinCodeInput.value.trim()) return
+  const res = await joinSpaceByCode(joinCodeInput.value)
+  if (res.ok) {
+    showToast('已成功配對加入雙人空間！正在同步資料')
+    joinCodeInput.value = ''
+  } else {
+    showToast(res.error || '配對失敗，請確認邀請碼')
   }
-  await client.auth.signInWithOAuth({
-    provider: 'google',
-    options: { redirectTo: window.location.origin }
-  })
+}
+
+async function handleEnablePush() {
+  const uid = authUser.value?.id || 'local-demo-user'
+  const res = await enablePush(uid)
+  showToast(res.message)
+}
+
+async function handleSignOut() {
+  await signOut()
+  showToast('已登出帳號')
 }
 </script>

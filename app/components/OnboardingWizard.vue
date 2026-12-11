@@ -9,7 +9,7 @@
       leave-to-class="opacity-0"
     >
       <div
-        v-if="!hasCompletedOnboarding"
+        v-if="shouldShowOnboarding"
         class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#141720]/70 backdrop-blur-md p-3 sm:p-5"
       >
         <div class="w-full max-w-md rounded-[28px] bg-[var(--bg-paper)] border border-[var(--border-strong)] shadow-[0_24px_64px_rgba(0,0,0,0.55)] overflow-hidden flex flex-col max-h-[90dvh]">
@@ -263,50 +263,51 @@
               </div>
             </template>
 
-            <!-- Step 4: 共同終點心願與旅伴配對 -->
+            <!-- Step 4: 冒險名稱、共同終點心願與旅伴配對 -->
             <template v-else>
               <div>
-                <h2 class="text-lg font-black text-[var(--ink-primary)]">設定雙人共同終點與配對</h2>
+                <h2 class="text-lg font-black text-[var(--ink-primary)]">
+                  {{ pendingAdventureMode === 'join' ? '確認邀請碼並加入旅途' : '為你們的冒險取個名字' }}
+                </h2>
                 <p class="text-xs text-[var(--ink-secondary)] mt-1">
-                  把邀請碼傳給對方，你們就能在同一張地圖並肩前進、互寄明信片。
+                  {{
+                    pendingAdventureMode === 'join'
+                      ? '點下完成後就會自動配對進對方的地圖空間，並肩開始 2027 旅途！'
+                      : '建立完就能直接開始走地圖，把邀請連結傳給對方，對方一加入就會立刻同步。'
+                  }}
                 </p>
               </div>
 
-              <div>
-                <label class="block text-xs font-bold text-[var(--ink-secondary)] mb-1">2027 兩人一起實現的終點心願</label>
-                <input
-                  v-model="form.sharedWish"
-                  type="text"
-                  placeholder="例如：一起去日本來一趟溫泉小旅行"
-                  class="w-full rounded-xl bg-[var(--bg-paper-soft)] border border-[var(--border-strong)] px-3.5 py-2.5 text-xs font-bold text-[var(--ink-primary)]"
-                />
-              </div>
-
-              <div class="rounded-2xl bg-[var(--bg-paper-soft)] p-4 border border-[var(--border-warm)] flex items-center justify-between">
+              <div v-if="pendingAdventureMode !== 'join'" class="space-y-3">
                 <div>
-                  <div class="text-[11px] text-[var(--ink-muted)]">你們的專屬 6 碼邀請碼</div>
-                  <div class="font-display text-2xl font-bold tracking-widest text-[var(--ink-primary)] mt-0.5">
-                    {{ space.inviteCode }}
-                  </div>
+                  <label class="block text-xs font-bold text-[var(--ink-secondary)] mb-1">這趟雙人冒險的名稱</label>
+                  <input
+                    v-model="form.spaceName"
+                    type="text"
+                    placeholder="例如：2027 輕盈慢跑旅途"
+                    class="w-full rounded-xl bg-[var(--bg-paper-soft)] border border-[var(--border-strong)] px-3.5 py-2.5 text-xs font-bold text-[var(--ink-primary)]"
+                  />
                 </div>
-                <button
-                  type="button"
-                  class="inline-flex items-center gap-1 rounded-xl bg-[var(--ink-primary)] px-3 py-2 text-xs font-bold text-[var(--bg-paper)] cursor-pointer"
-                  @click="copyCode"
-                >
-                  <Copy class="h-3.5 w-3.5" />
-                  <span>複製</span>
-                </button>
+
+                <div>
+                  <label class="block text-xs font-bold text-[var(--ink-secondary)] mb-1">2027 兩人一起實現的終點心願</label>
+                  <input
+                    v-model="form.sharedWish"
+                    type="text"
+                    placeholder="例如：一起去日本來一趟溫泉小旅行"
+                    class="w-full rounded-xl bg-[var(--bg-paper-soft)] border border-[var(--border-strong)] px-3.5 py-2.5 text-xs font-bold text-[var(--ink-primary)]"
+                  />
+                </div>
               </div>
 
-              <div>
-                <label class="block text-[11px] font-bold text-[var(--ink-muted)] mb-1">或輸入對方給你的邀請碼（選填）</label>
+              <div v-if="pendingAdventureMode === 'join'">
+                <label class="block text-xs font-bold text-[var(--ink-secondary)] mb-1">對方給你的 6 碼邀請碼</label>
                 <input
                   v-model="partnerCodeInput"
                   type="text"
                   maxlength="8"
                   placeholder="例如：WC2027"
-                  class="w-full rounded-xl bg-[var(--bg-paper-soft)] border border-[var(--border-warm)] px-3.5 py-2 text-xs uppercase tracking-widest"
+                  class="w-full rounded-xl bg-[var(--bg-paper-soft)] border border-[var(--border-strong)] px-3.5 py-2.5 text-center font-display text-base font-bold uppercase tracking-[0.25em]"
                 />
               </div>
             </template>
@@ -351,13 +352,23 @@
 import { computed, reactive, ref } from 'vue'
 import { Camera, Check, Copy } from 'lucide-vue-next'
 import { useWishcraftStore } from '~/composables/useWishcraftStore'
+import { useSupabaseSync } from '~/composables/useSupabaseSync'
 import { compressImageToWebP } from '~/utils/imageCompress'
 import type { GoalType } from '~/types/wishcraft'
 
 const { hasCompletedOnboarding, space, me, completeOnboarding, showToast } = useWishcraftStore()
+const { isConfigured, authUser, authLoading, bypassAuthForDemo, pendingInviteCode, pendingAdventureMode } = useSupabaseSync()
+
+const shouldShowOnboarding = computed(() => {
+  if (hasCompletedOnboarding.value) return false
+  if (isConfigured && (authLoading.value || (!authUser.value && !bypassAuthForDemo.value))) {
+    return false
+  }
+  return true
+})
 
 const step = ref(1)
-const partnerCodeInput = ref('')
+const partnerCodeInput = ref(pendingInviteCode.value || '')
 
 const avatarPresets = [
   { label: '狐狸旅人', src: '/images/avatar-a.jpg' },
@@ -404,6 +415,7 @@ function addCustomHabit() {
 }
 
 const form = reactive({
+  spaceName: space.value.name || '2027 雙人旅途',
   name: me.value.name,
   avatarImage: me.value.avatarImage,
   color: me.value.color,
@@ -472,6 +484,7 @@ async function copyCode() {
 
 function finish() {
   completeOnboarding({
+    spaceName: form.spaceName,
     name: form.name,
     avatarImage: form.avatarImage,
     color: form.color,
@@ -481,6 +494,7 @@ function finish() {
     targetValue: form.targetValue,
     unit: form.unit,
     customMilestoneTitles: form.customMilestoneTitles,
+    partnerInviteCode: partnerCodeInput.value || pendingInviteCode.value,
     sharedWish: form.sharedWish,
     selectedHabits: form.selectedHabits
   })

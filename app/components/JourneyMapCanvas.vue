@@ -128,7 +128,7 @@
             class="mb-1 rounded-full px-2 py-0.5 text-[9.5px] font-bold text-white shadow-md whitespace-nowrap border border-white/50"
             :style="{ backgroundColor: partner.color }"
           >
-            {{ partner.name }} · {{ partner.mapProgress }}%
+            {{ partner.name }} · {{ Math.round(displayPartnerProgress) }}%
           </div>
           <div class="map-pin-3d h-12 w-12 overflow-hidden rounded-full border-[3px] border-white bg-[#fcf8ee]">
             <img :src="partner.avatarImage" :alt="partner.name" class="h-full w-full object-cover" />

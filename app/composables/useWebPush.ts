@@ -1,0 +1,86 @@
+import { ref } from 'vue'
+
+function urlBase64ToUint8Array(base64String: string): Uint8Array {
+  const padding = '='.repeat((4 - (base64String.length % 4)) % 4)
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/')
+  const rawData = window.atob(base64)
+  const outputArray = new Uint8Array(rawData.length)
+  for (let i = 0; i < rawData.length; ++i) {
+    outputArray[i] = rawData.charCodeAt(i)
+  }
+  return outputArray
+}
+
+export function useWebPush() {
+  const config = useRuntimeConfig()
+  const isSupported = ref(false)
+  const isSubscribed = ref(false)
+  const isSubscribing = ref(false)
+
+  if (import.meta.client) {
+    isSupported.value = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window
+    if (isSupported.value) {
+      navigator.serviceWorker.getRegistration('/push-sw.js').then(async reg => {
+        if (!reg) return
+        const sub = await reg.pushManager.getSubscription()
+        isSubscribed.value = Boolean(sub)
+      }).catch(() => {})
+    }
+  }
+
+  async function enablePush(userId: string): Promise<{ ok: boolean; message: string }> {
+    if (!import.meta.client || !isSupported.value) {
+      return { ok: false, message: '此瀏覽器不支援推播（iPhone 請先「加入主畫面」再從桌面開啟）' }
+    }
+    const vapidPublicKey = config.public.vapidPublicKey
+    if (!vapidPublicKey) {
+      return { ok: false, message: '尚未設定 VAPID 公鑰，部署前執行 npx web-push generate-vapid-keys 填入 .env 即可啟用' }
+    }
+
+    isSubscribing.value = true
+    try {
+      const permission = await Notification.requestPermission()
+      if (permission !== 'granted') {
+        return { ok: false, message: '尚未允許通知權限，請在手機系統設定開啟通知' }
+      }
+
+      const reg = await navigator.serviceWorker.register('/push-sw.js')
+      await navigator.serviceWorker.ready
+
+      let sub = await reg.pushManager.getSubscription()
+      if (!sub) {
+        sub = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(vapidPublicKey)
+        })
+      }
+
+      const json = sub.toJSON()
+      if (json.endpoint && json.keys?.p256dh && json.keys?.auth) {
+        await $fetch('/api/push/subscribe', {
+          method: 'POST',
+          body: {
+            userId,
+            endpoint: json.endpoint,
+            p256dh: json.keys.p256dh,
+            auth: json.keys.auth
+          }
+        })
+        isSubscribed.value = true
+        return { ok: true, message: '已開啟即時推播通知！' }
+      }
+      return { ok: false, message: '推播金鑰產生失敗' }
+    } catch (err: any) {
+      return { ok: false, message: err?.message || '推播註冊失敗' }
+    } finally {
+      isSubscribing.value = false
+    }
+  }
+
+  return {
+    isSupported,
+    isSubscribed,
+    isSubscribing,
+    enablePush
+  }
+}
