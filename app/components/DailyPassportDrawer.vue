@@ -87,7 +87,7 @@
         </div>
       </div>
 
-      <!-- 微習慣互動積分條（滿 5 點換一張真心話或輕鬆大冒險送給旅伴） -->
+      <!-- 微習慣互動積分條（滿 10 點換一張真心話或輕鬆大冒險送給旅伴） -->
       <div
         v-if="me.habits.length > 0 || me.stepPoints > 0"
         class="rounded-2xl bg-[var(--bg-paper-soft)] p-3 border border-[var(--border-warm)] space-y-2.5"
@@ -95,29 +95,29 @@
         <div class="flex items-center justify-between gap-2">
           <div class="min-w-0">
             <div class="text-xs font-black text-[var(--ink-primary)]">
-              微習慣互動積分 · <span class="font-display text-[var(--terracotta)]">{{ me.stepPoints }}</span> / 5 點
+              微習慣互動積分 · <span class="font-display text-[var(--terracotta)]">{{ me.stepPoints }}</span> / 10 點
             </div>
             <div class="text-[11px] text-[var(--ink-secondary)] mt-0.5">
-              每勾選 1 個微習慣 +1 點，滿 5 點可換一張真心話或大冒險送給對方
+              每勾選 1 個微習慣 +1 點，滿 10 點可換一張真心話或大冒險（各 100 題不重複）
             </div>
           </div>
           <button
             type="button"
             class="shrink-0 whitespace-nowrap rounded-xl px-3 py-2 text-xs font-black cursor-pointer transition-colors"
             :class="
-              me.stepPoints >= 5
+              me.stepPoints >= 10
                 ? 'btn-tactile bg-[var(--terracotta)] text-white'
                 : 'bg-[var(--bg-paper)] border border-[var(--border-strong)] text-[var(--ink-muted)]'
             "
             @click="openTruthOrDareModal"
           >
-            {{ me.stepPoints >= 5 ? '兌換互動卡' : `還差 ${5 - me.stepPoints} 點` }}
+            {{ me.stepPoints >= 10 ? '兌換互動卡' : `還差 ${10 - me.stepPoints} 點` }}
           </button>
         </div>
         <div class="h-1.5 w-full overflow-hidden rounded-full bg-[var(--border-warm)]">
           <div
             class="h-full rounded-full bg-[var(--terracotta)] transition-all duration-300"
-            :style="{ width: `${Math.min(100, (me.stepPoints / 5) * 100)}%` }"
+            :style="{ width: `${Math.min(100, (me.stepPoints / 10) * 100)}%` }"
           />
         </div>
       </div>
@@ -284,7 +284,7 @@
             <div>
               <h3 class="text-base font-black text-[var(--ink-primary)]">兌換雙人互動卡</h3>
               <p class="text-xs text-[var(--ink-secondary)] mt-0.5">
-                消耗 5 點微習慣積分，送一張指定卡給 {{ partner.name }}（目前 {{ me.stepPoints }} 點）
+                消耗 10 點微習慣積分，送一張指定卡給 {{ partner.name }}（目前 {{ me.stepPoints }} 點）
               </p>
             </div>
             <button
@@ -350,12 +350,12 @@
 
           <button
             type="button"
-            :disabled="isWaitingForPartner || me.stepPoints < 5 || !cardPrompt.trim()"
+            :disabled="isWaitingForPartner || me.stepPoints < 10 || !cardPrompt.trim()"
             class="btn-tactile w-full rounded-2xl py-3 text-xs font-black text-white cursor-pointer disabled:opacity-45"
             :class="cardType === 'truth' ? 'bg-[var(--terracotta)]' : 'bg-[var(--sage)]'"
             @click="confirmRedeemCard"
           >
-            消耗 5 點，送出給 {{ partner.name }}
+            消耗 10 點，送出給 {{ partner.name }}
           </button>
         </div>
       </div>
@@ -384,7 +384,7 @@ import { DARE_CARDS, TRUTH_CARDS } from '~/data/truthOrDareCards'
 import { useSupabaseSync } from '~/composables/useSupabaseSync'
 import { useWishcraftStore } from '~/composables/useWishcraftStore'
 
-const { me, partner, toggleHabit, activateRechargeDay, logMetric, redeemTruthOrDareCard, showToast } = useWishcraftStore()
+const { me, partner, interactionCards, toggleHabit, activateRechargeDay, logMetric, redeemTruthOrDareCard, showToast } = useWishcraftStore()
 const { authUser, partnerUserId } = useSupabaseSync()
 const isWaitingForPartner = computed(() => Boolean(authUser.value && !partnerUserId.value))
 
@@ -399,8 +399,10 @@ const cardPrompt = ref('')
 
 function drawRandomCard() {
   const pool = cardType.value === 'truth' ? TRUTH_CARDS : DARE_CARDS
-  const filtered = pool.filter(c => c.prompt !== cardPrompt.value)
-  const list = filtered.length ? filtered : pool
+  const usedSet = new Set(interactionCards.value.map(c => c.prompt))
+  const unseen = pool.filter(c => !usedSet.has(c.prompt) && c.prompt !== cardPrompt.value)
+  const fallback = pool.filter(c => c.prompt !== cardPrompt.value)
+  const list = unseen.length ? unseen : fallback.length ? fallback : pool
   cardPrompt.value = list[Math.floor(Math.random() * list.length)].prompt
 }
 
@@ -410,8 +412,8 @@ function switchCardType(type: 'truth' | 'dare') {
 }
 
 function openTruthOrDareModal() {
-  if (me.value.stepPoints < 5) {
-    showToast(`再累積 ${5 - me.value.stepPoints} 點微習慣積分，就能換一張真心話或大冒險！`)
+  if (me.value.stepPoints < 10) {
+    showToast(`再累積 ${10 - me.value.stepPoints} 點微習慣積分，就能換一張真心話或大冒險！`)
     return
   }
   drawRandomCard()

@@ -906,8 +906,51 @@ export function useWishcraftStore() {
     return qWait + cWait
   })
 
+  const TD_REPLY_PREFIX = '__TD_REPLY__:'
+  const isInteractionCardRaw = (p: PostcardItem) =>
+    p.postmarkLabel.startsWith('TRUTH ·') || p.postmarkLabel.startsWith('DARE ·')
+
+  const regularPostcards = computed(() => postcards.value.filter(p => !isInteractionCardRaw(p)))
+
+  const interactionCards = computed(() =>
+    postcards.value
+      .filter(p => isInteractionCardRaw(p))
+      .map(p => {
+        const type: 'truth' | 'dare' = p.postmarkLabel.startsWith('TRUTH ·') ? 'truth' : 'dare'
+        let replyText = ''
+        let replyPhotoUrl = ''
+        let repliedAt = p.couponVerifiedAt || ''
+        if (p.couponTitle?.startsWith(TD_REPLY_PREFIX)) {
+          try {
+            const parsed = JSON.parse(p.couponTitle.slice(TD_REPLY_PREFIX.length))
+            replyText = parsed.text || ''
+            replyPhotoUrl = parsed.photo || ''
+            repliedAt = parsed.at || repliedAt
+          } catch {
+            // ignore malformed legacy reply
+          }
+        }
+        return {
+          id: p.id,
+          type,
+          fromId: p.fromId,
+          toId: p.toId,
+          prompt: p.message,
+          createdAt: p.createdAt,
+          replied: p.couponStatus === 'verified' || Boolean(replyText || replyPhotoUrl),
+          replyText,
+          replyPhotoUrl,
+          repliedAt
+        }
+      })
+  )
+
+  const pendingInteractionCardCount = computed(() =>
+    interactionCards.value.filter(c => c.toId === activePlayerId.value && !c.replied).length
+  )
+
   const postcardAlertCount = computed(() =>
-    postcards.value.filter(
+    regularPostcards.value.filter(
       p =>
         (p.toId === activePlayerId.value && !p.read) ||
         (p.fromId === activePlayerId.value && p.couponStatus === 'requested') ||
@@ -923,7 +966,11 @@ export function useWishcraftStore() {
   )
 
   const unreadPostcardCount = computed(
-    () => postcardAlertCount.value + waitingForMeSideQuestCount.value + pendingWishResponseCount.value
+    () =>
+      postcardAlertCount.value +
+      waitingForMeSideQuestCount.value +
+      pendingInteractionCardCount.value +
+      pendingWishResponseCount.value
   )
 
   const progressGap = computed(() => Math.round(me.value.mapProgress - partner.value.mapProgress))
@@ -1112,10 +1159,10 @@ export function useWishcraftStore() {
     habit.doneToday = !habit.doneToday
     if (habit.doneToday) {
       t.stepPoints += 1
-      if (t.stepPoints >= 5) {
+      if (t.stepPoints >= 10) {
         showToast(`已完成「${habit.title}」！互動積分已滿 ${t.stepPoints} 點，可換真心話或大冒險`)
       } else {
-        showToast(`已完成「${habit.title}」（互動積分 +1，目前 ${t.stepPoints}/5）`)
+        showToast(`已完成「${habit.title}」（互動積分 +1，目前 ${t.stepPoints}/10）`)
       }
       if (sync.client && sync.authUser.value && sync.currentSpaceId.value) {
         sync.client
@@ -1155,13 +1202,13 @@ export function useWishcraftStore() {
     }
   }
 
-  // 微習慣互動積分兌換（滿 5 點可換一張真心話或輕鬆大冒險送給旅伴）
+  // 微習慣互動積分兌換（滿 10 點可換一張真心話或輕鬆大冒險送給旅伴）
   function redeemTruthOrDareCard(payload: { type: 'truth' | 'dare'; prompt: string }): boolean {
-    const cost = 5
+    const cost = 10
     const sender = me.value
     const receiver = partner.value
     if (sender.stepPoints < cost) {
-      showToast(`互動積分還差 ${cost - sender.stepPoints} 點（滿 5 點可兌換）`)
+      showToast(`互動積分還差 ${cost - sender.stepPoints} 點（滿 10 點可兌換）`)
       return false
     }
     const cleanPrompt = payload.prompt.trim()
@@ -1171,7 +1218,6 @@ export function useWishcraftStore() {
     const isTruth = payload.type === 'truth'
     const stationName = isTruth ? '微習慣真心話卡' : '微習慣大冒險卡'
     const postmarkLabel = isTruth ? 'TRUTH · 真心話指定卡' : 'DARE · 輕鬆大冒險卡'
-    const couponTitle = isTruth ? '回覆這題真心話' : '完成這個輕鬆大冒險'
 
     const card: PostcardItem = {
       id: `td-${Date.now()}`,
@@ -1183,7 +1229,7 @@ export function useWishcraftStore() {
       stampEmoji: '',
       theme: isTruth ? 'terracotta' : 'sage',
       message: cleanPrompt,
-      couponTitle,
+      couponTitle: '__TD_PENDING__',
       couponStatus: 'requested',
       createdAt: getRecentDate(0),
       read: false
@@ -1218,7 +1264,7 @@ export function useWishcraftStore() {
           station_name: stationName,
           postmark_label: postmarkLabel,
           message: cleanPrompt,
-          coupon_title: couponTitle,
+          coupon_title: '__TD_PENDING__',
           coupon_status: 'requested'
         })
         .select('id')
@@ -1228,6 +1274,67 @@ export function useWishcraftStore() {
         })
     }
     return true
+  }
+
+  // 對方在紀念冊「互動卡」直接打字／傳照片回覆，完成即永久收錄
+  async function replyInteractionCard(cardId: string, replyText: string, photoDataUrl?: string) {
+    const raw = postcards.value.find(p => p.id === cardId)
+    if (!raw) return
+    const cleanText = replyText.trim()
+    if (!cleanText && !photoDataUrl) return
+
+    let finalPhoto = photoDataUrl || ''
+    if (finalPhoto.startsWith('data:') && sync.client && sync.authUser.value && sync.currentSpaceId.value) {
+      finalPhoto = await sync.uploadMediaToStorage(
+        finalPhoto,
+        `cards/${sync.currentSpaceId.value}/${cardId}-${Date.now()}.webp`
+      )
+    }
+
+    const todayStr = getRecentDate(0)
+    const encoded = `${TD_REPLY_PREFIX}${JSON.stringify({
+      text: cleanText || '已完成互動挑戰！',
+      photo: finalPhoto,
+      at: todayStr
+    })}`
+
+    raw.couponTitle = encoded
+    raw.couponStatus = 'verified'
+    raw.couponVerifiedAt = todayStr
+    raw.read = true
+
+    const isTruth = raw.postmarkLabel.startsWith('TRUTH ·')
+    fireWarmConfetti()
+    showToast(`已回覆${isTruth ? '真心話' : '大冒險'}，永久收錄進互動卡紀念冊！`)
+    notifyPartnerBg(
+      `${me.value.name} 回覆了你的${isTruth ? '真心話卡' : '輕鬆大冒險卡'}！`,
+      (cleanText || '傳了一張完成照片給你').slice(0, 60)
+    )
+
+    if (sync.client && sync.authUser.value && isUuid(cardId)) {
+      await sync.client
+        .from('postcards')
+        .update({
+          coupon_title: encoded,
+          coupon_status: 'verified',
+          coupon_verified_at: new Date().toISOString(),
+          read_at: new Date().toISOString()
+        })
+        .eq('id', cardId)
+    }
+  }
+
+  function addTestInteractionPoints(amount = 10) {
+    me.value.stepPoints += amount
+    showToast(`已補上 ${amount} 點測試用互動積分（目前 ${me.value.stepPoints} 點）`)
+    if (sync.client && sync.authUser.value && sync.currentSpaceId.value) {
+      sync.client
+        .from('space_members')
+        .update({ step_points: me.value.stepPoints })
+        .eq('space_id', sync.currentSpaceId.value)
+        .eq('user_id', sync.authUser.value.id)
+        .then(() => {})
+    }
   }
 
   function activateRechargeDay(note: string) {
@@ -1942,6 +2049,8 @@ export function useWishcraftStore() {
     space,
     travelers,
     postcards,
+    regularPostcards,
+    interactionCards,
     todayQuestion,
     todayChallenge,
     hasOpenedTodayOrb,
@@ -1952,6 +2061,7 @@ export function useWishcraftStore() {
     wishPool,
     postcardAlertCount,
     waitingForMeSideQuestCount,
+    pendingInteractionCardCount,
     pendingWishResponseCount,
     weeklySummary,
     pendingCelebrationStage,
@@ -1971,6 +2081,8 @@ export function useWishcraftStore() {
     toggleStageManual,
     sendPostcard,
     redeemTruthOrDareCard,
+    replyInteractionCard,
+    addTestInteractionPoints,
     markPostcardRead,
     requestCouponRedeem,
     fulfillCouponRedeem,

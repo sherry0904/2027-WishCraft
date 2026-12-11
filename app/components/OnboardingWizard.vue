@@ -231,9 +231,20 @@
             <!-- Step 3: 挑選預設微習慣＋自訂新增 -->
             <template v-else-if="step === 3">
               <div>
-                <h2 class="text-lg font-black text-[var(--ink-primary)]">挑選或自訂日常微習慣</h2>
+                <div class="flex items-center justify-between gap-2">
+                  <h2 class="text-lg font-black text-[var(--ink-primary)]">挑選或自訂日常微習慣</h2>
+                  <button
+                    v-if="form.selectedHabits.length > 0"
+                    type="button"
+                    class="shrink-0 rounded-full bg-[var(--bg-paper-soft)] border border-[var(--border-strong)] px-2.5 py-1 text-[11px] font-bold text-[var(--ink-secondary)] hover:text-[var(--terracotta)] cursor-pointer"
+                    @click="form.selectedHabits = []"
+                  >
+                    一鍵全不選（已選 {{ form.selectedHabits.length }}）
+                  </button>
+                  <span v-else class="shrink-0 text-[11px] font-bold text-[var(--ink-muted)]">目前 0 項</span>
+                </div>
                 <p class="text-xs text-[var(--ink-secondary)] mt-1">
-                  可自由勾選或自訂（也能全不選）。每次微習慣打卡 +1 互動積分，滿 5 點就能換一張真心話或輕鬆大冒險送給對方！
+                  可自由勾選或自訂（也能全不選）。每次微習慣打卡 +1 互動積分，滿 10 點就能換一張真心話或輕鬆大冒險送給對方！
                 </p>
               </div>
 

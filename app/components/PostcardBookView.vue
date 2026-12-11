@@ -1,9 +1,9 @@
 <template>
   <div class="space-y-5 pb-4">
-    <!-- 紀念冊頂部三頁籤（無嵌套外框） -->
+    <!-- 紀念冊頂部四頁籤（明信片 / 支線冊 / 互動卡 / 許願池） -->
     <div class="space-y-3 pb-4 border-b border-[var(--border-warm)]">
       <div class="flex items-center justify-between gap-2">
-        <p class="text-xs text-[var(--ink-secondary)]">收錄明信片、支線回憶與雙人許願</p>
+        <p class="text-xs text-[var(--ink-secondary)]">收錄明信片、支線、互動卡與許願</p>
         <button
           type="button"
           class="btn-tactile shrink-0 inline-flex items-center gap-1.5 rounded-full bg-[var(--terracotta)] px-3.5 py-1.5 text-xs font-bold text-white cursor-pointer"
@@ -14,10 +14,10 @@
         </button>
       </div>
 
-      <div class="grid grid-cols-3 gap-1.5">
+      <div class="grid grid-cols-4 gap-1.5">
         <button
           type="button"
-          class="inline-flex items-center justify-center gap-1 rounded-2xl py-2.5 text-xs font-bold border cursor-pointer transition-colors"
+          class="relative inline-flex items-center justify-center gap-1 rounded-2xl py-2.5 px-1 text-[11px] font-bold whitespace-nowrap border cursor-pointer transition-colors"
           :class="
             albumTab === 'postcards'
               ? 'bg-[var(--ink-primary)] text-[var(--bg-paper)] border-[var(--ink-primary)]'
@@ -25,18 +25,18 @@
           "
           @click="albumTab = 'postcards'"
         >
-          <Mail class="h-3.5 w-3.5" />
+          <Mail class="h-3.5 w-3.5 shrink-0" />
           <span>明信片</span>
           <span
             v-if="postcardAlertCount > 0"
-            class="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--terracotta)] px-1 text-[9px] text-white"
+            class="absolute -top-1.5 -right-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--terracotta)] px-1 text-[9px] text-white shadow-sm"
           >
             {{ postcardAlertCount }}
           </span>
         </button>
         <button
           type="button"
-          class="inline-flex items-center justify-center gap-1 rounded-2xl py-2.5 text-xs font-bold border cursor-pointer transition-colors"
+          class="relative inline-flex items-center justify-center gap-1 rounded-2xl py-2.5 px-1 text-[11px] font-bold whitespace-nowrap border cursor-pointer transition-colors"
           :class="
             albumTab === 'campfire'
               ? 'bg-[var(--ink-primary)] text-[var(--bg-paper)] border-[var(--ink-primary)]'
@@ -44,18 +44,37 @@
           "
           @click="albumTab = 'campfire'"
         >
-          <Flame class="h-3.5 w-3.5" />
+          <Flame class="h-3.5 w-3.5 shrink-0" />
           <span>支線冊</span>
           <span
             v-if="waitingForMeSideQuestCount > 0"
-            class="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--terracotta)] px-1 text-[9px] text-white"
+            class="absolute -top-1.5 -right-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--terracotta)] px-1 text-[9px] text-white shadow-sm"
           >
             {{ waitingForMeSideQuestCount }}
           </span>
         </button>
         <button
           type="button"
-          class="inline-flex items-center justify-center gap-1 rounded-2xl py-2.5 text-xs font-bold border cursor-pointer transition-colors"
+          class="relative inline-flex items-center justify-center gap-1 rounded-2xl py-2.5 px-1 text-[11px] font-bold whitespace-nowrap border cursor-pointer transition-colors"
+          :class="
+            albumTab === 'cards'
+              ? 'bg-[var(--ink-primary)] text-[var(--bg-paper)] border-[var(--ink-primary)]'
+              : 'bg-[var(--bg-paper-soft)] text-[var(--ink-secondary)] border-[var(--border-warm)]'
+          "
+          @click="albumTab = 'cards'"
+        >
+          <Ticket class="h-3.5 w-3.5 shrink-0" />
+          <span>互動卡</span>
+          <span
+            v-if="pendingInteractionCardCount > 0"
+            class="absolute -top-1.5 -right-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--terracotta)] px-1 text-[9px] text-white shadow-sm"
+          >
+            {{ pendingInteractionCardCount }}
+          </span>
+        </button>
+        <button
+          type="button"
+          class="relative inline-flex items-center justify-center gap-1 rounded-2xl py-2.5 px-1 text-[11px] font-bold whitespace-nowrap border cursor-pointer transition-colors"
           :class="
             albumTab === 'wishes'
               ? 'bg-[var(--ink-primary)] text-[var(--bg-paper)] border-[var(--ink-primary)]'
@@ -63,11 +82,11 @@
           "
           @click="albumTab = 'wishes'"
         >
-          <Sparkles class="h-3.5 w-3.5" />
+          <Sparkles class="h-3.5 w-3.5 shrink-0" />
           <span>許願池</span>
           <span
             v-if="pendingWishResponseCount > 0"
-            class="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--terracotta)] px-1 text-[9px] text-white"
+            class="absolute -top-1.5 -right-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--terracotta)] px-1 text-[9px] text-white shadow-sm"
           >
             {{ pendingWishResponseCount }}
           </span>
@@ -392,7 +411,128 @@
       </section>
     </template>
 
-    <!-- 分頁 3：雙人許願池（零門檻、隨時丟進想一起做的事或小願望） -->
+    <!-- 分頁 3：微習慣互動卡（真心話／輕鬆大冒險，直接回覆與永久收錄） -->
+    <template v-else-if="albumTab === 'cards'">
+      <div
+        v-if="interactionCards.length === 0"
+        class="rounded-3xl bg-[var(--bg-paper-soft)] p-7 text-center border border-dashed border-[var(--border-strong)] space-y-1.5"
+      >
+        <div class="text-sm font-black text-[var(--ink-primary)]">還沒有真心話或大冒險紀錄</div>
+        <p class="text-xs text-[var(--ink-secondary)] leading-relaxed">
+          在「今日打卡」完成微習慣每項 +1 點，集滿 10 點就能換一張互動卡送給對方，對方的回覆與照片都會收錄在這裡！
+        </p>
+      </div>
+
+      <div v-else class="space-y-3">
+        <article
+          v-for="card in interactionCards"
+          :key="card.id"
+          class="atlas-card rounded-2xl p-4 space-y-3 border-l-4"
+          :style="{ borderLeftColor: card.type === 'truth' ? '#d96b43' : '#4f8a6e' }"
+        >
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <img
+                :src="travelers[card.fromId].avatarImage"
+                :alt="travelers[card.fromId].name"
+                class="h-6 w-6 rounded-full object-cover border border-[var(--border-strong)]"
+              />
+              <span class="text-xs font-black text-[var(--ink-primary)]">
+                {{ travelers[card.fromId].name }} → {{ travelers[card.toId].name }}
+              </span>
+            </div>
+            <span
+              class="rounded-full px-2.5 py-0.5 text-[10px] font-bold"
+              :class="
+                card.type === 'truth'
+                  ? 'bg-[var(--terracotta-soft)] text-[var(--terracotta)]'
+                  : 'bg-[var(--sage-soft)] text-[var(--sage)]'
+              "
+            >
+              {{ card.type === 'truth' ? '真心話卡' : '輕鬆大冒險' }}
+            </span>
+          </div>
+
+          <p class="text-sm font-bold leading-relaxed text-[var(--ink-primary)]">
+            「{{ card.prompt }}」
+          </p>
+
+          <!-- 尚未回覆：我是接收者 → 直接打字／傳照片回覆 -->
+          <div v-if="!card.replied && card.toId === activePlayerId" class="space-y-2.5 pt-1">
+            <textarea
+              v-model="pendingReplyMap[card.id]"
+              rows="3"
+              :placeholder="card.type === 'truth' ? '寫下你的真心話回覆...' : '寫下大冒險完成心得，或附上一張照片...'"
+              class="w-full rounded-xl bg-[var(--bg-paper-soft)] border border-[var(--border-strong)] p-3 text-xs text-[var(--ink-primary)] focus:outline-none focus:border-[var(--terracotta)]"
+            />
+            <div class="flex items-center justify-between gap-2">
+              <label class="inline-flex items-center gap-1.5 rounded-xl bg-[var(--bg-paper-soft)] border border-[var(--border-warm)] px-3 py-1.5 text-[11px] font-bold text-[var(--ink-secondary)] cursor-pointer">
+                <Camera class="h-3.5 w-3.5" />
+                <span>{{ pendingPhotoMap[card.id] ? '已附照片（可更換）' : '附加照片' }}</span>
+                <input type="file" accept="image/*" class="hidden" @change="onPickPendingPhoto(card.id, $event)" />
+              </label>
+
+              <button
+                type="button"
+                :disabled="!pendingReplyMap[card.id]?.trim() && !pendingPhotoMap[card.id]"
+                class="btn-tactile rounded-xl px-4 py-2 text-xs font-black text-white cursor-pointer disabled:opacity-45"
+                :class="card.type === 'truth' ? 'bg-[var(--terracotta)]' : 'bg-[var(--sage)]'"
+                @click="submitInteractionReply(card.id)"
+              >
+                {{ card.type === 'truth' ? '送出真心話回覆' : '完成大冒險' }}
+              </button>
+            </div>
+            <img
+              v-if="pendingPhotoMap[card.id]"
+              :src="pendingPhotoMap[card.id]"
+              alt="互動卡回覆預覽"
+              class="max-h-40 rounded-xl object-cover border border-[var(--border-warm)]"
+            />
+          </div>
+
+          <!-- 尚未回覆：我是出題者 → 等待對方 -->
+          <div
+            v-else-if="!card.replied"
+            class="rounded-xl bg-[var(--bg-paper-soft)] border border-dashed border-[var(--border-strong)] px-3 py-2 text-xs text-[var(--ink-secondary)] flex items-center justify-between"
+          >
+            <span>等待 {{ travelers[card.toId].name }} 回覆中…</span>
+            <span class="font-display text-[10px] text-[var(--ink-muted)]">出題 {{ card.createdAt }}</span>
+          </div>
+
+          <!-- 已回覆：永久收錄雙人互動回憶 -->
+          <div v-else class="rounded-xl bg-[var(--bg-paper-soft)] p-3 border border-[var(--border-warm)] space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5">
+                <img
+                  :src="travelers[card.toId].avatarImage"
+                  :alt="travelers[card.toId].name"
+                  class="h-5 w-5 rounded-full object-cover"
+                />
+                <span class="text-xs font-bold" :style="{ color: travelers[card.toId].color }">
+                  {{ travelers[card.toId].name }} 的回覆
+                </span>
+              </div>
+              <span class="inline-flex items-center gap-1 text-[10px] font-bold text-[var(--sage)]">
+                <CheckCircle2 class="h-3 w-3" />
+                <span>已完成</span>
+              </span>
+            </div>
+            <p class="text-xs leading-relaxed text-[var(--ink-primary)] whitespace-pre-wrap">{{ card.replyText }}</p>
+            <img
+              v-if="card.replyPhotoUrl"
+              :src="card.replyPhotoUrl"
+              alt="互動卡照片紀錄"
+              class="max-h-52 rounded-xl object-cover border border-[var(--border-warm)]"
+            />
+            <div class="font-display text-[10px] text-[var(--ink-muted)] pt-1 border-t border-[var(--border-warm)]/60">
+              出題 {{ card.createdAt }} · 回覆 {{ card.repliedAt || card.createdAt }}
+            </div>
+          </div>
+        </article>
+      </div>
+    </template>
+
+    <!-- 分頁 4：雙人許願池（零門檻、隨時丟進想一起做的事或小願望） -->
     <template v-else>
       <section class="pb-4 border-b border-[var(--border-warm)] space-y-3">
         <div>
@@ -563,7 +703,8 @@ const {
   activePlayerId,
   partner,
   travelers,
-  postcards,
+  regularPostcards,
+  interactionCards,
   pendingQuestions,
   completedQuestions,
   pendingChallenges,
@@ -571,11 +712,13 @@ const {
   wishPool,
   postcardAlertCount,
   waitingForMeSideQuestCount,
+  pendingInteractionCardCount,
   pendingWishResponseCount,
   markPostcardRead,
   requestCouponRedeem,
   fulfillCouponRedeem,
   verifyCouponRedeem,
+  replyInteractionCard,
   answerDailyQuestion,
   submitDailyChallenge,
   addWishToPool,
@@ -584,7 +727,7 @@ const {
   removeWish
 } = useWishcraftStore()
 
-const albumTab = ref<'postcards' | 'campfire' | 'wishes'>('postcards')
+const albumTab = ref<'postcards' | 'campfire' | 'cards' | 'wishes'>('postcards')
 const newWishTitle = ref('')
 const newWishNote = ref('')
 const newWishScope = ref<'together' | 'personal'>('together')
@@ -614,9 +757,9 @@ const pendingReplyMap = reactive<Record<string, string>>({})
 const pendingPhotoMap = reactive<Record<string, string>>({})
 
 const filteredPostcards = computed(() => {
-  if (filter.value === 'inbox') return postcards.value.filter(p => p.toId === activePlayerId.value)
-  if (filter.value === 'sent') return postcards.value.filter(p => p.fromId === activePlayerId.value)
-  return postcards.value
+  if (filter.value === 'inbox') return regularPostcards.value.filter(p => p.toId === activePlayerId.value)
+  if (filter.value === 'sent') return regularPostcards.value.filter(p => p.fromId === activePlayerId.value)
+  return regularPostcards.value
 })
 
 function getStationBorderColor(stationIndex: number) {
@@ -646,6 +789,15 @@ function submitPendingChallenge(id: string) {
   const photo = pendingPhotoMap[id]
   if (!txt.trim() && !photo) return
   submitDailyChallenge(id, txt, photo)
+  pendingReplyMap[id] = ''
+  pendingPhotoMap[id] = ''
+}
+
+function submitInteractionReply(id: string) {
+  const txt = pendingReplyMap[id] || ''
+  const photo = pendingPhotoMap[id]
+  if (!txt.trim() && !photo) return
+  replyInteractionCard(id, txt, photo)
   pendingReplyMap[id] = ''
   pendingPhotoMap[id] = ''
 }

@@ -285,7 +285,7 @@ defineEmits<{
   (e: 'openPassport'): void
 }>()
 
-const { me, partner, theme, mapStyle, toggleStageManual } = useWishcraftStore()
+const { me, partner, theme, mapStyle, hasCompletedOnboarding, toggleStageManual } = useWishcraftStore()
 const { authUser, partnerUserId } = useSupabaseSync()
 const isWaitingForPartner = computed(() => Boolean(authUser.value && !partnerUserId.value))
 
@@ -346,11 +346,20 @@ function animateProgressTo(targetVal: number) {
   walkRaf = requestAnimationFrame(step)
 }
 
-// 合併監聽：只有在「同一位角色」且抽屜關閉時才觸發走路動畫；切換視角立即靜態定位
+// 初次設定剛完成時直接靜態定位在起點，不播放倒退動畫
+watch(hasCompletedOnboarding, (done, wasDone) => {
+  if (done && !wasDone) {
+    cancelWalkAnimation()
+    displayMeProgress.value = me.value.mapProgress
+    displayPartnerProgress.value = partner.value.mapProgress
+  }
+})
+
+// 合併監聽：同一位角色不論前進或倒退都平滑沿路移動；僅切換視角時立即靜態定位
 watch(
   [() => me.value.id, () => me.value.mapProgress],
   ([newId, newProg]) => {
-    if (newId !== lastPlayerId || newProg === 0 || newProg < displayMeProgress.value - 5) {
+    if (newId !== lastPlayerId) {
       lastPlayerId = newId
       cancelWalkAnimation()
       displayMeProgress.value = newProg

@@ -423,6 +423,14 @@
           </button>
           <button
             type="button"
+            class="inline-flex items-center gap-1 text-xs font-bold text-[var(--terracotta)] hover:underline cursor-pointer"
+            @click="addTestInteractionPoints(10)"
+          >
+            <Sparkles class="h-3.5 w-3.5" />
+            <span>測試：補 10 點互動積分</span>
+          </button>
+          <button
+            type="button"
             class="inline-flex items-center gap-1 text-xs font-medium text-[var(--ink-muted)] hover:text-[var(--terracotta)] cursor-pointer"
             @click="resetDemoData"
           >
@@ -458,6 +466,7 @@ const {
   updateTravelerAdmin,
   updateMyProfile,
   updateSpaceMeta,
+  addTestInteractionPoints,
   previewStageCelebration,
   reopenOnboarding
 } = useWishcraftStore()
