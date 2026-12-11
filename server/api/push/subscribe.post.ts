@@ -19,7 +19,15 @@ export default defineEventHandler(async (event) => {
     return { ok: false, reason: 'supabase_not_configured' }
   }
 
-  const supabase = createClient(config.public.supabaseUrl, config.supabaseServiceKey)
+  const normalizedUrl = (() => {
+    try {
+      return new URL(config.public.supabaseUrl.trim()).origin
+    } catch {
+      return config.public.supabaseUrl.trim().replace(/\/rest\/v1\/?$/, '').replace(/\/+$/, '')
+    }
+  })()
+
+  const supabase = createClient(normalizedUrl, config.supabaseServiceKey.trim())
   const { error } = await supabase.from('push_subscriptions').upsert(
     {
       user_id: body.userId,

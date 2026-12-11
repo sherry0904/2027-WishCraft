@@ -210,7 +210,7 @@ create policy "profiles_modify_self" on public.profiles
   for all using (id = auth.uid()) with check (id = auth.uid());
 
 create policy "spaces_select_member" on public.spaces
-  for select using (public.is_space_member(id));
+  for select using (created_by = auth.uid() or public.is_space_member(id));
 create policy "spaces_insert_auth" on public.spaces
   for insert with check (auth.uid() is not null);
 create policy "spaces_update_member" on public.spaces

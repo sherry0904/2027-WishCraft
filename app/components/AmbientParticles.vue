@@ -36,7 +36,9 @@ onMounted(() => {
   let width = 0
   let height = 0
   const particles: Particle[] = []
-  const count = 26
+  const count = 12
+  let lastFrameTime = 0
+  const FRAME_INTERVAL = 1000 / 15 // 降頻至 15fps 省電不發燙
 
   function resize() {
     if (!canvas) return
@@ -69,8 +71,17 @@ onMounted(() => {
   seed()
   window.addEventListener('resize', resize)
 
-  function draw() {
+  function draw(now = 0) {
     if (!ctx) return
+    if (document.hidden) {
+      rafId = requestAnimationFrame(draw)
+      return
+    }
+    if (now - lastFrameTime < FRAME_INTERVAL) {
+      rafId = requestAnimationFrame(draw)
+      return
+    }
+    lastFrameTime = now
     ctx.clearRect(0, 0, width, height)
 
     const isNight = props.theme === 'night'

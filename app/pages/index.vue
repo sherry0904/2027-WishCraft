@@ -26,7 +26,7 @@
     />
 
     <!-- 頂部手遊浮動 HUD：雙人進度狀態條 ＋ 極簡工具鈕 -->
-    <header class="pointer-events-none fixed inset-x-0 top-0 z-30 mx-auto max-w-[540px] px-3 pt-3">
+    <header v-if="canShowGameHud" class="pointer-events-none fixed inset-x-0 top-0 z-30 mx-auto max-w-[540px] px-3 pt-3">
       <div class="flex items-start justify-between gap-2">
         <!-- 左上：我的狀態 HUD（點擊開啟今日打卡抽屜） -->
         <button
@@ -57,14 +57,14 @@
             v-if="isWaitingForPartner"
             type="button"
             class="flex items-center gap-2 rounded-2xl bg-[#181b24]/76 backdrop-blur-md border border-[#f6d365]/40 px-3 py-2 text-left text-[#f8f3e8] shadow-lg cursor-pointer transition-transform active:scale-95"
-            @click="copyInviteLink"
+            @click="isInviteSheetOpen = true"
           >
             <div class="flex h-8 w-8 items-center justify-center rounded-full bg-[#f6d365]/20 text-[#f6d365] shrink-0">
               <UserPlus class="h-4 w-4" />
             </div>
             <div class="min-w-0">
               <div class="text-[11px] font-black text-[#f6d365]">等待旅伴加入</div>
-              <div class="text-[10px] text-white/80">點此複製邀請連結</div>
+              <div class="text-[10px] text-white/80">點此邀請旅伴</div>
             </div>
           </button>
 
@@ -117,22 +117,23 @@
       <div class="mt-2 flex justify-center">
         <button
           type="button"
-          class="pointer-events-auto inline-flex items-center gap-1.5 rounded-full bg-[#181b24]/65 backdrop-blur-md border border-white/15 px-3 py-1 text-[10px] font-bold text-[#f8f3e8]/92 cursor-pointer"
-          @click="switchDemoPlayer"
-          title="點擊切換體驗視角"
+          class="pointer-events-auto inline-flex items-center gap-1.5 rounded-full bg-[#181b24]/65 backdrop-blur-md border border-white/15 px-3 py-1 text-[10px] font-bold text-[#f8f3e8]/92"
+          :class="authUser ? 'cursor-default' : 'cursor-pointer'"
+          @click="!authUser && switchDemoPlayer()"
+          :title="authUser ? `${space.name} · ${space.sharedWish}` : '點擊切換體驗視角'"
         >
           <span
             class="h-1.5 w-1.5 rounded-full"
             :class="isCoopCampfireLit ? 'bg-[#f6d365] animate-pulse-soft' : 'bg-white/40'"
           />
-          <span class="truncate max-w-[240px]">2027 終點：{{ space.sharedWish }}</span>
-          <ArrowLeftRight class="h-2.5 w-2.5 opacity-70 shrink-0" />
+          <span class="truncate max-w-[240px]">{{ space.name }} · {{ space.sharedWish }}</span>
+          <ArrowLeftRight v-if="!authUser" class="h-2.5 w-2.5 opacity-70 shrink-0" />
         </button>
       </div>
     </header>
 
     <!-- 底部極簡手遊 HUD 行動列（取代厚重白底 Tab Bar） -->
-    <nav class="fixed bottom-4 left-1/2 -translate-x-1/2 z-30 w-[92%] max-w-[420px]">
+    <nav v-if="canShowGameHud" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-30 w-[92%] max-w-[420px]">
       <div class="flex items-center justify-between gap-2 rounded-full bg-[#181b24]/84 backdrop-blur-lg border border-white/18 px-2.5 py-2 shadow-[0_14px_34px_rgba(0,0,0,0.45)]">
         <!-- 紀念冊 -->
         <button
@@ -191,15 +192,13 @@
       :subtitle="`目前 ${me.currentValue} ${me.unit} · 目標 ${me.targetValue} ${me.unit}`"
       @close="activeSheet = null"
     >
-      <div class="-mt-4">
-        <DailyPassportDrawer />
-      </div>
+      <DailyPassportDrawer />
     </GameBottomSheet>
 
     <!-- 2. 對方目標與今日動態抽屜 -->
     <GameBottomSheet
       :open="activeSheet === 'partner'"
-      :title="`${partner.name} 的 2027 旅途`"
+      :title="`${partner.name} 的冒險進度`"
       :subtitle="partner.goalTitle"
       @close="activeSheet = null"
     >
@@ -271,7 +270,7 @@
     <!-- 3. 紀念冊抽屜 -->
     <GameBottomSheet
       :open="activeSheet === 'postcards'"
-      title="2027 旅途紀念冊"
+      title="旅途紀念冊"
       subtitle="明信片、現實小券與雙方支線回憶"
       @close="activeSheet = null"
     >
@@ -302,16 +301,51 @@
     <AuthGateModal />
 
     <!-- 初次登入 4 步驟引導（名稱、頭像、目標、微習慣、邀請碼） -->
-    <OnboardingWizard />
+    <OnboardingWizard @space-created="isInviteSheetOpen = true" />
 
     <!-- 側邊可拖曳「今日支線」懸浮圓球 -->
-    <FloatingSideQuestOrb />
+    <FloatingSideQuestOrb v-if="canShowGameHud" />
 
     <!-- 階段抵達藏書票紀念卡 -->
     <StageKeepsakeModal />
 
     <!-- 寄明信片彈窗 -->
     <PostcardModal :open="isPostcardModalOpen" @close="isPostcardModalOpen = false" />
+
+    <!-- 邀請旅伴彈窗（LINE 直接傳送 ＋ 一鍵複製連結） -->
+    <GameBottomSheet
+      :open="isInviteSheetOpen"
+      title="邀請旅伴加入這趟冒險"
+      subtitle="傳送連結給對方，對方點開就能直接配對進同一張地圖"
+      @close="isInviteSheetOpen = false"
+    >
+      <div class="space-y-4">
+        <div class="rounded-2xl bg-[var(--bg-paper-soft)] border border-[var(--border-warm)] p-4 text-center">
+          <div class="text-[11px] text-[var(--ink-muted)]">專屬 6 碼邀請碼</div>
+          <div class="font-display text-2xl font-black tracking-[0.25em] text-[var(--ink-primary)] mt-1">
+            {{ space.inviteCode || '尚未產生' }}
+          </div>
+        </div>
+
+        <button
+          type="button"
+          :disabled="!space.inviteCode"
+          class="btn-tactile w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-[#06C755] py-3.5 px-4 text-xs font-black text-white cursor-pointer disabled:opacity-45"
+          @click="shareInviteViaLine"
+        >
+          <span>用 LINE 傳送邀請連結給旅伴</span>
+        </button>
+
+        <button
+          type="button"
+          :disabled="!space.inviteCode"
+          class="btn-tactile w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-[var(--ink-primary)] py-3 px-4 text-xs font-bold text-[var(--bg-paper)] cursor-pointer disabled:opacity-45"
+          @click="copyInviteLink"
+        >
+          <span>複製邀請連結</span>
+        </button>
+      </div>
+    </GameBottomSheet>
   </div>
 </template>
 
@@ -345,23 +379,38 @@ const {
   switchDemoPlayer
 } = useWishcraftStore()
 
-const { authUser, partnerUserId } = useSupabaseSync()
+const { authUser, bypassAuthForDemo, isConfigured, partnerUserId } = useSupabaseSync()
 const isWaitingForPartner = computed(() => Boolean(authUser.value && !partnerUserId.value))
+const canShowGameHud = computed(() => !isConfigured || Boolean(authUser.value) || bypassAuthForDemo.value)
 
 async function copyInviteLink() {
-  if (!import.meta.client) return
+  if (!import.meta.client || !space.value.inviteCode) {
+    showToast('尚未產生邀請碼，請稍候重新整理再試')
+    return
+  }
   const link = `${window.location.origin}/?invite=${space.value.inviteCode}`
   try {
     await navigator.clipboard.writeText(link)
-    showToast(`已複製邀請連結（邀請碼 ${space.value.inviteCode}），直接傳給對方吧！`)
+    showToast(`已複製邀請連結（邀請碼 ${space.value.inviteCode}）`)
   } catch {
     showToast(`邀請碼：${space.value.inviteCode}`)
   }
 }
 
+function shareInviteViaLine() {
+  if (!import.meta.client || !space.value.inviteCode) {
+    showToast('尚未產生邀請碼，請稍候重新整理再試')
+    return
+  }
+  const link = `${window.location.origin}/?invite=${space.value.inviteCode}`
+  const text = `我開了一趟 WishCraft 雙人目標冒險「${space.value.name}」，快用這個連結加入我的地圖吧！\n${link}\n（邀請碼：${space.value.inviteCode}）`
+  window.open(`https://line.me/R/share?text=${encodeURIComponent(text)}`, '_blank', 'noopener')
+}
+
 type SheetKey = null | 'passport' | 'partner' | 'postcards' | 'journey' | 'settings'
 const activeSheet = ref<SheetKey>(null)
 const isPostcardModalOpen = ref(false)
+const isInviteSheetOpen = ref(false)
 
 // 若其他元件（如懸浮球、週報按鈕）切換 activeTab，自動同步打開對應抽屜
 watch(activeTab, tab => {

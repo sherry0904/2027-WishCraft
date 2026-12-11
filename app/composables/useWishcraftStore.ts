@@ -402,9 +402,89 @@ export function getStationIndexFromProgress(progress: number): number {
 export function useWishcraftStore() {
   const sync = useSupabaseSync()
 
+  function resetToBlankCloudState() {
+    const today = getRecentDate(0)
+    const { record: freshQ } = createTodayQuestion(today, [], [])
+    const { record: freshC } = createTodayChallenge(today, [], [])
+
+    activePlayerId.value = 'A'
+    space.value = {
+      name: '我們的新旅程',
+      inviteCode: '',
+      sharedWish: '一起去一趟不趕行程的小旅行'
+    }
+    travelers.value.A = {
+      ...travelers.value.A,
+      id: 'A',
+      name: '',
+      avatarImage: '/images/avatar-a.jpg',
+      color: '#d96b43',
+      softColor: '#d96b4324',
+      goalTitle: '健康減重 10 公斤',
+      goalType: 'weight_loss',
+      startValue: 68,
+      currentValue: 68,
+      targetValue: 58,
+      unit: 'kg',
+      stepPoints: 0,
+      mapProgress: 0,
+      isRechargingToday: false,
+      weeklyRechargeUsed: 0,
+      weeklyRechargeQuota: 2,
+      metricLogs: [],
+      stages: travelers.value.A.stages.map(s => ({
+        ...s,
+        unlocked: false,
+        unlockedAt: undefined,
+        celebrated: false
+      })),
+      habits: travelers.value.A.habits.map(h => ({ ...h, doneToday: false }))
+    }
+    travelers.value.B = {
+      ...travelers.value.B,
+      id: 'B',
+      name: '等待旅伴',
+      avatarImage: '/images/avatar-b.jpg',
+      color: '#4a8db7',
+      softColor: '#4a8db724',
+      goalTitle: '等待旅伴加入後設定',
+      goalType: 'numeric_up',
+      startValue: 0,
+      currentValue: 0,
+      targetValue: 100,
+      unit: '%',
+      stepPoints: 0,
+      mapProgress: 0,
+      isRechargingToday: false,
+      weeklyRechargeUsed: 0,
+      weeklyRechargeQuota: 2,
+      metricLogs: [],
+      stages: travelers.value.B.stages.map(s => ({
+        ...s,
+        unlocked: false,
+        unlockedAt: undefined,
+        celebrated: false
+      })),
+      habits: []
+    }
+    postcards.value = []
+    savedQuestions.value = []
+    savedChallenges.value = []
+    wishPool.value = []
+    todayQuestion.value = freshQ
+    todayChallenge.value = freshC
+    hasOpenedTodayOrb.value = false
+  }
+
   async function hydrateFromSupabase(user: User) {
     if (!sync.client) return
     const uid = user.id
+
+    // 首次切換成真實雲端帳號時，先徹底清空本機示範模式殘留資料（避免殘留「至」、假進度、假明信片）
+    activePlayerId.value = 'A'
+    if (!sync.isCloudSynced.value) {
+      resetToBlankCloudState()
+    }
 
     // 1. 讀取自己的 Profile
     const { data: myProfile } = await sync.client
@@ -434,7 +514,33 @@ export function useWishcraftStore() {
       .limit(1)
       .maybeSingle()
 
-    if (!myMembership) return
+    if (!myMembership) {
+      sync.currentSpaceId.value = null
+      sync.partnerUserId.value = null
+      // 若之前因 RLS 擋住而有 profile 卻缺 space，自動補建一次雙人空間並產生邀請碼
+      if (myProfile?.has_completed_onboarding) {
+        const t = travelers.value.A
+        const repaired = await sync.ensureSpaceAndSaveOnboarding({
+          spaceName: space.value.name || '我們的新旅程',
+          name: t.name || '旅人',
+          avatarImage: t.avatarImage,
+          color: t.color,
+          goalTitle: t.goalTitle,
+          goalType: t.goalType,
+          startValue: t.startValue,
+          targetValue: t.targetValue,
+          unit: t.unit,
+          sharedWish: space.value.sharedWish || '一起去一趟不趕行程的小旅行',
+          stages: t.stages,
+          habits: t.habits.map(h => ({ title: h.title, subtitle: h.subtitle }))
+        })
+        if (repaired?.spaceId) {
+          space.value.inviteCode = repaired.inviteCode
+          await hydrateFromSupabase(user)
+        }
+      }
+      return
+    }
 
     const spaceId = myMembership.space_id as string
     sync.currentSpaceId.value = spaceId
@@ -659,6 +765,8 @@ export function useWishcraftStore() {
     watch(
       [space, travelers, postcards, todayQuestion, todayChallenge, seenQuestionIndices, seenChallengeIndices, hasOpenedTodayOrb, savedQuestions, savedChallenges, wishPool, theme, mapStyle, activePlayerId, hasCompletedOnboarding],
       () => {
+        // 已登入雲端帳號時不覆寫本機示範模式快取，避免兩邊資料互染
+        if (sync.authUser.value) return
         try {
           localStorage.setItem(
             STORAGE_KEY,

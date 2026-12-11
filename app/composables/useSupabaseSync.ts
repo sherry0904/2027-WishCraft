@@ -171,16 +171,19 @@ export function useSupabaseSync() {
       if (existingMember?.space_id) {
         spaceId = existingMember.space_id
       } else {
-        const { data: createdSpace } = await client
+        const { data: createdSpace, error: createSpaceErr } = await client
           .from('spaces')
           .insert({
-            name: payload.spaceName?.trim() || '2027 雙人旅途',
-            shared_wish: payload.sharedWish || '一起去日本來一趟不趕行程的溫泉美食小旅行',
+            name: payload.spaceName?.trim() || '我們的新旅程',
+            shared_wish: payload.sharedWish || '一起去一趟不趕行程的小旅行',
             created_by: uid
           })
           .select('id, invite_code')
           .single()
 
+        if (createSpaceErr) {
+          console.error('[WishCraft] create space error:', createSpaceErr.message)
+        }
         if (createdSpace) {
           spaceId = createdSpace.id
           inviteCode = createdSpace.invite_code
@@ -193,7 +196,7 @@ export function useSupabaseSync() {
 
     if (!inviteCode) {
       const { data: sp } = await client.from('spaces').select('invite_code').eq('id', spaceId).maybeSingle()
-      inviteCode = sp?.invite_code || 'WC2027'
+      inviteCode = sp?.invite_code || ''
     }
 
     // 寫入 space_members

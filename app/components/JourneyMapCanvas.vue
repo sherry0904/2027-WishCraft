@@ -54,20 +54,19 @@
         <path
           :d="ROUTE_SVG_PATH"
           fill="none"
-          stroke="rgba(255, 248, 232, 0.85)"
-          stroke-width="1.4"
-          stroke-dasharray="2.2 2.2"
+          stroke="rgba(255, 248, 232, 0.82)"
+          stroke-width="0.65"
+          stroke-dasharray="1.3 1.3"
           stroke-linecap="round"
-          vector-effect="non-scaling-stroke"
         />
 
         <path
+          v-if="maxProgress > 0.5"
           :d="ROUTE_SVG_PATH"
           fill="none"
           stroke="url(#goldenWalkedFull)"
-          stroke-width="3.6"
+          stroke-width="1.35"
           stroke-linecap="round"
-          vector-effect="non-scaling-stroke"
           pathLength="100"
           stroke-dasharray="100"
           :stroke-dashoffset="100 - maxProgress"
@@ -116,8 +115,9 @@
         </div>
       </button>
 
-      <!-- 旅伴角色立牌 -->
+      <!-- 旅伴角色立牌（旅伴加入後才顯示在地圖上） -->
       <button
+        v-if="!isWaitingForPartner"
         type="button"
         class="absolute z-25 -translate-x-1/2 -translate-y-1/2 cursor-pointer focus:outline-none transition-all duration-700"
         :style="{ left: `${partnerCoord.left}%`, top: `${partnerCoord.top}%` }"
@@ -224,7 +224,7 @@
             </div>
           </div>
 
-          <div class="rounded-2xl bg-[var(--bg-paper-soft)] p-3.5 border border-[var(--border-warm)]">
+          <div v-if="!isWaitingForPartner" class="rounded-2xl bg-[var(--bg-paper-soft)] p-3.5 border border-[var(--border-warm)]">
             <div class="flex items-center justify-between gap-2 mb-1.5">
               <div class="flex items-center gap-2">
                 <img :src="partner.avatarImage" :alt="partner.name" class="h-6 w-6 rounded-full object-cover" />
@@ -251,12 +251,19 @@
         </div>
 
         <button
+          v-if="!isWaitingForPartner"
           type="button"
           class="btn-tactile mt-4 w-full rounded-2xl bg-[var(--terracotta)] py-3 text-xs font-bold text-white cursor-pointer"
           @click="selectedStation = null; $emit('openCheer')"
         >
           從【{{ selectedStation.name }}】寄明信片給 {{ partner.name }}
         </button>
+        <div
+          v-else
+          class="mt-4 rounded-2xl bg-[var(--bg-paper-soft)] border border-[var(--border-warm)] px-3.5 py-2.5 text-center text-[11px] font-bold text-[var(--ink-secondary)]"
+        >
+          旅伴尚未加入，點右上角「等待旅伴加入」複製邀請連結給對方吧
+        </div>
       </div>
     </GameBottomSheet>
   </div>
@@ -265,6 +272,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { BIOME_STATIONS, useWishcraftStore } from '~/composables/useWishcraftStore'
+import { useSupabaseSync } from '~/composables/useSupabaseSync'
 import type { BiomeStation, TravelerProfile } from '~/types/wishcraft'
 
 const props = defineProps<{
@@ -278,6 +286,8 @@ defineEmits<{
 }>()
 
 const { me, partner, theme, mapStyle, toggleStageManual } = useWishcraftStore()
+const { authUser, partnerUserId } = useSupabaseSync()
+const isWaitingForPartner = computed(() => Boolean(authUser.value && !partnerUserId.value))
 
 const selectedStation = ref<BiomeStation | null>(null)
 
@@ -375,45 +385,45 @@ watch(
 const MAP_PINS = computed(() =>
   mapStyle.value === 'fresh'
     ? [
-        { index: 0, left: 26, top: 83, accent: '#4f8a6e' },
-        { index: 1, left: 77, top: 79, accent: '#5b9a72' },
-        { index: 2, left: 23, top: 56, accent: '#4a8db7' },
-        { index: 3, left: 78, top: 43, accent: '#d96b43' },
-        { index: 4, left: 26, top: 32, accent: '#e59a24' },
-        { index: 5, left: 62, top: 15, accent: '#8d6cab' }
+        { index: 0, left: 26, top: 74, accent: '#4f8a6e' },
+        { index: 1, left: 77, top: 70, accent: '#5b9a72' },
+        { index: 2, left: 22, top: 55, accent: '#4a8db7' },
+        { index: 3, left: 78, top: 44, accent: '#d96b43' },
+        { index: 4, left: 26, top: 34, accent: '#e59a24' },
+        { index: 5, left: 62, top: 23, accent: '#8d6cab' }
       ]
     : [
-        { index: 0, left: 24, top: 86, accent: '#4f8a6e' },
-        { index: 1, left: 70, top: 79, accent: '#5b9a72' },
+        { index: 0, left: 24, top: 74, accent: '#4f8a6e' },
+        { index: 1, left: 70, top: 70, accent: '#5b9a72' },
         { index: 2, left: 22, top: 55, accent: '#4a8db7' },
-        { index: 3, left: 79, top: 39, accent: '#d96b43' },
-        { index: 4, left: 23, top: 28, accent: '#e59a24' },
-        { index: 5, left: 56, top: 14, accent: '#8d6cab' }
+        { index: 3, left: 79, top: 41, accent: '#d96b43' },
+        { index: 4, left: 23, top: 32, accent: '#e59a24' },
+        { index: 5, left: 56, top: 23, accent: '#8d6cab' }
       ]
 )
 
 const TRAIL_WAYPOINTS = computed(() =>
   mapStyle.value === 'fresh'
     ? [
-        { left: 38, top: 94 },
-        { left: 68, top: 83 },
-        { left: 41, top: 70 },
-        { left: 67, top: 58 },
-        { left: 37, top: 45 },
-        { left: 59, top: 34 },
-        { left: 42, top: 24 },
-        { left: 62, top: 15 }
+        { left: 45, top: 74 },
+        { left: 68, top: 70 },
+        { left: 44, top: 62 },
+        { left: 67, top: 53 },
+        { left: 40, top: 44 },
+        { left: 59, top: 35 },
+        { left: 44, top: 28 },
+        { left: 62, top: 23 }
       ]
     : [
-        { left: 45, top: 92 },
-        { left: 73, top: 80 },
-        { left: 45, top: 70 },
-        { left: 53, top: 59 },
-        { left: 82, top: 50 },
-        { left: 58, top: 42 },
-        { left: 32, top: 35 },
-        { left: 54, top: 22 },
-        { left: 56, top: 14 }
+        { left: 45, top: 74 },
+        { left: 73, top: 70 },
+        { left: 45, top: 62 },
+        { left: 53, top: 53 },
+        { left: 80, top: 47 },
+        { left: 58, top: 40 },
+        { left: 34, top: 34 },
+        { left: 54, top: 27 },
+        { left: 56, top: 23 }
       ]
 )
 
@@ -423,7 +433,11 @@ const ROUTE_SVG_PATH = computed(() =>
     : 'M 45 92 Q 70 86 73 80 Q 60 74 45 70 Q 44 64 53 59 Q 76 55 82 50 Q 70 46 58 42 Q 44 39 32 35 Q 45 27 54 22 Q 57 18 56 14'
 )
 
-const maxProgress = computed(() => Math.max(displayMeProgress.value, displayPartnerProgress.value))
+const maxProgress = computed(() =>
+  isWaitingForPartner.value
+    ? displayMeProgress.value
+    : Math.max(displayMeProgress.value, displayPartnerProgress.value)
+)
 
 function interpolateOnTrail(progress: number, lateralShift: number): { left: number; top: number } {
   const waypoints = TRAIL_WAYPOINTS.value

@@ -30,6 +30,7 @@
               />
             </div>
             <button
+              v-if="!authUser"
               type="button"
               class="text-[11px] font-bold text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer"
               @click="completeOnboarding()"
@@ -115,12 +116,12 @@
               </div>
             </template>
 
-            <!-- Step 2: 2027 明確目標與目標類型 -->
+            <!-- Step 2: 明確目標與目標類型 -->
             <template v-else-if="step === 2">
               <div>
-                <h2 class="text-lg font-black text-[var(--ink-primary)]">訂一個 2027 階段目標</h2>
+                <h2 class="text-lg font-black text-[var(--ink-primary)]">訂下你的階段目標</h2>
                 <p class="text-xs text-[var(--ink-secondary)] mt-1">
-                  系統會幫你把大目標自動拆成地圖上的 5 個階段站點，一步步達成。
+                  把目標拆成地圖上的 5 個站點，每抵達一站就離終點更近一步。
                 </p>
               </div>
 
@@ -148,7 +149,7 @@
                   <input
                     v-model="form.goalTitle"
                     type="text"
-                    placeholder="例如：不委屈自己瘦下 10 公斤"
+                    placeholder="例如：健康減重 10 公斤、累積慢跑 300 公里"
                     class="w-full rounded-xl bg-[var(--bg-paper-soft)] border border-[var(--border-strong)] px-3.5 py-2.5 text-xs font-bold text-[var(--ink-primary)]"
                   />
                 </div>
@@ -272,8 +273,8 @@
                 <p class="text-xs text-[var(--ink-secondary)] mt-1">
                   {{
                     pendingAdventureMode === 'join'
-                      ? '點下完成後就會自動配對進對方的地圖空間，並肩開始 2027 旅途！'
-                      : '建立完就能直接開始走地圖，把邀請連結傳給對方，對方一加入就會立刻同步。'
+                      ? '點下完成後就會自動配對進對方的地圖空間，並肩開始這趟冒險。'
+                      : '建立完就能直接出發；把邀請連結傳給對方，對方一加入就會同步出現在地圖上。'
                   }}
                 </p>
               </div>
@@ -284,17 +285,17 @@
                   <input
                     v-model="form.spaceName"
                     type="text"
-                    placeholder="例如：2027 輕盈慢跑旅途"
+                    placeholder="例如：我們的輕盈慢跑冒險"
                     class="w-full rounded-xl bg-[var(--bg-paper-soft)] border border-[var(--border-strong)] px-3.5 py-2.5 text-xs font-bold text-[var(--ink-primary)]"
                   />
                 </div>
 
                 <div>
-                  <label class="block text-xs font-bold text-[var(--ink-secondary)] mb-1">2027 兩人一起實現的終點心願</label>
+                  <label class="block text-xs font-bold text-[var(--ink-secondary)] mb-1">兩人一起實現的終點心願</label>
                   <input
                     v-model="form.sharedWish"
                     type="text"
-                    placeholder="例如：一起去日本來一趟溫泉小旅行"
+                    placeholder="例如：一起去一趟不趕行程的小旅行"
                     class="w-full rounded-xl bg-[var(--bg-paper-soft)] border border-[var(--border-strong)] px-3.5 py-2.5 text-xs font-bold text-[var(--ink-primary)]"
                   />
                 </div>
@@ -329,7 +330,7 @@
               v-if="step < 4"
               type="button"
               class="btn-tactile rounded-2xl bg-[var(--ink-primary)] px-6 py-2.5 text-xs font-bold text-[var(--bg-paper)] cursor-pointer"
-              @click="step++"
+              @click="handleNextStep"
             >
               下一步
             </button>
@@ -339,7 +340,7 @@
               class="btn-tactile rounded-2xl bg-[var(--sage)] px-6 py-2.5 text-xs font-bold text-white cursor-pointer"
               @click="finish"
             >
-              踏上 2027 旅途
+              踏上旅途
             </button>
           </div>
         </div>
@@ -349,12 +350,16 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { Camera, Check, Copy } from 'lucide-vue-next'
 import { useWishcraftStore } from '~/composables/useWishcraftStore'
 import { useSupabaseSync } from '~/composables/useSupabaseSync'
 import { compressImageToWebP } from '~/utils/imageCompress'
 import type { GoalType } from '~/types/wishcraft'
+
+const emit = defineEmits<{
+  (e: 'spaceCreated'): void
+}>()
 
 const { hasCompletedOnboarding, space, me, completeOnboarding, showToast } = useWishcraftStore()
 const { isConfigured, authUser, authLoading, bypassAuthForDemo, pendingInviteCode, pendingAdventureMode } = useSupabaseSync()
@@ -384,14 +389,14 @@ const goalTypes: { key: GoalType; label: string; hint: string }[] = [
 ]
 
 const habitPresets: { title: string; subtitle: string; tier: 'core' | 'bonus' }[] = [
-  { title: '喝水 1800ml', subtitle: '保底微習慣 · 順順補充水分', tier: 'core' },
-  { title: '至少一餐有滿滿蔬菜', subtitle: '保底微習慣 · 用加法滋養身體', tier: 'core' },
-  { title: '飯後散步或伸展 10 分鐘', subtitle: '保底微習慣 · 輕鬆不流汗也可以', tier: 'core' },
-  { title: '12 點前放下手機', subtitle: '保底微習慣 · 好好睡覺才有體力', tier: 'core' },
-  { title: '今天有記帳或少買一杯含糖飲', subtitle: '保底微習慣 · 輕量生活自律', tier: 'core' },
-  { title: '睡前伸展或深呼吸 5 分鐘', subtitle: '保底微習慣 · 放鬆身心準備入睡', tier: 'core' },
-  { title: '有氧或肌力運動 25 分鐘', subtitle: '狀態好加分 · 沒做完全不扣分', tier: 'bonus' },
-  { title: '閱讀或專心學習 20 分鐘', subtitle: '狀態好加分 · 累積長期複利', tier: 'bonus' }
+  { title: '喝水 1800ml', subtitle: '順順補充水分，維持精神', tier: 'core' },
+  { title: '至少一餐有滿滿蔬菜', subtitle: '用加法滋養身體', tier: 'core' },
+  { title: '飯後散步或伸展 10 分鐘', subtitle: '輕鬆不流汗也可以', tier: 'core' },
+  { title: '12 點前放下手機', subtitle: '好好睡覺才有體力', tier: 'core' },
+  { title: '今天有記帳或少買一杯含糖飲', subtitle: '輕量生活自律', tier: 'core' },
+  { title: '睡前伸展或深呼吸 5 分鐘', subtitle: '放鬆身心準備入睡', tier: 'core' },
+  { title: '有氧或肌力運動 25 分鐘', subtitle: '流汗舒壓、累積體能', tier: 'bonus' },
+  { title: '閱讀或專心學習 20 分鐘', subtitle: '每天前進一點點的長期複利', tier: 'bonus' }
 ]
 
 const customHabitInput = ref('')
@@ -415,34 +420,65 @@ function addCustomHabit() {
 }
 
 const form = reactive({
-  spaceName: space.value.name || '2027 雙人旅途',
-  name: me.value.name,
-  avatarImage: me.value.avatarImage,
-  color: me.value.color,
-  goalTitle: me.value.goalTitle,
-  goalType: me.value.goalType as GoalType,
-  startValue: me.value.startValue,
-  targetValue: me.value.targetValue,
-  unit: me.value.unit,
+  spaceName: '',
+  name: '',
+  avatarImage: '/images/avatar-a.jpg',
+  color: '#d96b43',
+  goalTitle: '健康減重 10 公斤',
+  goalType: 'weight_loss' as GoalType,
+  startValue: 68,
+  targetValue: 58,
+  unit: 'kg',
   customMilestoneTitles: ['啟動準備', '完成初稿', '做出第一個成品', '細節打磨', '正式發表'],
-  sharedWish: space.value.sharedWish,
+  sharedWish: '',
   selectedHabits: habitPresets.slice(0, 4)
 })
+
+watch(
+  shouldShowOnboarding,
+  visible => {
+    if (!visible) return
+    step.value = 1
+    partnerCodeInput.value = pendingInviteCode.value || ''
+    if (authUser.value) {
+      form.name = me.value.name || ''
+      form.avatarImage = me.value.avatarImage || '/images/avatar-a.jpg'
+      form.color = me.value.color || '#d96b43'
+      form.spaceName = ''
+      form.sharedWish = ''
+    } else {
+      form.name = me.value.name || ''
+      form.avatarImage = me.value.avatarImage || '/images/avatar-a.jpg'
+      form.color = me.value.color || '#d96b43'
+      form.spaceName = space.value.name || '我們的新旅程'
+      form.sharedWish = space.value.sharedWish || ''
+    }
+  },
+  { immediate: true }
+)
+
+function handleNextStep() {
+  if (step.value === 1 && !form.name.trim()) {
+    showToast('請先輸入你的暱稱喔')
+    return
+  }
+  step.value++
+}
 
 function selectGoalType(key: GoalType) {
   form.goalType = key
   if (key === 'weight_loss') {
-    form.goalTitle = '不委屈自己・輕盈瘦下 10 公斤'
+    form.goalTitle = '健康減重 10 公斤'
     form.startValue = 68
     form.targetValue = 58
     form.unit = 'kg'
   } else if (key === 'numeric_up') {
-    form.goalTitle = '2027 累積慢跑 300 公里'
+    form.goalTitle = '累積慢跑 300 公里'
     form.startValue = 0
     form.targetValue = 300
     form.unit = 'km'
   } else {
-    form.goalTitle = '2027 完成個人創作作品集'
+    form.goalTitle = '完成個人創作作品集'
   }
 }
 
@@ -483,6 +519,7 @@ async function copyCode() {
 }
 
 function finish() {
+  const isCreator = Boolean(authUser.value && pendingAdventureMode.value !== 'join')
   completeOnboarding({
     spaceName: form.spaceName,
     name: form.name,
@@ -498,5 +535,8 @@ function finish() {
     sharedWish: form.sharedWish,
     selectedHabits: form.selectedHabits
   })
+  if (isCreator) {
+    emit('spaceCreated')
+  }
 }
 </script>

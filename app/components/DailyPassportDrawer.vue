@@ -1,25 +1,22 @@
 <template>
   <section class="space-y-4">
     <div class="space-y-4">
-      <div class="flex items-center justify-between gap-2">
-        <div class="flex items-center gap-2.5">
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 min-w-0">
           <img
             :src="me.avatarImage"
             :alt="me.name"
-            class="h-9 w-9 rounded-full object-cover border"
+            class="h-10 w-10 rounded-full object-cover border-2 shrink-0"
             :style="{ borderColor: me.color }"
           />
-          <div>
-            <h2 class="text-sm font-black text-[var(--ink-primary)]">
-              {{ me.name }} 的今日小腳步
-            </h2>
-            <p class="text-[11px] text-[var(--ink-muted)]">完成任一項就會在地圖上往前走</p>
-          </div>
+          <p class="text-xs font-medium text-[var(--ink-secondary)] leading-snug">
+            完成任一項就會在地圖上往前走
+          </p>
         </div>
 
         <button
           type="button"
-          class="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold cursor-pointer border transition-colors"
+          class="shrink-0 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold cursor-pointer border transition-colors"
           :class="
             me.isRechargingToday
               ? 'bg-[var(--amber-soft)] text-[var(--amber)] border-[var(--amber)]/40'
@@ -163,8 +160,8 @@
               <Coffee class="h-5 w-5" :stroke-width="2" />
             </div>
             <div>
-              <h3 class="text-base font-black text-[var(--ink-primary)]">快樂充電日規則</h3>
-              <p class="text-xs text-[var(--ink-secondary)]">不委屈自己的減壓保護機制</p>
+              <h3 class="text-base font-black text-[var(--ink-primary)]">充電日規則</h3>
+              <p class="text-xs text-[var(--ink-secondary)]">偶爾想徹底休息或聚餐的日子，保護當日進度不中斷</p>
             </div>
           </div>
 

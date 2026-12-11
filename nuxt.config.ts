@@ -28,9 +28,9 @@ export default defineNuxtConfig({
   pwa: {
     registerType: 'autoUpdate',
     manifest: {
-      name: 'WishCraft 2027 · 雙人旅途地圖',
+      name: 'WishCraft · 雙人目標冒險地圖',
       short_name: 'WishCraft',
-      description: '不委屈自己的雙人階段目標冒險地圖、旅途明信片與即時打氣系統',
+      description: '各自努力，在同一張地圖上並肩前行：分階段達成目標、互寄明信片、記錄雙人日常。',
       display: 'standalone',
       start_url: '/',
       theme_color: '#f6f1e7',
@@ -47,11 +47,11 @@ export default defineNuxtConfig({
 
   app: {
     head: {
-      title: 'WishCraft 2027 · 雙人旅途冒險地圖',
+      title: 'WishCraft · 雙人目標冒險地圖',
       meta: [
         { charset: 'utf-8' },
         { name: 'viewport', content: 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no' },
-        { name: 'description', content: '一起把 2027 的目標走成一張風景地圖：分階段達成、不委屈自己、寄出旅途明信片。' },
+        { name: 'description', content: '各自努力，在同一張地圖上並肩前行：分階段達成目標、互寄明信片、記錄雙人日常。' },
         { name: 'theme-color', content: '#f6f1e7' },
         { name: 'apple-mobile-web-app-capable', content: 'yes' },
         { name: 'apple-mobile-web-app-status-bar-style', content: 'default' }

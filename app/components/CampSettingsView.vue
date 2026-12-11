@@ -272,35 +272,46 @@
           </span>
         </div>
 
-        <div class="rounded-2xl bg-[var(--bg-paper-soft)] p-3.5 border border-[var(--border-warm)] flex items-center justify-between gap-3 mb-3">
-          <div>
-            <div class="text-[11px] text-[var(--ink-muted)]">專屬 6 碼邀請碼</div>
-            <div class="font-display text-xl font-bold tracking-widest text-[var(--ink-primary)] mt-0.5">
-              {{ space.inviteCode }}
+        <div class="rounded-2xl bg-[var(--bg-paper-soft)] p-3.5 border border-[var(--border-warm)] space-y-3 mb-3">
+          <div class="flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div class="text-[11px] text-[var(--ink-muted)]">專屬 6 碼邀請碼</div>
+              <div class="font-display text-xl font-bold tracking-widest text-[var(--ink-primary)] mt-0.5">
+                {{ space.inviteCode || '尚未產生' }}
+              </div>
             </div>
+            <button
+              type="button"
+              :disabled="!space.inviteCode"
+              class="shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 rounded-xl bg-[var(--ink-primary)] px-3.5 py-2 text-xs font-bold text-[var(--bg-paper)] cursor-pointer disabled:opacity-45"
+              @click="copyInviteLink"
+            >
+              <Copy class="h-3.5 w-3.5" />
+              <span>複製連結</span>
+            </button>
           </div>
           <button
             type="button"
-            class="inline-flex items-center gap-1.5 rounded-xl bg-[var(--ink-primary)] px-3 py-2 text-xs font-bold text-[var(--bg-paper)] cursor-pointer"
-            @click="copyInviteCode"
+            :disabled="!space.inviteCode"
+            class="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#06C755] py-2.5 px-3 text-xs font-black text-white cursor-pointer disabled:opacity-45"
+            @click="shareInviteViaLine"
           >
-            <Copy class="h-3.5 w-3.5" />
-            <span>複製</span>
+            <span>用 LINE 傳送邀請連結給旅伴</span>
           </button>
         </div>
 
         <!-- 輸入對方邀請碼加入雙人空間 -->
-        <div v-if="authUser" class="flex gap-2 mb-3">
+        <div v-if="authUser" class="flex items-stretch gap-2 mb-3">
           <input
             v-model="joinCodeInput"
             type="text"
             maxlength="8"
             placeholder="輸入對方給的 6 碼邀請碼"
-            class="flex-1 rounded-xl bg-[var(--bg-paper-soft)] border border-[var(--border-warm)] px-3 py-2 text-xs uppercase tracking-widest"
+            class="min-w-0 flex-1 rounded-xl bg-[var(--bg-paper-soft)] border border-[var(--border-warm)] px-3 py-2 text-xs uppercase tracking-widest"
           />
           <button
             type="button"
-            class="rounded-xl bg-[var(--sage)] px-3.5 py-2 text-xs font-bold text-white cursor-pointer"
+            class="shrink-0 whitespace-nowrap rounded-xl bg-[var(--sage)] px-4 py-2 text-xs font-bold text-white cursor-pointer"
             @click="handleJoinByCode"
           >
             配對加入
@@ -322,7 +333,7 @@
           <span>{{ isSubscribed ? '已開啟即時推播通知（PWA Web Push）' : '開啟即時推播通知（免費無上限）' }}</span>
         </button>
 
-        <div class="grid grid-cols-2 gap-2">
+        <div class="grid gap-2" :class="authUser ? 'grid-cols-1' : 'grid-cols-2'">
           <button
             v-if="!authUser"
             type="button"
@@ -330,7 +341,7 @@
             @click="bypassAuthForDemo = false"
           >
             <LogIn class="h-3.5 w-3.5" />
-            <span>Email 驗證登入</span>
+            <span>帳號登入</span>
           </button>
           <button
             v-else
@@ -343,6 +354,7 @@
           </button>
 
           <button
+            v-if="!authUser"
             type="button"
             class="inline-flex items-center justify-center gap-1.5 rounded-2xl bg-[var(--bg-paper-soft)] border border-[var(--border-warm)] py-2.5 px-3 text-xs font-bold text-[var(--ink-secondary)] cursor-pointer"
             @click="switchDemoPlayer"
@@ -384,7 +396,7 @@
           </div>
         </div>
 
-        <label class="block text-xs font-bold text-[var(--ink-primary)]">2027 兩人共同終點心願</label>
+        <label class="block text-xs font-bold text-[var(--ink-primary)]">兩人共同終點心願</label>
         <input
           v-model="space.sharedWish"
           type="text"
@@ -539,14 +551,22 @@ function saveAdminForm() {
   loadFormFor(editingTargetId.value)
 }
 
-async function copyInviteCode() {
-  if (!import.meta.client) return
+async function copyInviteLink() {
+  if (!import.meta.client || !space.value.inviteCode) return
+  const link = `${window.location.origin}/?invite=${space.value.inviteCode}`
   try {
-    await navigator.clipboard.writeText(space.value.inviteCode)
-    showToast(`已複製邀請碼 ${space.value.inviteCode}`)
+    await navigator.clipboard.writeText(link)
+    showToast(`已複製邀請連結（邀請碼 ${space.value.inviteCode}）`)
   } catch {
     showToast(`邀請碼：${space.value.inviteCode}`)
   }
+}
+
+function shareInviteViaLine() {
+  if (!import.meta.client || !space.value.inviteCode) return
+  const link = `${window.location.origin}/?invite=${space.value.inviteCode}`
+  const text = `我開了一趟 WishCraft 雙人目標冒險「${space.value.name}」，快用這個連結加入我的地圖吧！\n${link}\n（邀請碼：${space.value.inviteCode}）`
+  window.open(`https://line.me/R/share?text=${encodeURIComponent(text)}`, '_blank', 'noopener')
 }
 
 async function handleJoinByCode() {

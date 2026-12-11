@@ -147,14 +147,17 @@
             </p>
 
             <div v-if="!myChallengeSubmission" class="mt-3.5 space-y-3">
-              <div v-if="!hasAcceptedChallenge">
+              <div v-if="!hasAcceptedChallenge" class="space-y-1.5">
                 <button
                   type="button"
                   class="btn-tactile w-full rounded-xl bg-[var(--amber)] py-2.5 text-xs font-bold text-white cursor-pointer"
                   @click="acceptDailyChallenge(todayChallenge.id)"
                 >
-                  接下挑戰（保留至進行中）
+                  先收藏這題，晚點再完成
                 </button>
+                <p class="text-[11px] text-[var(--ink-muted)] text-center">
+                  收藏後會留在紀念冊，今天沒做完也不會消失；若已完成也可直接填下方送出
+                </p>
               </div>
 
               <div class="space-y-2">

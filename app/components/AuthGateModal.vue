@@ -1,27 +1,45 @@
 <template>
-  <Teleport to="body">
-    <Transition
-      enter-active-class="transition duration-300 ease-out"
-      enter-from-class="opacity-0"
-      enter-to-class="opacity-100"
-      leave-active-class="transition duration-200 ease-in"
-      leave-from-class="opacity-100"
-      leave-to-class="opacity-0"
+  <Transition
+    leave-active-class="transition duration-300 ease-out"
+    leave-from-class="opacity-100"
+    leave-to-class="opacity-0"
+  >
+    <div
+      v-if="showBackdrop"
+      class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#121621]/74 backdrop-blur-md p-4"
     >
+      <!-- 檢查登入狀態中：維持同一個霧化背景，避免畫面先清楚再閃模糊 -->
       <div
-        v-if="shouldShow"
-        class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#121621]/72 backdrop-blur-md p-4"
+        v-if="authLoading"
+        class="m-auto flex flex-col items-center gap-3 text-[#f8f3e8]/85"
       >
-        <div class="w-full max-w-sm rounded-[28px] bg-[var(--bg-paper)] border border-[var(--border-strong)] shadow-[0_24px_64px_rgba(0,0,0,0.55)] p-6 space-y-5">
+        <div class="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/12 border border-white/15 animate-pulse">
+          <Compass class="h-6 w-6" :stroke-width="1.8" />
+        </div>
+        <div class="text-xs font-bold tracking-widest uppercase text-white/75">WishCraft</div>
+      </div>
+
+      <Transition
+        v-else
+        appear
+        enter-active-class="transition duration-250 ease-out"
+        enter-from-class="opacity-0 translate-y-3"
+        enter-to-class="opacity-100 translate-y-0"
+      >
+        <div
+          v-if="shouldShow"
+          class="w-full max-w-sm rounded-[28px] bg-[var(--bg-paper)] border border-[var(--border-strong)] shadow-[0_24px_64px_rgba(0,0,0,0.55)] p-6 space-y-5"
+        >
           <!-- 狀態 0：乾淨啟程首頁（開啟新挑戰 / 用邀請碼加入 / 已有帳號登入） -->
           <template v-if="mode === 'welcome'">
             <div class="text-center space-y-2">
               <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--ink-primary)] text-[var(--bg-paper)]">
                 <Compass class="h-6 w-6" :stroke-width="1.8" />
               </div>
-              <h2 class="text-lg font-black text-[var(--ink-primary)]">WishCraft 2027</h2>
+              <h2 class="text-lg font-black text-[var(--ink-primary)] tracking-tight">WishCraft</h2>
               <p class="text-xs text-[var(--ink-secondary)] leading-relaxed">
-                把兩人的年度目標走成一張冒險地圖，分階段前進、互寄明信片、不委屈自己。
+                各自訂下目標，在同一張地圖上並肩前行。<br />
+                看見彼此的步伐，在路上互寄明信片、一起走到終點。
               </p>
             </div>
 
@@ -32,7 +50,7 @@
                 @click="mode = 'create'"
               >
                 <Flag class="h-4 w-4" />
-                <span>開啟新的夥伴目標挑戰</span>
+                <span>開啟新的雙人冒險</span>
               </button>
 
               <button
@@ -41,7 +59,7 @@
                 @click="mode = 'join'"
               >
                 <KeyRound class="h-4 w-4" />
-                <span>我有邀請碼，加入夥伴旅途</span>
+                <span>我有邀請碼，加入夥伴的冒險</span>
               </button>
             </div>
 
@@ -77,9 +95,9 @@
               <span class="text-xs font-black text-[var(--ink-primary)]">
                 {{
                   mode === 'create'
-                    ? '開啟新的夥伴目標挑戰'
+                    ? '開啟新的雙人冒險'
                     : mode === 'join'
-                      ? '用邀請碼加入夥伴旅途'
+                      ? '用邀請碼加入夥伴的冒險'
                       : '登入既有帳號'
                 }}
               </span>
@@ -144,9 +162,9 @@
             </div>
           </template>
         </div>
-      </div>
-    </Transition>
-  </Teleport>
+      </Transition>
+    </div>
+  </Transition>
 </template>
 
 <script setup lang="ts">
@@ -186,8 +204,12 @@ onMounted(() => {
   }
 })
 
+const showBackdrop = computed(
+  () => isConfigured && !authUser.value && !bypassAuthForDemo.value
+)
+
 const shouldShow = computed(
-  () => isConfigured && !authLoading.value && !authUser.value && !bypassAuthForDemo.value
+  () => showBackdrop.value && !authLoading.value
 )
 
 const canSubmit = computed(() => {

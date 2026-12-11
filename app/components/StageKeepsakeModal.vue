@@ -28,7 +28,7 @@
 
             <!-- 頂部低調期數與日期 -->
             <div class="font-display text-[10px] tracking-[0.26em] uppercase text-[var(--ink-muted)]">
-              WISHCRAFT 2027 · ARRIVAL SEAL
+              WISHCRAFT · ARRIVAL SEAL
             </div>
 
             <!-- 緩慢壓印的站點圓印章 -->
@@ -73,7 +73,7 @@
                 {{ pendingCelebrationStage.rewardTitle }}
               </div>
               <div class="mt-1 text-[11px] text-[var(--ink-secondary)]">
-                這段時間沒有委屈自己也走到這裡了，記得好好兌現這份犒賞。
+                穩穩累積的每一步都算數，記得好好享受屬於這一站的犒賞。
               </div>
             </div>
 
