@@ -1,6 +1,6 @@
-# WishCraft 2027 · 串接與上線操作手冊
+# WishCraft · 串接與上線操作手冊
 
-這份文件整理了 `2027-WishCraft` 從本機開發、串接 Supabase 免費方案、開啟免費無上限 PWA Web Push 推播，到正式部署上 Vercel 的完整步驟。
+這份文件整理了 **WishCraft** 從本機開發、串接 Supabase 免費方案、開啟免費無上限 PWA Web Push 推播，到正式部署上 Vercel 的完整步驟。
 
 ---
 
@@ -11,16 +11,18 @@
 2. 複製 [supabase/schema.sql](./supabase/schema.sql) 全部內容貼上 → 點 **Run**。
 3. 確認左側 **Table Editor** 出現 12 張資料表，且 **Storage** 出現 `wishcraft-media` 空間。
 
-> **若之前已經跑過舊版 SQL**：只需把 `schema.sql` 裡的 `create or replace function public.join_space_by_code(...)` 段落貼到 SQL Editor 再執行一次，就會套用「每個房間上限 2 人、滿員後邀請碼自動失效」的保護規則。
+> **若之前已經跑過舊版 SQL**：
+> 1. 請確保已執行過 `join_space_by_code` 的 2 人上限版本；
+> 2. 並確認 `spaces_select_member` 規則包含 `created_by = auth.uid() or public.is_space_member(id)`，這樣建立新冒險時才能立刻讀回 6 碼邀請碼。
 
 ### 2. 關閉 Email 驗證信（讓 Email ＋ 密碼 0 秒建立、不吃每小時 2 封信限制）
-1. 左側點 **Authentication → Providers → Email**。
+1. 左側點 **Authentication → Sign In / Providers → Email**。
 2. 找到 **`Confirm email`** 開關，將它 **關閉（Off）** → 點 **Save**。
 3. 完成後，你與對方只需各註冊一次 Email ＋ 密碼，登入一次就會自動記住，以後從手機桌面開啟不需重登。
 
 ### 3. 取得 3 個 Supabase 金鑰填入 `.env`
-複製 [.env.example](./.env.example) 為 `.env`（已加入 `.gitignore`，不會進 Git）：
-- **`NUXT_PUBLIC_SUPABASE_URL`**：左側 `Integrations → Data API` 裡的 **API URL**。
+建立專案根目錄的 `.env`（已加入 `.gitignore`，不會進 Git）：
+- **`NUXT_PUBLIC_SUPABASE_URL`**：左側 `Integrations → Data API` 裡的 **API URL**（建議只留根網域 `https://你的專案代號.supabase.co`，不要尾端的 `/rest/v1`；程式端也已加上自動去除保護）。
 - **`NUXT_PUBLIC_SUPABASE_ANON_KEY`**：左側 `Project Settings → API Keys` 裡的 **Publishable key (`default`)**。
 - **`SUPABASE_SERVICE_ROLE_KEY`**：同頁下方的 **Secret keys (`default`)**（僅供後端發推播用，絕不公開）。
 
@@ -62,6 +64,10 @@ npx web-push generate-vapid-keys
 
 ## 四、兩人開始使用流程
 
-1. **先開局的人**：打開網址 → 點 **`開啟新的夥伴目標挑戰`** → 設 Email 與密碼 → 填名稱、頭像、2027 目標、微習慣與冒險名稱 → 直接進地圖開始使用。
-2. **邀請另一半／夥伴**：點地圖右上角 **`等待旅伴加入（點此複製邀請連結）`**，直接貼給對方（網址會自動帶入 `?invite=6碼邀請碼`）。
-3. **對方加入**：點開連結（邀請碼自動帶好） → 設自己的 Email 與密碼 → 填名稱與目標 → 配對完成！房間滿 2 人後該邀請碼會自動鎖死失效。
+1. **先開局的人**：打開網址 → 點 **`開啟新的雙人冒險`** → 設 Email 與密碼 → 填暱稱、頭像、目標、微習慣（可選 0 個或多個）與冒險名稱 → 建立完成會直接彈出邀請視窗。
+2. **邀請另一半／夥伴**：直接點 **`用 LINE 傳送邀請連結給旅伴`**（或複製連結），網址會自動帶入 `?invite=6碼邀請碼`；之後也可隨時點地圖右上角 **`等待旅伴加入`** 或進 `設定 → 配對設定` 再次分享。
+3. **對方加入**：點開連結（邀請碼自動帶好） → 設自己的 Email 與密碼 → 填暱稱與目標 → 配對完成！房間滿 2 人後該邀請碼會自動鎖死失效。
+
+### 測試階段如何清空測試帳號重測
+1. 在 Supabase 左側點 **Authentication → Users** → 找到測試帳號右側 `...` → **Delete user**（連動刪除所有該帳號的資料表紀錄）。
+2. 在手機網頁進 **設定 → 配對設定 → 登出帳號** 並重新整理即可從頭體驗。

@@ -158,7 +158,7 @@
           @click="activeSheet = 'passport'"
         >
           <PenLine class="h-4 w-4" :stroke-width="2.2" />
-          <span>今日打卡 · {{ meCoreDone }}/{{ meCoreTotal }}</span>
+          <span>{{ meCoreTotal > 0 ? `今日打卡 · ${meCoreDone}/${meCoreTotal}` : '今日記錄' }}</span>
         </button>
 
         <!-- 趨勢與週報 -->
@@ -176,7 +176,7 @@
           type="button"
           class="flex h-11 w-11 items-center justify-center rounded-full bg-[var(--terracotta)]/90 text-white hover:bg-[var(--terracotta)] transition-colors cursor-pointer"
           aria-label="寄明信片給對方"
-          @click="isPostcardModalOpen = true"
+          @click="handleOpenPostcard"
         >
           <Mail class="h-4 w-4" :stroke-width="2" />
         </button>
@@ -287,11 +287,11 @@
       <JourneyTrendView />
     </GameBottomSheet>
 
-    <!-- 5. 雙人目標管理後台與設定抽屜 -->
+    <!-- 5. 目標與配對設定抽屜 -->
     <GameBottomSheet
       :open="activeSheet === 'settings'"
-      title="雙人目標後台與設定"
-      subtitle="隨時編輯彼此目標、配對碼與預覽階段紀念卡"
+      title="目標與配對設定"
+      subtitle="編輯個人資料、自己的目標、配對碼與通知"
       @close="activeSheet = null"
     >
       <CampSettingsView />
@@ -322,8 +322,15 @@
       <div class="space-y-4">
         <div class="rounded-2xl bg-[var(--bg-paper-soft)] border border-[var(--border-warm)] p-4 text-center">
           <div class="text-[11px] text-[var(--ink-muted)]">專屬 6 碼邀請碼</div>
-          <div class="font-display text-2xl font-black tracking-[0.25em] text-[var(--ink-primary)] mt-1">
-            {{ space.inviteCode || '尚未產生' }}
+          <div
+            v-if="space.inviteCode"
+            class="font-display text-2xl font-black tracking-[0.25em] text-[var(--ink-primary)] mt-1"
+          >
+            {{ space.inviteCode }}
+          </div>
+          <div v-else class="mt-1.5 inline-flex items-center gap-2 text-xs font-bold text-[var(--ink-secondary)]">
+            <span class="h-3.5 w-3.5 rounded-full border-2 border-[var(--sage)] border-t-transparent animate-spin" />
+            <span>邀請碼產生中，請稍候…</span>
           </div>
         </div>
 
@@ -333,7 +340,7 @@
           class="btn-tactile w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-[#06C755] py-3.5 px-4 text-xs font-black text-white cursor-pointer disabled:opacity-45"
           @click="shareInviteViaLine"
         >
-          <span>用 LINE 傳送邀請連結給旅伴</span>
+          <span>{{ space.inviteCode ? '用 LINE 傳送邀請連結給旅伴' : '邀請碼產生中…' }}</span>
         </button>
 
         <button
@@ -342,7 +349,7 @@
           class="btn-tactile w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-[var(--ink-primary)] py-3 px-4 text-xs font-bold text-[var(--bg-paper)] cursor-pointer disabled:opacity-45"
           @click="copyInviteLink"
         >
-          <span>複製邀請連結</span>
+          <span>{{ space.inviteCode ? '複製邀請連結' : '請稍候…' }}</span>
         </button>
       </div>
     </GameBottomSheet>
@@ -405,6 +412,14 @@ function shareInviteViaLine() {
   const link = `${window.location.origin}/?invite=${space.value.inviteCode}`
   const text = `我開了一趟 WishCraft 雙人目標冒險「${space.value.name}」，快用這個連結加入我的地圖吧！\n${link}\n（邀請碼：${space.value.inviteCode}）`
   window.open(`https://line.me/R/share?text=${encodeURIComponent(text)}`, '_blank', 'noopener')
+}
+
+function handleOpenPostcard() {
+  if (isWaitingForPartner.value) {
+    showToast('旅伴尚未加入，先點右上角邀請對方一起上路吧')
+    return
+  }
+  isPostcardModalOpen.value = true
 }
 
 type SheetKey = null | 'passport' | 'partner' | 'postcards' | 'journey' | 'settings'

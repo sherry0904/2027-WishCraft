@@ -68,7 +68,25 @@
                   </label>
                 </div>
 
-                <div class="flex items-center gap-2.5">
+                <p class="text-[11px] text-[var(--ink-muted)] text-center">
+                  可上傳自己的照片，或先挑一張預設插畫當頭像
+                </p>
+
+                <div class="flex flex-wrap items-center justify-center gap-2">
+                  <label
+                    class="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold border cursor-pointer transition-colors"
+                    :class="
+                      isCustomAvatar
+                        ? 'bg-[var(--sage-soft)] border-[var(--sage)] text-[var(--sage)]'
+                        : 'bg-transparent border-[var(--border-warm)] text-[var(--ink-secondary)] hover:border-[var(--ink-primary)]'
+                    "
+                  >
+                    <Check v-if="isCustomAvatar" class="h-3.5 w-3.5" />
+                    <Camera v-else class="h-3.5 w-3.5" />
+                    <span>{{ isCustomAvatar ? '已使用自訂照片' : '上傳自訂照片' }}</span>
+                    <input type="file" accept="image/*" class="hidden" @change="onUploadAvatar" />
+                  </label>
+
                   <button
                     v-for="preset in avatarPresets"
                     :key="preset.src"
@@ -376,9 +394,12 @@ const step = ref(1)
 const partnerCodeInput = ref(pendingInviteCode.value || '')
 
 const avatarPresets = [
-  { label: '狐狸旅人', src: '/images/avatar-a.jpg' },
-  { label: '小熊旅人', src: '/images/avatar-b.jpg' }
+  { label: '預設插畫 A', src: '/images/avatar-a.jpg' },
+  { label: '預設插畫 B', src: '/images/avatar-b.jpg' }
 ]
+const isCustomAvatar = computed(
+  () => !avatarPresets.some(p => p.src === form.avatarImage)
+)
 
 const colorPalette = ['#d96b43', '#4f8a6e', '#4a8db7', '#e59a24', '#8d6cab']
 

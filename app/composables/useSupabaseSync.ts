@@ -9,6 +9,7 @@ const bypassAuthForDemo = ref(false)
 const currentSpaceId = ref<string | null>(null)
 const partnerUserId = ref<string | null>(null)
 const isCloudSynced = ref(false)
+const isCreatingSpace = ref(false)
 const pendingInviteCode = ref('')
 const pendingAdventureMode = ref<'create' | 'join'>('create')
 
@@ -129,6 +130,8 @@ export function useSupabaseSync() {
     habits: { title: string; subtitle: string }[]
   }): Promise<{ spaceId: string; inviteCode: string } | null> {
     if (!client || !authUser.value) return null
+    isCreatingSpace.value = true
+    try {
     const uid = authUser.value.id
 
     // 若頭像是 data URL，自動上傳到 Supabase Storage
@@ -226,22 +229,24 @@ export function useSupabaseSync() {
     }))
     await client.from('stages').upsert(stageRows, { onConflict: 'space_id,user_id,stage_index' })
 
-    // 寫入初始微習慣
-    const { data: existingHabits } = await client
-      .from('habits')
-      .select('id')
-      .eq('space_id', spaceId)
-      .eq('user_id', uid)
-    if (!existingHabits || existingHabits.length === 0) {
-      await client.from('habits').insert(
-        payload.habits.map((h, i) => ({
-          space_id: spaceId,
-          user_id: uid,
-          title: h.title,
-          subtitle: h.subtitle,
-          sort_order: i
-        }))
-      )
+    // 寫入初始微習慣（若使用者選擇 0 個微習慣則不寫入）
+    if (payload.habits.length > 0) {
+      const { data: existingHabits } = await client
+        .from('habits')
+        .select('id')
+        .eq('space_id', spaceId)
+        .eq('user_id', uid)
+      if (!existingHabits || existingHabits.length === 0) {
+        await client.from('habits').insert(
+          payload.habits.map((h, i) => ({
+            space_id: spaceId,
+            user_id: uid,
+            title: h.title,
+            subtitle: h.subtitle,
+            sort_order: i
+          }))
+        )
+      }
     }
 
     // 寫入第一筆起始數值紀錄
@@ -260,6 +265,9 @@ export function useSupabaseSync() {
 
     isCloudSynced.value = true
     return { spaceId, inviteCode }
+    } finally {
+      isCreatingSpace.value = false
+    }
   }
 
   async function joinSpaceByCode(code: string): Promise<{ ok: boolean; error?: string; spaceId?: string }> {
@@ -298,6 +306,7 @@ export function useSupabaseSync() {
     currentSpaceId,
     partnerUserId,
     isCloudSynced,
+    isCreatingSpace,
     pendingInviteCode,
     pendingAdventureMode,
     initAuth,

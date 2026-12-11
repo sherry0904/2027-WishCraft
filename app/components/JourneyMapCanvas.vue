@@ -350,7 +350,7 @@ function animateProgressTo(targetVal: number) {
 watch(
   [() => me.value.id, () => me.value.mapProgress],
   ([newId, newProg]) => {
-    if (newId !== lastPlayerId) {
+    if (newId !== lastPlayerId || newProg === 0 || newProg < displayMeProgress.value - 5) {
       lastPlayerId = newId
       cancelWalkAnimation()
       displayMeProgress.value = newProg
@@ -385,53 +385,58 @@ watch(
 const MAP_PINS = computed(() =>
   mapStyle.value === 'fresh'
     ? [
-        { index: 0, left: 26, top: 74, accent: '#4f8a6e' },
-        { index: 1, left: 77, top: 70, accent: '#5b9a72' },
-        { index: 2, left: 22, top: 55, accent: '#4a8db7' },
+        { index: 0, left: 23, top: 72, accent: '#4f8a6e' },
+        { index: 1, left: 77, top: 68, accent: '#5b9a72' },
+        { index: 2, left: 22, top: 54, accent: '#4a8db7' },
         { index: 3, left: 78, top: 44, accent: '#d96b43' },
         { index: 4, left: 26, top: 34, accent: '#e59a24' },
-        { index: 5, left: 62, top: 23, accent: '#8d6cab' }
+        { index: 5, left: 64, top: 25, accent: '#8d6cab' }
       ]
     : [
-        { index: 0, left: 24, top: 74, accent: '#4f8a6e' },
-        { index: 1, left: 70, top: 70, accent: '#5b9a72' },
-        { index: 2, left: 22, top: 55, accent: '#4a8db7' },
-        { index: 3, left: 79, top: 41, accent: '#d96b43' },
-        { index: 4, left: 23, top: 32, accent: '#e59a24' },
-        { index: 5, left: 56, top: 23, accent: '#8d6cab' }
+        { index: 0, left: 23, top: 72, accent: '#4f8a6e' },
+        { index: 1, left: 72, top: 68, accent: '#5b9a72' },
+        { index: 2, left: 22, top: 54, accent: '#4a8db7' },
+        { index: 3, left: 79, top: 43, accent: '#d96b43' },
+        { index: 4, left: 23, top: 33, accent: '#e59a24' },
+        { index: 5, left: 58, top: 25, accent: '#8d6cab' }
       ]
 )
 
+// 6 個主節點嚴格對應 0%、20%、40%、60%、80%、100%，確保頭像永遠精準踩在石板虛線上且不擋起點與底部工具列
 const TRAIL_WAYPOINTS = computed(() =>
   mapStyle.value === 'fresh'
     ? [
-        { left: 45, top: 74 },
-        { left: 68, top: 70 },
-        { left: 44, top: 62 },
-        { left: 67, top: 53 },
-        { left: 40, top: 44 },
-        { left: 59, top: 35 },
-        { left: 44, top: 28 },
-        { left: 62, top: 23 }
+        { left: 45, top: 72 },
+        { left: 67, top: 68 },
+        { left: 37, top: 55 },
+        { left: 66, top: 45 },
+        { left: 39, top: 35 },
+        { left: 62, top: 25 }
       ]
     : [
-        { left: 45, top: 74 },
-        { left: 73, top: 70 },
-        { left: 45, top: 62 },
-        { left: 53, top: 53 },
-        { left: 80, top: 47 },
-        { left: 58, top: 40 },
-        { left: 34, top: 34 },
-        { left: 54, top: 27 },
-        { left: 56, top: 23 }
+        { left: 44, top: 72 },
+        { left: 66, top: 68 },
+        { left: 37, top: 55 },
+        { left: 68, top: 44 },
+        { left: 37, top: 34 },
+        { left: 58, top: 25 }
       ]
 )
 
-const ROUTE_SVG_PATH = computed(() =>
-  mapStyle.value === 'fresh'
-    ? 'M 38 94 Q 68 89 68 83 Q 65 76 41 70 Q 38 64 67 58 Q 68 52 37 45 Q 37 40 59 34 Q 58 29 42 24 Q 48 19 62 15'
-    : 'M 45 92 Q 70 86 73 80 Q 60 74 45 70 Q 44 64 53 59 Q 76 55 82 50 Q 70 46 58 42 Q 44 39 32 35 Q 45 27 54 22 Q 57 18 56 14'
-)
+// 直接由 TRAIL_WAYPOINTS 產生平滑 SVG 路徑，杜絕頭像與道路脫節
+const ROUTE_SVG_PATH = computed(() => {
+  const pts = TRAIL_WAYPOINTS.value
+  if (pts.length < 2) return ''
+  let d = `M ${pts[0].left} ${pts[0].top}`
+  for (let i = 1; i < pts.length; i++) {
+    const prev = pts[i - 1]
+    const curr = pts[i]
+    const midX = (prev.left + curr.left) / 2
+    const midY = (prev.top + curr.top) / 2
+    d += ` Q ${prev.left} ${midY} ${midX} ${midY} T ${curr.left} ${curr.top}`
+  }
+  return d
+})
 
 const maxProgress = computed(() =>
   isWaitingForPartner.value
@@ -453,8 +458,10 @@ function interpolateOnTrail(progress: number, lateralShift: number): { left: num
   }
 }
 
-const meCoord = computed(() => interpolateOnTrail(displayMeProgress.value, -6))
-const partnerCoord = computed(() => interpolateOnTrail(displayPartnerProgress.value, 7))
+const meCoord = computed(() =>
+  interpolateOnTrail(displayMeProgress.value, isWaitingForPartner.value ? 0 : -4)
+)
+const partnerCoord = computed(() => interpolateOnTrail(displayPartnerProgress.value, 5))
 
 function getStage(traveler: TravelerProfile, stageIndex: number) {
   return traveler.stages.find(s => s.index === stageIndex)

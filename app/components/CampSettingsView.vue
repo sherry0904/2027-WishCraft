@@ -44,7 +44,21 @@
           </label>
         </div>
 
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center justify-center gap-2">
+          <label
+            class="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold border cursor-pointer transition-colors"
+            :class="
+              isCustomProfileAvatar
+                ? 'bg-[var(--sage-soft)] border-[var(--sage)] text-[var(--sage)]'
+                : 'border-[var(--border-warm)] text-[var(--ink-secondary)] hover:border-[var(--ink-primary)]'
+            "
+          >
+            <Check v-if="isCustomProfileAvatar" class="h-3.5 w-3.5" />
+            <Camera v-else class="h-3.5 w-3.5" />
+            <span>{{ isCustomProfileAvatar ? '已使用自訂照片' : '上傳自訂照片' }}</span>
+            <input type="file" accept="image/*" class="hidden" @change="onUploadProfileAvatar" />
+          </label>
+
           <button
             v-for="preset in avatarPresets"
             :key="preset.src"
@@ -100,37 +114,19 @@
       </button>
     </div>
 
-    <!-- ============ 分頁 2：雙人目標管理後台（折疊式階段編輯，擺脫雜亂表單感） ============ -->
+    <!-- ============ 分頁 2：我的目標與 5 階段設定（僅編輯自己，對方僅供檢視） ============ -->
     <div v-else-if="section === 'goals'" class="space-y-5 pb-4">
       <div>
-        <h2 class="text-base font-black text-[var(--ink-primary)]">雙人目標管理後台</h2>
+        <h2 class="text-base font-black text-[var(--ink-primary)]">我的目標與 5 階段設定</h2>
         <p class="text-[11px] text-[var(--ink-secondary)] mt-0.5">
-          隨時切換編輯自己或對方的目標類型、5 階段條件與犒賞。
+          隨時調整自己的目標類型、5 階段條件與犒賞；對方的目標可在地圖上點擊查看。
         </p>
-      </div>
-
-      <div class="grid grid-cols-2 gap-2">
-        <button
-          v-for="pid in (['A', 'B'] as const)"
-          :key="pid"
-          type="button"
-          class="flex items-center justify-center gap-2 rounded-2xl py-2.5 px-3 text-xs font-bold border cursor-pointer transition-all"
-          :class="
-            editingTargetId === pid
-              ? 'bg-[var(--ink-primary)] border-[var(--ink-primary)] text-[var(--bg-paper)]'
-              : 'bg-[var(--bg-paper)] border-[var(--border-warm)] text-[var(--ink-secondary)]'
-          "
-          @click="loadFormFor(pid)"
-        >
-          <img :src="travelers[pid].avatarImage" :alt="travelers[pid].name" class="h-5 w-5 rounded-full object-cover" />
-          <span>編輯 {{ travelers[pid].name }}</span>
-        </button>
       </div>
 
       <div class="space-y-3 rounded-2xl bg-[var(--bg-paper-soft)] p-4 border border-[var(--border-warm)]">
         <div class="grid grid-cols-2 gap-2.5">
           <div>
-            <label class="block text-[11px] font-bold text-[var(--ink-secondary)] mb-1">旅伴暱稱</label>
+            <label class="block text-[11px] font-bold text-[var(--ink-secondary)] mb-1">我的暱稱</label>
             <input
               v-model="adminForm.name"
               type="text"
@@ -276,8 +272,12 @@
           <div class="flex items-center justify-between gap-3">
             <div class="min-w-0">
               <div class="text-[11px] text-[var(--ink-muted)]">專屬 6 碼邀請碼</div>
-              <div class="font-display text-xl font-bold tracking-widest text-[var(--ink-primary)] mt-0.5">
-                {{ space.inviteCode || '尚未產生' }}
+              <div v-if="space.inviteCode" class="font-display text-xl font-bold tracking-widest text-[var(--ink-primary)] mt-0.5">
+                {{ space.inviteCode }}
+              </div>
+              <div v-else class="mt-1 inline-flex items-center gap-1.5 text-xs font-bold text-[var(--ink-secondary)]">
+                <span class="h-3 w-3 rounded-full border-2 border-[var(--sage)] border-t-transparent animate-spin" />
+                <span>邀請碼產生中，請稍候…</span>
               </div>
             </div>
             <button
@@ -377,7 +377,7 @@
                   ? 'bg-[var(--ink-primary)] text-[var(--bg-paper)] border-[var(--ink-primary)]'
                   : 'bg-[var(--bg-paper-soft)] text-[var(--ink-secondary)] border-[var(--border-warm)]'
               "
-              @click="mapStyle = 'fresh'"
+              @click="updateSpaceMeta({ mapStyle: 'fresh' })"
             >
               明亮現代 3D 微縮
             </button>
@@ -389,7 +389,7 @@
                   ? 'bg-[var(--ink-primary)] text-[var(--bg-paper)] border-[var(--ink-primary)]'
                   : 'bg-[var(--bg-paper-soft)] text-[var(--ink-secondary)] border-[var(--border-warm)]'
               "
-              @click="mapStyle = 'storybook'"
+              @click="updateSpaceMeta({ mapStyle: 'storybook' })"
             >
               經典繪本手繪
             </button>
@@ -401,6 +401,7 @@
           v-model="space.sharedWish"
           type="text"
           class="w-full rounded-xl bg-[var(--bg-paper-soft)] border border-[var(--border-warm)] px-3.5 py-2.5 text-xs text-[var(--ink-primary)]"
+          @change="updateSpaceMeta({ sharedWish: space.sharedWish })"
         />
 
         <div class="flex flex-wrap items-center gap-4 pt-2 border-t border-[var(--border-warm)]">
@@ -435,8 +436,8 @@
 </template>
 
 <script setup lang="ts">
-import { reactive, ref, watch } from 'vue'
-import { ArrowLeftRight, Award, Bell, Camera, ChevronDown, Copy, LogIn, RotateCcw, Save, Sparkles } from 'lucide-vue-next'
+import { computed, reactive, ref, watch } from 'vue'
+import { ArrowLeftRight, Award, Bell, Camera, Check, ChevronDown, Copy, LogIn, RotateCcw, Save, Sparkles } from 'lucide-vue-next'
 import { useSupabaseSync } from '~/composables/useSupabaseSync'
 import { useWebPush } from '~/composables/useWebPush'
 import { useWishcraftStore } from '~/composables/useWishcraftStore'
@@ -456,6 +457,7 @@ const {
   resetDemoData,
   updateTravelerAdmin,
   updateMyProfile,
+  updateSpaceMeta,
   previewStageCelebration,
   reopenOnboarding
 } = useWishcraftStore()
@@ -463,14 +465,17 @@ const {
 const section = ref<'profile' | 'goals' | 'space'>('profile')
 const settingsTabs = [
   { key: 'profile' as const, label: '個人資料' },
-  { key: 'goals' as const, label: '雙人目標' },
+  { key: 'goals' as const, label: '我的目標' },
   { key: 'space' as const, label: '配對設定' }
 ]
 
 const avatarPresets = [
-  { label: '狐狸旅人', src: '/images/avatar-a.jpg' },
-  { label: '小熊旅人', src: '/images/avatar-b.jpg' }
+  { label: '預設插畫 A', src: '/images/avatar-a.jpg' },
+  { label: '預設插畫 B', src: '/images/avatar-b.jpg' }
 ]
+const isCustomProfileAvatar = computed(
+  () => !avatarPresets.some(p => p.src === profileForm.avatarImage)
+)
 const colorPalette = ['#d96b43', '#4f8a6e', '#4a8db7', '#e59a24', '#8d6cab']
 
 const profileForm = reactive({
@@ -541,7 +546,11 @@ function loadFormFor(pid: 'A' | 'B') {
   autoRecalcStages.value = false
 }
 
-loadFormFor('A')
+loadFormFor(me.value.id)
+
+watch(() => me.value.id, pid => {
+  loadFormFor(pid)
+})
 
 function saveAdminForm() {
   updateTravelerAdmin(editingTargetId.value, {

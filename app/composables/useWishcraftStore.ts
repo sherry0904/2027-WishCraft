@@ -438,12 +438,12 @@ export function useWishcraftStore() {
         unlockedAt: undefined,
         celebrated: false
       })),
-      habits: travelers.value.A.habits.map(h => ({ ...h, doneToday: false }))
+      habits: []
     }
     travelers.value.B = {
       ...travelers.value.B,
       id: 'B',
-      name: '等待旅伴',
+      name: '旅伴',
       avatarImage: '/images/avatar-b.jpg',
       color: '#4a8db7',
       softColor: '#4a8db724',
@@ -456,7 +456,7 @@ export function useWishcraftStore() {
       stepPoints: 0,
       mapProgress: 0,
       isRechargingToday: false,
-      weeklyRechargeUsed: 0,
+      rechargeUsedThisWeek: 0,
       weeklyRechargeQuota: 2,
       metricLogs: [],
       stages: travelers.value.B.stages.map(s => ({
@@ -546,17 +546,32 @@ export function useWishcraftStore() {
     sync.currentSpaceId.value = spaceId
     activePlayerId.value = 'A'
 
-    const [{ data: sp }, { data: members }, { data: allStages }, { data: allHabits }, { data: allLogs }, { data: todayCheckins }, { data: allPostcards }, { data: allWishes }] =
-      await Promise.all([
-        sync.client.from('spaces').select('*').eq('id', spaceId).maybeSingle(),
-        sync.client.from('space_members').select('*').eq('space_id', spaceId),
-        sync.client.from('stages').select('*').eq('space_id', spaceId).order('stage_index'),
-        sync.client.from('habits').select('*').eq('space_id', spaceId).eq('active', true).order('sort_order'),
-        sync.client.from('metric_logs').select('*').eq('space_id', spaceId).order('log_date'),
-        sync.client.from('checkins').select('*').eq('space_id', spaceId).eq('log_date', getRecentDate(0)),
-        sync.client.from('postcards').select('*').eq('space_id', spaceId).order('created_at', { ascending: false }),
-        sync.client.from('wish_pool').select('*').eq('space_id', spaceId).order('created_at', { ascending: false })
-      ])
+    const todayStr = getRecentDate(0)
+    const weekStartStr = getRecentDate(6)
+
+    const [
+      { data: sp },
+      { data: members },
+      { data: allStages },
+      { data: allHabits },
+      { data: allLogs },
+      { data: weekCheckins },
+      { data: allPostcards },
+      { data: allWishes },
+      { data: allQuestions },
+      { data: allChallenges }
+    ] = await Promise.all([
+      sync.client.from('spaces').select('*').eq('id', spaceId).maybeSingle(),
+      sync.client.from('space_members').select('*').eq('space_id', spaceId),
+      sync.client.from('stages').select('*').eq('space_id', spaceId).order('stage_index'),
+      sync.client.from('habits').select('*').eq('space_id', spaceId).eq('active', true).order('sort_order'),
+      sync.client.from('metric_logs').select('*').eq('space_id', spaceId).order('log_date'),
+      sync.client.from('checkins').select('*').eq('space_id', spaceId).gte('log_date', weekStartStr),
+      sync.client.from('postcards').select('*').eq('space_id', spaceId).order('created_at', { ascending: false }),
+      sync.client.from('wish_pool').select('*').eq('space_id', spaceId).order('created_at', { ascending: false }),
+      sync.client.from('daily_questions').select('*').eq('space_id', spaceId).order('quest_date', { ascending: false }),
+      sync.client.from('daily_challenges').select('*').eq('space_id', spaceId).order('quest_date', { ascending: false })
+    ])
 
     if (sp) {
       space.value = {
@@ -610,22 +625,24 @@ export function useWishcraftStore() {
         }))
       }
 
-      const mCheckins = (todayCheckins || []).filter(c => c.user_id === mUid)
-      t.isRechargingToday = mCheckins.some(c => c.is_recharge_day)
-      const doneHabitIds = new Set(mCheckins.filter(c => c.habit_id).map(c => c.habit_id))
+      const mWeekCheckins = (weekCheckins || []).filter(c => c.user_id === mUid)
+      const mTodayCheckins = mWeekCheckins.filter(c => c.log_date === todayStr)
+      const todayRechargeRow = mTodayCheckins.find(c => c.is_recharge_day)
+      t.isRechargingToday = Boolean(todayRechargeRow)
+      t.todayRechargeNote = todayRechargeRow?.note || undefined
+      t.rechargeUsedThisWeek = mWeekCheckins.filter(c => c.is_recharge_day).length
+      const doneHabitIds = new Set(mTodayCheckins.filter(c => c.habit_id).map(c => c.habit_id))
 
       const mHabits = (allHabits || []).filter(h => h.user_id === mUid)
-      if (mHabits.length > 0) {
-        t.habits = mHabits.map(h => ({
-          id: h.id,
-          title: h.title,
-          subtitle: h.subtitle || '',
-          icon: '',
-          tier: 'core',
-          points: 10,
-          doneToday: doneHabitIds.has(h.id)
-        }))
-      }
+      t.habits = mHabits.map(h => ({
+        id: h.id,
+        title: h.title,
+        subtitle: h.subtitle || '',
+        icon: '',
+        tier: 'core',
+        points: 10,
+        doneToday: doneHabitIds.has(h.id)
+      }))
 
       const mLogs = (allLogs || []).filter(l => l.user_id === mUid)
       if (mLogs.length > 0) {
@@ -673,6 +690,52 @@ export function useWishcraftStore() {
         fulfilledAt: w.fulfilled_at || undefined,
         createdAt: String(w.created_at).slice(0, 10)
       }))
+    }
+
+    if (allQuestions) {
+      const mappedQ: DailyQuestionRecord[] = allQuestions.map(q => {
+        const answers: Partial<Record<'A' | 'B', string>> = {}
+        const answeredAt: Partial<Record<'A' | 'B', string>> = {}
+        for (const [k, v] of Object.entries((q.answers || {}) as Record<string, string>)) {
+          answers[idToSlot(k)] = v
+        }
+        for (const [k, v] of Object.entries((q.answered_at || {}) as Record<string, string>)) {
+          answeredAt[idToSlot(k)] = v
+        }
+        return {
+          id: q.id,
+          date: q.quest_date,
+          prompt: q.prompt,
+          answers,
+          answeredAt
+        }
+      })
+      const todayRow = mappedQ.find(q => q.date === todayStr)
+      if (todayRow) {
+        todayQuestion.value = todayRow
+      }
+      savedQuestions.value = mappedQ.filter(q => q.date !== todayStr)
+    }
+
+    if (allChallenges) {
+      const mappedC: DailyChallengeRecord[] = allChallenges.map(c => {
+        const submissions: DailyChallengeRecord['submissions'] = {}
+        for (const [k, v] of Object.entries((c.submissions || {}) as Record<string, any>)) {
+          submissions[idToSlot(k)] = v
+        }
+        return {
+          id: c.id,
+          date: c.quest_date,
+          prompt: c.prompt,
+          acceptedBy: (c.accepted_by || []).map((rid: string) => idToSlot(rid)),
+          submissions
+        }
+      })
+      const todayRow = mappedC.find(c => c.date === todayStr)
+      if (todayRow) {
+        todayChallenge.value = todayRow
+      }
+      savedChallenges.value = mappedC.filter(c => c.date !== todayStr)
     }
 
     sync.isCloudSynced.value = true
@@ -929,15 +992,47 @@ export function useWishcraftStore() {
     }).catch(() => {})
   }
 
-  // 尚未展示過慶賀的已達標站點（支援從 LINE 達標後，下次開網頁只跳一次質感紀念卡）
-  const pendingCelebrationStage = computed(() =>
-    me.value.stages.find(st => st.unlocked && !st.celebrated) || null
-  )
+  const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+  const isUuid = (id: string) => UUID_RE.test(id)
+
+  function slotToUuid(slot: 'A' | 'B'): string | null {
+    if (slot === 'A') return sync.authUser.value?.id || null
+    return sync.partnerUserId.value || null
+  }
+
+  function syncMyStagesToSupabase(t: TravelerProfile) {
+    if (!sync.client || !sync.authUser.value || !sync.currentSpaceId.value) return
+    if (t.id !== 'A') return
+    const spaceId = sync.currentSpaceId.value
+    const uid = sync.authUser.value.id
+    const rows = t.stages.map(st => ({
+      space_id: spaceId,
+      user_id: uid,
+      stage_index: st.index,
+      title: st.title,
+      target_label: st.targetLabel,
+      target_value: st.targetValue,
+      reward_title: st.rewardTitle,
+      unlocked_at: st.unlocked ? (st.unlockedAt ? `${st.unlockedAt}T00:00:00Z` : new Date().toISOString()) : null,
+      celebrated_at: st.unlocked && st.celebrated ? new Date().toISOString() : null
+    }))
+    sync.client.from('stages').upsert(rows, { onConflict: 'space_id,user_id,stage_index' }).then(() => {})
+  }
+
+  // 尚未展示過慶賀的已達標站點（每次只展示最新抵達的那一站）
+  const pendingCelebrationStage = computed(() => {
+    const uncelebrated = me.value.stages.filter(st => st.unlocked && !st.celebrated)
+    return uncelebrated.length ? uncelebrated[uncelebrated.length - 1] : null
+  })
 
   function dismissStageCelebration(shouldNotifyPartner: boolean) {
     const st = pendingCelebrationStage.value
     if (!st) return
-    st.celebrated = true
+    // 一併標記所有已解鎖站點為已慶賀，避免重整或關窗後連跳多張
+    for (const s of me.value.stages) {
+      if (s.unlocked) s.celebrated = true
+    }
+    syncMyStagesToSupabase(me.value)
     if (shouldNotifyPartner) {
       const biome = BIOME_STATIONS[st.index]
       showToast(`已向 ${partner.value.name} 報喜：抵達【${biome?.name || st.title}】`)
@@ -973,7 +1068,7 @@ export function useWishcraftStore() {
         goalPct = Math.max(0, Math.min(100, ((latestAvg - t.startValue) / totalGain) * 100))
       }
 
-      let newlyUnlocked: string | null = null
+      const newlyUnlockedStages: StageMilestone[] = []
       for (const st of t.stages) {
         const hit =
           t.goalType === 'weight_loss'
@@ -983,16 +1078,32 @@ export function useWishcraftStore() {
           st.unlocked = true
           st.unlockedAt = getRecentDate(0)
           st.celebrated = false
-          newlyUnlocked = st.title
+          newlyUnlockedStages.push(st)
+        } else if (!hit && st.unlocked) {
+          // 若不小心輸入錯誤數值後改回，自動取消誤觸的達標狀態
+          st.unlocked = false
+          st.unlockedAt = undefined
+          st.celebrated = false
         }
       }
-      const stepBonus = Math.min(18, (t.stepPoints / 220) * 18)
-      t.mapProgress = Math.max(2, Math.min(100, Math.round((goalPct * 0.82 + stepBonus) * 10) / 10))
+      // 一次跨越多站時，只保留最高站跳一張慶賀卡，避免連彈 5 次
+      if (newlyUnlockedStages.length > 1) {
+        for (let i = 0; i < newlyUnlockedStages.length - 1; i++) {
+          newlyUnlockedStages[i].celebrated = true
+        }
+      }
+      const newlyUnlocked = newlyUnlockedStages.length
+        ? newlyUnlockedStages[newlyUnlockedStages.length - 1].title
+        : null
+      const stepBonus = Math.min(12, (t.stepPoints / 180) * 12)
+      const rawProgress = goalPct >= 100 ? 100 : Math.min(99, goalPct + stepBonus)
+      t.mapProgress = Math.max(0, Math.min(100, Math.round(rawProgress * 10) / 10))
       return newlyUnlocked
     }
 
-    const stepBonus = Math.min(18, (t.stepPoints / 220) * 18)
-    t.mapProgress = Math.max(2, Math.min(100, Math.round((goalPct * 0.82 + stepBonus) * 10) / 10))
+    const stepBonus = Math.min(12, (t.stepPoints / 180) * 12)
+    const rawProgress = goalPct >= 100 ? 100 : Math.min(99, goalPct + stepBonus)
+    t.mapProgress = Math.max(0, Math.min(100, Math.round(rawProgress * 10) / 10))
     return null
   }
 
@@ -1045,15 +1156,28 @@ export function useWishcraftStore() {
     const t = me.value
     if (t.isRechargingToday) return
     if (t.rechargeUsedThisWeek >= t.weeklyRechargeQuota) {
-      showToast('本週的快樂充電日額度已用完，下週一會自動補滿 💛')
+      showToast('本週的充電日額度已用完，下週一會自動補滿')
       return
     }
     t.isRechargingToday = true
     t.rechargeUsedThisWeek += 1
-    t.todayRechargeNote = note.trim() || '好好休息、不委屈自己！'
-    t.todayMood = '🫖'
-    showToast(`🫖 已啟動今日充電日：「${t.todayRechargeNote}」，已通知 ${partner.value.name}`)
-    notifyPartnerBg(`🫖 ${t.name} 今天啟動了快樂充電日`, `今日寵愛自己：${t.todayRechargeNote}`)
+    t.todayRechargeNote = note.trim() || '今天先好好休息、補充能量！'
+    t.todayMood = ''
+    showToast(`已啟動今日充電日：「${t.todayRechargeNote}」`)
+    notifyPartnerBg(`${t.name} 今天啟動了充電日`, `今日給自己的小放假：${t.todayRechargeNote}`)
+    if (sync.client && sync.authUser.value && sync.currentSpaceId.value) {
+      sync.client
+        .from('checkins')
+        .insert({
+          space_id: sync.currentSpaceId.value,
+          user_id: sync.authUser.value.id,
+          habit_id: null,
+          log_date: getRecentDate(0),
+          is_recharge_day: true,
+          note: t.todayRechargeNote
+        })
+        .then(() => {})
+    }
   }
 
   function logMetric(value: number, customDate?: string) {
@@ -1069,7 +1193,6 @@ export function useWishcraftStore() {
     }
     const latestEntry = t.metricLogs[t.metricLogs.length - 1]
     if (latestEntry) t.currentValue = latestEntry.value
-    if (!customDate) t.starlight += 10
     const unlockedStage = recomputeMapProgress(t)
     if (!unlockedStage) {
       showToast(`已記錄 ${targetDate}：${value} ${t.unit}`)
@@ -1087,6 +1210,7 @@ export function useWishcraftStore() {
           { onConflict: 'space_id,user_id,log_date' }
         )
         .then(() => {})
+      syncMyStagesToSupabase(t)
     }
   }
 
@@ -1098,6 +1222,7 @@ export function useWishcraftStore() {
     st.unlockedAt = st.unlocked ? getRecentDate(0) : undefined
     st.celebrated = st.unlocked ? false : true
     recomputeMapProgress(t)
+    syncMyStagesToSupabase(t)
   }
 
   function sendPostcard(payload: {
@@ -1128,34 +1253,69 @@ export function useWishcraftStore() {
     }
 
     postcards.value.unshift(card)
-    sender.starlight += 15
     receiver.stepPoints += 5
     recomputeMapProgress(receiver)
 
     fireWarmConfetti()
-    showToast(`💌 已蓋上【${station.postmarkLabel}】寄給 ${receiver.name}！`)
-    notifyPartnerBg(`💌 ${sender.name} 從【${station.name}】寄了一張明信片給你！`, card.message.slice(0, 60))
+    showToast(`已蓋上【${station.postmarkLabel}】寄給 ${receiver.name}！`)
+    notifyPartnerBg(`${sender.name} 從【${station.name}】寄了一張明信片給你！`, card.message.slice(0, 60))
+
+    if (sync.client && sync.authUser.value && sync.currentSpaceId.value) {
+      const toUid = sync.partnerUserId.value || sync.authUser.value.id
+      sync.client
+        .from('postcards')
+        .insert({
+          space_id: sync.currentSpaceId.value,
+          from_user_id: sync.authUser.value.id,
+          to_user_id: toUid,
+          station_index: station.index,
+          station_name: station.name,
+          postmark_label: station.postmarkLabel,
+          message: card.message,
+          coupon_title: card.couponTitle || null,
+          coupon_status: card.couponStatus || null
+        })
+        .select('id')
+        .single()
+        .then(({ data }) => {
+          if (data?.id) card.id = data.id
+        })
+    }
   }
 
   function markPostcardRead(id: string) {
     const card = postcards.value.find(p => p.id === id)
-    if (card) card.read = true
+    if (!card || card.read) return
+    card.read = true
+    if (sync.client && sync.authUser.value && isUuid(id)) {
+      sync.client
+        .from('postcards')
+        .update({ read_at: new Date().toISOString() })
+        .eq('id', id)
+        .then(() => {})
+    }
   }
 
   function requestCouponRedeem(id: string) {
     const card = postcards.value.find(p => p.id === id)
     if (!card || !card.couponTitle) return
     card.couponStatus = 'requested'
-    showToast(`🔔 已召喚 ${travelers.value[card.fromId].name} 兌現「${card.couponTitle}」！`)
-    notifyPartnerBg(`🔔 ${me.value.name} 正在使用小券！`, `快去現實中幫對方兌現【${card.couponTitle}】`)
+    showToast(`已召喚 ${travelers.value[card.fromId].name} 兌現「${card.couponTitle}」`)
+    notifyPartnerBg(`${me.value.name} 正在使用小券！`, `快去現實中幫對方兌現【${card.couponTitle}】`)
+    if (sync.client && sync.authUser.value && isUuid(id)) {
+      sync.client.from('postcards').update({ coupon_status: 'requested' }).eq('id', id).then(() => {})
+    }
   }
 
   function fulfillCouponRedeem(id: string) {
     const card = postcards.value.find(p => p.id === id)
     if (!card || !card.couponTitle) return
     card.couponStatus = 'fulfilled'
-    showToast(`✅ 已回報完成兌現！等待 ${travelers.value[card.toId].name} 驗收蓋章`)
-    notifyPartnerBg(`✅ ${me.value.name} 已完成兌現【${card.couponTitle}】！`, '快進來點「驗收蓋章」收進紀念冊')
+    showToast(`已回報完成兌現，等待 ${travelers.value[card.toId].name} 驗收蓋章`)
+    notifyPartnerBg(`${me.value.name} 已完成兌現【${card.couponTitle}】`, '快進來點「驗收蓋章」收進紀念冊')
+    if (sync.client && sync.authUser.value && isUuid(id)) {
+      sync.client.from('postcards').update({ coupon_status: 'fulfilled' }).eq('id', id).then(() => {})
+    }
   }
 
   function verifyCouponRedeem(id: string) {
@@ -1164,11 +1324,88 @@ export function useWishcraftStore() {
     card.couponStatus = 'verified'
     card.couponVerifiedAt = getRecentDate(0)
     fireWarmConfetti()
-    showToast('🎉 已蓋上「已實現」紀念章！')
+    showToast('已蓋上「已實現」紀念章！')
+    if (sync.client && sync.authUser.value && isUuid(id)) {
+      sync.client
+        .from('postcards')
+        .update({
+          coupon_status: 'verified',
+          coupon_verified_at: new Date().toISOString()
+        })
+        .eq('id', id)
+        .then(() => {})
+    }
   }
 
   function markTodayOrbOpened() {
     hasOpenedTodayOrb.value = true
+  }
+
+  function syncQuestionToSupabase(target: DailyQuestionRecord) {
+    if (!sync.client || !sync.authUser.value || !sync.currentSpaceId.value) return
+    const answersDb: Record<string, string> = {}
+    const answeredAtDb: Record<string, string> = {}
+    for (const slot of ['A', 'B'] as const) {
+      const uid = slotToUuid(slot)
+      if (uid && target.answers[slot]) answersDb[uid] = target.answers[slot]!
+      if (uid && target.answeredAt?.[slot]) answeredAtDb[uid] = target.answeredAt[slot]!
+    }
+    const promptIndex = Math.max(0, DAILY_QUESTIONS_365.indexOf(target.prompt))
+    sync.client
+      .from('daily_questions')
+      .upsert(
+        {
+          space_id: sync.currentSpaceId.value,
+          quest_date: target.date,
+          prompt_index: promptIndex,
+          prompt: target.prompt,
+          answers: answersDb,
+          answered_at: answeredAtDb
+        },
+        { onConflict: 'space_id,quest_date' }
+      )
+      .select('id')
+      .single()
+      .then(({ data }) => {
+        if (data?.id) target.id = data.id
+      })
+  }
+
+  async function syncChallengeToSupabase(target: DailyChallengeRecord, newPhotoDataUrl?: string) {
+    if (!sync.client || !sync.authUser.value || !sync.currentSpaceId.value) return
+    const myUid = sync.authUser.value.id
+    if (newPhotoDataUrl && newPhotoDataUrl.startsWith('data:')) {
+      const uploadedUrl = await sync.uploadMediaToStorage(
+        newPhotoDataUrl,
+        `challenges/${sync.currentSpaceId.value}/${target.date}-${myUid}.webp`
+      )
+      if (target.submissions[activePlayerId.value]) {
+        target.submissions[activePlayerId.value]!.photoDataUrl = uploadedUrl
+      }
+    }
+    const acceptedDb = target.acceptedBy.map(slot => slotToUuid(slot)).filter((v): v is string => Boolean(v))
+    const submissionsDb: Record<string, any> = {}
+    for (const slot of ['A', 'B'] as const) {
+      const uid = slotToUuid(slot)
+      if (uid && target.submissions[slot]) submissionsDb[uid] = target.submissions[slot]
+    }
+    const promptIndex = Math.max(0, DAILY_CHALLENGES_365.indexOf(target.prompt))
+    const { data } = await sync.client
+      .from('daily_challenges')
+      .upsert(
+        {
+          space_id: sync.currentSpaceId.value,
+          quest_date: target.date,
+          prompt_index: promptIndex,
+          prompt: target.prompt,
+          accepted_by: acceptedDb,
+          submissions: submissionsDb
+        },
+        { onConflict: 'space_id,quest_date' }
+      )
+      .select('id')
+      .single()
+    if (data?.id) target.id = data.id
   }
 
   // 回答今日或進行中的問答（只有答過才會進紀念冊，未答的跨日自動略過）
@@ -1184,20 +1421,28 @@ export function useWishcraftStore() {
     if (!target.answeredAt) target.answeredAt = {}
     target.answeredAt[activePlayerId.value] = getRecentDate(0)
     me.value.stepPoints += 10
-    me.value.starlight += 15
     recomputeMapProgress(me.value)
+    syncQuestionToSupabase(target)
+    if (sync.client && sync.authUser.value && sync.currentSpaceId.value) {
+      sync.client
+        .from('space_members')
+        .update({ step_points: me.value.stepPoints })
+        .eq('space_id', sync.currentSpaceId.value)
+        .eq('user_id', sync.authUser.value.id)
+        .then(() => {})
+    }
 
     const bothAnswered = Boolean(target.answers.A) && Boolean(target.answers.B)
     if (bothAnswered) {
       fireWarmConfetti()
-      showToast(`🔓 雙方都作答完成！已解鎖 ${partner.value.name} 的回答並收入紀念冊`)
+      showToast(`雙方都作答完成！已解鎖 ${partner.value.name} 的回答並收入紀念冊`)
     } else {
-      showToast(`🔥 已送出回答並保留至「進行中」，等待 ${partner.value.name} 解鎖！`)
-      notifyPartnerBg(`🔥 ${me.value.name} 回答了今日營火問答！`, `「${target.prompt.slice(0, 32)}…」快來答題解鎖`)
+      showToast(`已送出回答並保留至「進行中」，等待 ${partner.value.name} 解鎖`)
+      notifyPartnerBg(`${me.value.name} 回答了今日營火問答`, `「${target.prompt.slice(0, 32)}…」快來答題解鎖`)
     }
   }
 
-  // 接受今日小挑戰（只要 1 人按下接受，就會保留在進行中等雙方完成）
+  // 接受今日小挑戰（只要 1 人按下收藏，就會保留在進行中等雙方完成）
   function acceptDailyChallenge(challengeId: string) {
     const target =
       todayChallenge.value.id === challengeId
@@ -1206,8 +1451,9 @@ export function useWishcraftStore() {
     if (!target) return
     if (!target.acceptedBy.includes(activePlayerId.value)) {
       target.acceptedBy.push(activePlayerId.value)
-      showToast(`⚡ 已接下今日小挑戰！已保留到進行中並邀請 ${partner.value.name}`)
-      notifyPartnerBg(`⚡ ${me.value.name} 接下了今日搞笑小挑戰！`, target.prompt.slice(0, 48))
+      syncChallengeToSupabase(target)
+      showToast(`已收藏這題小挑戰至紀念冊「進行中」`)
+      notifyPartnerBg(`${me.value.name} 收藏了今日小挑戰`, target.prompt.slice(0, 48))
     }
   }
 
@@ -1229,16 +1475,24 @@ export function useWishcraftStore() {
       doneAt: getRecentDate(0)
     }
     me.value.stepPoints += 12
-    me.value.starlight += 20
     recomputeMapProgress(me.value)
+    syncChallengeToSupabase(target, photoDataUrl)
+    if (sync.client && sync.authUser.value && sync.currentSpaceId.value) {
+      sync.client
+        .from('space_members')
+        .update({ step_points: me.value.stepPoints })
+        .eq('space_id', sync.currentSpaceId.value)
+        .eq('user_id', sync.authUser.value.id)
+        .then(() => {})
+    }
 
     const bothDone = Boolean(target.submissions.A) && Boolean(target.submissions.B)
     if (bothDone) {
       fireWarmConfetti()
-      showToast('🎉 兩人皆完成小挑戰！已永久收進紀念冊')
+      showToast('兩人都完成小挑戰！已永久收進紀念冊')
     } else {
-      showToast(`📸 已上傳你的挑戰紀錄！保留在進行中等待 ${partner.value.name} 完成`)
-      notifyPartnerBg(`📸 ${me.value.name} 完成了今日小挑戰！`, '快來看看對方傳了什麼並接力完成')
+      showToast(`已送出你的挑戰紀錄，保留在進行中等待 ${partner.value.name} 完成`)
+      notifyPartnerBg(`${me.value.name} 完成了今日小挑戰`, '快來看看對方傳了什麼並接力完成')
     }
   }
 
@@ -1281,25 +1535,69 @@ export function useWishcraftStore() {
     }
 
     recomputeMapProgress(t)
-    showToast(`🛠️ 已更新 ${t.name} 的 2027 目標與 5 階段設定！`)
+    showToast(`已更新 ${t.name} 的目標與 5 階段設定`)
+
+    if (sync.client && sync.authUser.value && sync.currentSpaceId.value && travelerId === 'A') {
+      const uid = sync.authUser.value.id
+      const spaceId = sync.currentSpaceId.value
+      sync.client
+        .from('space_members')
+        .update({
+          goal_title: t.goalTitle,
+          goal_type: t.goalType,
+          goal_start_value: t.startValue,
+          goal_target_value: t.targetValue,
+          goal_unit: t.unit,
+          weekly_recharge_quota: t.weeklyRechargeQuota
+        })
+        .eq('space_id', spaceId)
+        .eq('user_id', uid)
+        .then(() => {})
+      sync.client
+        .from('profiles')
+        .update({ display_name: t.name, updated_at: new Date().toISOString() })
+        .eq('id', uid)
+        .then(() => {})
+      syncMyStagesToSupabase(t)
+    }
   }
 
   function addHabit(payload: { title: string; subtitle: string; icon: string; tier: 'core' | 'bonus' }) {
     const t = me.value
-    t.habits.push({
+    const newHabit: MicroHabit = {
       id: `${t.id.toLowerCase()}-${Date.now()}`,
       title: payload.title.trim(),
-      subtitle: payload.subtitle.trim() || (payload.tier === 'core' ? '保底微習慣' : '狀態好加分'),
-      icon: payload.icon || '🌱',
+      subtitle: payload.subtitle.trim() || '每日微習慣',
+      icon: payload.icon || '',
       tier: payload.tier,
-      points: payload.tier === 'core' ? 10 : 15,
+      points: 10,
       doneToday: false
-    })
-    showToast(`🌱 已新增微習慣「${payload.title}」`)
+    }
+    t.habits.push(newHabit)
+    showToast(`已新增微習慣「${newHabit.title}」`)
+    if (sync.client && sync.authUser.value && sync.currentSpaceId.value) {
+      sync.client
+        .from('habits')
+        .insert({
+          space_id: sync.currentSpaceId.value,
+          user_id: sync.authUser.value.id,
+          title: newHabit.title,
+          subtitle: newHabit.subtitle,
+          sort_order: t.habits.length - 1
+        })
+        .select('id')
+        .single()
+        .then(({ data }) => {
+          if (data?.id) newHabit.id = data.id
+        })
+    }
   }
 
   function removeHabit(habitId: string) {
     me.value.habits = me.value.habits.filter(h => h.id !== habitId)
+    if (sync.client && sync.authUser.value && isUuid(habitId)) {
+      sync.client.from('habits').update({ active: false }).eq('id', habitId).then(() => {})
+    }
   }
 
   function toggleTheme() {
@@ -1314,18 +1612,68 @@ export function useWishcraftStore() {
     showToast(`已切換視角為：${me.value.name}`)
   }
 
-  function updateMyProfile(payload: { name: string; avatarImage: string; color: string }) {
+  async function updateMyProfile(payload: { name: string; avatarImage: string; color: string }) {
     const t = me.value
     t.name = payload.name.trim() || t.name
     t.avatarImage = payload.avatarImage || t.avatarImage
     t.color = payload.color || t.color
     t.softColor = `${t.color}24`
     showToast('已更新個人資料與頭像')
+
+    if (sync.client && sync.authUser.value) {
+      const uid = sync.authUser.value.id
+      let finalAvatar = t.avatarImage
+      if (finalAvatar.startsWith('data:')) {
+        finalAvatar = await sync.uploadMediaToStorage(finalAvatar, `avatars/${uid}/avatar.webp`)
+        t.avatarImage = finalAvatar
+      }
+      await sync.client
+        .from('profiles')
+        .update({
+          display_name: t.name,
+          avatar_url: finalAvatar,
+          accent_color: t.color,
+          map_style: mapStyle.value,
+          updated_at: new Date().toISOString()
+        })
+        .eq('id', uid)
+    }
+  }
+
+  function updateSpaceMeta(payload: { name?: string; sharedWish?: string; mapStyle?: 'fresh' | 'storybook' }) {
+    if (payload.name !== undefined && payload.name.trim()) {
+      space.value.name = payload.name.trim()
+    }
+    if (payload.sharedWish !== undefined && payload.sharedWish.trim()) {
+      space.value.sharedWish = payload.sharedWish.trim()
+    }
+    if (payload.mapStyle) {
+      mapStyle.value = payload.mapStyle
+    }
+    if (sync.client && sync.authUser.value) {
+      if (sync.currentSpaceId.value && (payload.name !== undefined || payload.sharedWish !== undefined)) {
+        sync.client
+          .from('spaces')
+          .update({
+            name: space.value.name,
+            shared_wish: space.value.sharedWish
+          })
+          .eq('id', sync.currentSpaceId.value)
+          .then(() => {})
+      }
+      if (payload.mapStyle) {
+        sync.client
+          .from('profiles')
+          .update({ map_style: payload.mapStyle, updated_at: new Date().toISOString() })
+          .eq('id', sync.authUser.value.id)
+          .then(() => {})
+      }
+    }
   }
 
   function addWishToPool(payload: { title: string; note?: string; scope: 'together' | 'personal' }) {
     if (!payload.title.trim()) return
-    wishPool.value.unshift({
+    const item: WishPoolItem = {
       id: `w-${Date.now()}`,
       authorId: activePlayerId.value,
       scope: payload.scope,
@@ -1334,9 +1682,29 @@ export function useWishcraftStore() {
       resonatedBy: [activePlayerId.value],
       fulfilled: false,
       createdAt: getRecentDate(0)
-    })
+    }
+    wishPool.value.unshift(item)
     showToast('已把心願丟進許願池')
-    notifyPartnerBg(`${me.value.name} 在許願池丟了一個新心願`, payload.title.trim())
+    notifyPartnerBg(`${me.value.name} 在許願池丟了一個新心願`, item.title)
+
+    if (sync.client && sync.authUser.value && sync.currentSpaceId.value) {
+      const uid = sync.authUser.value.id
+      sync.client
+        .from('wish_pool')
+        .insert({
+          space_id: sync.currentSpaceId.value,
+          author_id: uid,
+          scope: item.scope,
+          title: item.title,
+          note: item.note || null,
+          resonated_by: [uid]
+        })
+        .select('id')
+        .single()
+        .then(({ data }) => {
+          if (data?.id) item.id = data.id
+        })
+    }
   }
 
   function toggleWishResonate(wishId: string) {
@@ -1350,6 +1718,10 @@ export function useWishcraftStore() {
       showToast(`已回應對方：「${label}」`)
       notifyPartnerBg(`${me.value.name} 回應了你的許願池心願`, `「${item.title}」→ ${label}`)
     }
+    if (sync.client && sync.authUser.value && isUuid(wishId)) {
+      const resonatedUuids = item.resonatedBy.map(slot => slotToUuid(slot)).filter((v): v is string => Boolean(v))
+      sync.client.from('wish_pool').update({ resonated_by: resonatedUuids }).eq('id', wishId).then(() => {})
+    }
   }
 
   function toggleWishFulfilled(wishId: string) {
@@ -1360,10 +1732,23 @@ export function useWishcraftStore() {
     if (item.fulfilled) {
       showToast(`已實現心願「${item.title}」`)
     }
+    if (sync.client && sync.authUser.value && isUuid(wishId)) {
+      sync.client
+        .from('wish_pool')
+        .update({
+          fulfilled: item.fulfilled,
+          fulfilled_at: item.fulfilledAt || null
+        })
+        .eq('id', wishId)
+        .then(() => {})
+    }
   }
 
   function removeWish(wishId: string) {
     wishPool.value = wishPool.value.filter(w => w.id !== wishId)
+    if (sync.client && sync.authUser.value && isUuid(wishId)) {
+      sync.client.from('wish_pool').delete().eq('id', wishId).then(() => {})
+    }
   }
 
   function completeOnboarding(payload?: {
@@ -1422,17 +1807,15 @@ export function useWishcraftStore() {
         })
       }
 
-      if (payload.selectedHabits.length > 0) {
-        t.habits = payload.selectedHabits.map((h, i) => ({
-          id: `${t.id.toLowerCase()}-init-${i}-${Date.now()}`,
-          title: h.title,
-          subtitle: h.subtitle,
-          icon: '',
-          tier: h.tier,
-          points: h.tier === 'core' ? 10 : 15,
-          doneToday: false
-        }))
-      }
+      t.habits = payload.selectedHabits.map((h, i) => ({
+        id: `${t.id.toLowerCase()}-init-${i}-${Date.now()}`,
+        title: h.title,
+        subtitle: h.subtitle,
+        icon: '',
+        tier: h.tier,
+        points: 10,
+        doneToday: false
+      }))
 
       if (payload.spaceName?.trim()) {
         space.value.name = payload.spaceName.trim()
@@ -1545,6 +1928,7 @@ export function useWishcraftStore() {
     removeWish,
     updateTravelerAdmin,
     updateMyProfile,
+    updateSpaceMeta,
     completeOnboarding,
     reopenOnboarding,
     addHabit,
