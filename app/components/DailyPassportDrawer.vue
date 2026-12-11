@@ -96,6 +96,9 @@
           <div class="min-w-0">
             <div class="text-xs font-black text-[var(--ink-primary)]">
               微習慣互動積分 · <span class="font-display text-[var(--terracotta)]">{{ me.stepPoints }}</span> / 10 點
+              <span class="ml-1.5 text-[10px] font-bold text-[var(--ink-muted)]">
+                （已兌換過 {{ myRedeemedCardCount }} 張互動卡）
+              </span>
             </div>
             <div class="text-[11px] text-[var(--ink-secondary)] mt-0.5">
               每勾選 1 個微習慣 +1 點，滿 10 點可換一張真心話或大冒險（各 100 題不重複）
@@ -385,6 +388,9 @@ import { useSupabaseSync } from '~/composables/useSupabaseSync'
 import { useWishcraftStore } from '~/composables/useWishcraftStore'
 
 const { me, partner, interactionCards, toggleHabit, activateRechargeDay, logMetric, redeemTruthOrDareCard, showToast } = useWishcraftStore()
+const myRedeemedCardCount = computed(
+  () => interactionCards.value.filter(c => c.fromId === me.value.id).length
+)
 const { authUser, partnerUserId } = useSupabaseSync()
 const isWaitingForPartner = computed(() => Boolean(authUser.value && !partnerUserId.value))
 
