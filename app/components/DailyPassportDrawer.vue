@@ -10,7 +10,7 @@
             :style="{ borderColor: me.color }"
           />
           <p class="text-xs font-medium text-[var(--ink-secondary)] leading-snug">
-            完成任一項就會在地圖上往前走
+            記錄數值推進地圖，微習慣累積積分換互動卡
           </p>
         </div>
 
@@ -84,6 +84,41 @@
               記錄
             </button>
           </div>
+        </div>
+      </div>
+
+      <!-- 微習慣互動積分條（滿 5 點換一張真心話或輕鬆大冒險送給旅伴） -->
+      <div
+        v-if="me.habits.length > 0 || me.stepPoints > 0"
+        class="rounded-2xl bg-[var(--bg-paper-soft)] p-3 border border-[var(--border-warm)] space-y-2.5"
+      >
+        <div class="flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="text-xs font-black text-[var(--ink-primary)]">
+              微習慣互動積分 · <span class="font-display text-[var(--terracotta)]">{{ me.stepPoints }}</span> / 5 點
+            </div>
+            <div class="text-[11px] text-[var(--ink-secondary)] mt-0.5">
+              每勾選 1 個微習慣 +1 點，滿 5 點可換一張真心話或大冒險送給對方
+            </div>
+          </div>
+          <button
+            type="button"
+            class="shrink-0 whitespace-nowrap rounded-xl px-3 py-2 text-xs font-black cursor-pointer transition-colors"
+            :class="
+              me.stepPoints >= 5
+                ? 'btn-tactile bg-[var(--terracotta)] text-white'
+                : 'bg-[var(--bg-paper)] border border-[var(--border-strong)] text-[var(--ink-muted)]'
+            "
+            @click="openTruthOrDareModal"
+          >
+            {{ me.stepPoints >= 5 ? '兌換互動卡' : `還差 ${5 - me.stepPoints} 點` }}
+          </button>
+        </div>
+        <div class="h-1.5 w-full overflow-hidden rounded-full bg-[var(--border-warm)]">
+          <div
+            class="h-full rounded-full bg-[var(--terracotta)] transition-all duration-300"
+            :style="{ width: `${Math.min(100, (me.stepPoints / 5) * 100)}%` }"
+          />
         </div>
       </div>
 
@@ -236,6 +271,95 @@
         </div>
       </div>
     </Teleport>
+
+    <!-- 真心話／輕鬆大冒險 兌換彈窗（滿 5 點微習慣積分） -->
+    <Teleport to="body">
+      <div
+        v-if="showTruthOrDareModal"
+        class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
+        @click.self="showTruthOrDareModal = false"
+      >
+        <div class="w-full max-w-sm rounded-3xl bg-[var(--bg-paper)] border border-[var(--border-strong)] shadow-2xl p-5 space-y-4">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <h3 class="text-base font-black text-[var(--ink-primary)]">兌換雙人互動卡</h3>
+              <p class="text-xs text-[var(--ink-secondary)] mt-0.5">
+                消耗 5 點微習慣積分，送一張指定卡給 {{ partner.name }}（目前 {{ me.stepPoints }} 點）
+              </p>
+            </div>
+            <button
+              type="button"
+              class="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--bg-paper-soft)] text-[var(--ink-secondary)] cursor-pointer"
+              aria-label="關閉兌換視窗"
+              @click="showTruthOrDareModal = false"
+            >
+              <X class="h-4 w-4" />
+            </button>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              class="rounded-2xl py-2.5 text-xs font-black border cursor-pointer transition-colors"
+              :class="
+                cardType === 'truth'
+                  ? 'bg-[var(--terracotta)] border-[var(--terracotta)] text-white'
+                  : 'bg-[var(--bg-paper-soft)] border-[var(--border-warm)] text-[var(--ink-secondary)]'
+              "
+              @click="switchCardType('truth')"
+            >
+              真心話卡
+            </button>
+            <button
+              type="button"
+              class="rounded-2xl py-2.5 text-xs font-black border cursor-pointer transition-colors"
+              :class="
+                cardType === 'dare'
+                  ? 'bg-[var(--sage)] border-[var(--sage)] text-white'
+                  : 'bg-[var(--bg-paper-soft)] border-[var(--border-warm)] text-[var(--ink-secondary)]'
+              "
+              @click="switchCardType('dare')"
+            >
+              輕鬆大冒險卡
+            </button>
+          </div>
+
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold text-[var(--ink-secondary)]">題目內容（可直接送出或自己改寫）</span>
+              <button
+                type="button"
+                class="inline-flex items-center gap-1 text-[11px] font-bold text-[var(--terracotta)] cursor-pointer"
+                @click="drawRandomCard"
+              >
+                <Shuffle class="h-3 w-3" />
+                <span>換一題</span>
+              </button>
+            </div>
+            <textarea
+              v-model="cardPrompt"
+              rows="3"
+              placeholder="輸入你想問的真心話，或想給對方的輕鬆小指令..."
+              class="w-full rounded-2xl bg-[var(--bg-paper-soft)] border border-[var(--border-strong)] p-3 text-xs leading-relaxed text-[var(--ink-primary)] focus:outline-none focus:border-[var(--terracotta)]"
+            />
+          </div>
+
+          <div v-if="isWaitingForPartner" class="rounded-xl bg-[var(--bg-paper-soft)] px-3 py-2 text-[11px] text-[var(--ink-secondary)] text-center">
+            旅伴尚未加入，等對方加入後就可以把互動卡送給對方喔！
+          </div>
+
+          <button
+            type="button"
+            :disabled="isWaitingForPartner || me.stepPoints < 5 || !cardPrompt.trim()"
+            class="btn-tactile w-full rounded-2xl py-3 text-xs font-black text-white cursor-pointer disabled:opacity-45"
+            :class="cardType === 'truth' ? 'bg-[var(--terracotta)]' : 'bg-[var(--sage)]'"
+            @click="confirmRedeemCard"
+          >
+            消耗 5 點，送出給 {{ partner.name }}
+          </button>
+        </div>
+      </div>
+    </Teleport>
   </section>
 </template>
 
@@ -252,17 +376,54 @@ import {
   Plus,
   Salad,
   Scale,
+  Shuffle,
   Sparkles,
   X
 } from 'lucide-vue-next'
+import { DARE_CARDS, TRUTH_CARDS } from '~/data/truthOrDareCards'
+import { useSupabaseSync } from '~/composables/useSupabaseSync'
 import { useWishcraftStore } from '~/composables/useWishcraftStore'
 
-const { me, toggleHabit, activateRechargeDay, logMetric } = useWishcraftStore()
+const { me, partner, toggleHabit, activateRechargeDay, logMetric, redeemTruthOrDareCard, showToast } = useWishcraftStore()
+const { authUser, partnerUserId } = useSupabaseSync()
+const isWaitingForPartner = computed(() => Boolean(authUser.value && !partnerUserId.value))
 
 const metricInput = ref(me.value.currentValue)
 const showRechargeModal = ref(false)
 const rechargeNote = ref('')
 const rechargePresets = ['吃一頓喜歡的大餐', '徹底放空睡飽', '追劇喝熱茶']
+
+const showTruthOrDareModal = ref(false)
+const cardType = ref<'truth' | 'dare'>('truth')
+const cardPrompt = ref('')
+
+function drawRandomCard() {
+  const pool = cardType.value === 'truth' ? TRUTH_CARDS : DARE_CARDS
+  const filtered = pool.filter(c => c.prompt !== cardPrompt.value)
+  const list = filtered.length ? filtered : pool
+  cardPrompt.value = list[Math.floor(Math.random() * list.length)].prompt
+}
+
+function switchCardType(type: 'truth' | 'dare') {
+  cardType.value = type
+  drawRandomCard()
+}
+
+function openTruthOrDareModal() {
+  if (me.value.stepPoints < 5) {
+    showToast(`再累積 ${5 - me.value.stepPoints} 點微習慣積分，就能換一張真心話或大冒險！`)
+    return
+  }
+  drawRandomCard()
+  showTruthOrDareModal.value = true
+}
+
+function confirmRedeemCard() {
+  const ok = redeemTruthOrDareCard({ type: cardType.value, prompt: cardPrompt.value })
+  if (ok) {
+    showTruthOrDareModal.value = false
+  }
+}
 
 watch(
   () => me.value.currentValue,

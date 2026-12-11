@@ -1058,22 +1058,22 @@ export function useWishcraftStore() {
       const doneStages = t.stages.filter(s => s.unlocked).length
       goalPct = (doneStages / Math.max(1, t.stages.length)) * 100
     } else {
-      const ma = calculateMovingAverage(t.metricLogs)
-      const latestAvg = ma.length ? ma[ma.length - 1].avg : t.currentValue
+      // 直接以最新一筆紀錄計算地圖進度與階段達標（趨勢頁仍保留 7 日移動平均線供檢視長期走勢）
+      const latestVal = t.metricLogs.length ? t.metricLogs[t.metricLogs.length - 1].value : t.currentValue
       if (t.goalType === 'weight_loss') {
         const totalDrop = Math.max(0.1, t.startValue - t.targetValue)
-        goalPct = Math.max(0, Math.min(100, ((t.startValue - latestAvg) / totalDrop) * 100))
+        goalPct = Math.max(0, Math.min(100, ((t.startValue - latestVal) / totalDrop) * 100))
       } else {
         const totalGain = Math.max(0.1, t.targetValue - t.startValue)
-        goalPct = Math.max(0, Math.min(100, ((latestAvg - t.startValue) / totalGain) * 100))
+        goalPct = Math.max(0, Math.min(100, ((latestVal - t.startValue) / totalGain) * 100))
       }
 
       const newlyUnlockedStages: StageMilestone[] = []
       for (const st of t.stages) {
         const hit =
           t.goalType === 'weight_loss'
-            ? latestAvg <= st.targetValue
-            : latestAvg >= st.targetValue
+            ? latestVal <= st.targetValue
+            : latestVal >= st.targetValue
         if (hit && !st.unlocked) {
           st.unlocked = true
           st.unlockedAt = getRecentDate(0)
@@ -1095,15 +1095,12 @@ export function useWishcraftStore() {
       const newlyUnlocked = newlyUnlockedStages.length
         ? newlyUnlockedStages[newlyUnlockedStages.length - 1].title
         : null
-      const stepBonus = Math.min(12, (t.stepPoints / 180) * 12)
-      const rawProgress = goalPct >= 100 ? 100 : Math.min(99, goalPct + stepBonus)
-      t.mapProgress = Math.max(0, Math.min(100, Math.round(rawProgress * 10) / 10))
+      // 地圖進度 100% 純由目標決定，與微習慣互動積分徹底分離
+      t.mapProgress = Math.max(0, Math.min(100, Math.round(goalPct * 10) / 10))
       return newlyUnlocked
     }
 
-    const stepBonus = Math.min(12, (t.stepPoints / 180) * 12)
-    const rawProgress = goalPct >= 100 ? 100 : Math.min(99, goalPct + stepBonus)
-    t.mapProgress = Math.max(0, Math.min(100, Math.round(rawProgress * 10) / 10))
+    t.mapProgress = Math.max(0, Math.min(100, Math.round(goalPct * 10) / 10))
     return null
   }
 
@@ -1114,21 +1111,22 @@ export function useWishcraftStore() {
 
     habit.doneToday = !habit.doneToday
     if (habit.doneToday) {
-      t.stepPoints += habit.points
-      recomputeMapProgress(t)
-      const allDone = t.habits.every(h => h.doneToday)
-      if (allDone) {
-        showToast(`${t.name} 今天的微習慣全部完成了，關掉抽屜看角色前進！`)
+      t.stepPoints += 1
+      if (t.stepPoints >= 5) {
+        showToast(`已完成「${habit.title}」！互動積分已滿 ${t.stepPoints} 點，可換真心話或大冒險`)
       } else {
-        showToast(`已完成「${habit.title}」`)
+        showToast(`已完成「${habit.title}」（互動積分 +1，目前 ${t.stepPoints}/5）`)
       }
       if (sync.client && sync.authUser.value && sync.currentSpaceId.value) {
-        sync.client.from('checkins').insert({
-          space_id: sync.currentSpaceId.value,
-          user_id: sync.authUser.value.id,
-          habit_id: habit.id,
-          log_date: getRecentDate(0)
-        }).then(() => {})
+        sync.client
+          .from('checkins')
+          .insert({
+            space_id: sync.currentSpaceId.value,
+            user_id: sync.authUser.value.id,
+            habit_id: habit.id,
+            log_date: getRecentDate(0)
+          })
+          .then(() => {})
         sync.client
           .from('space_members')
           .update({ step_points: t.stepPoints })
@@ -1137,8 +1135,7 @@ export function useWishcraftStore() {
           .then(() => {})
       }
     } else {
-      t.stepPoints = Math.max(0, t.stepPoints - habit.points)
-      recomputeMapProgress(t)
+      t.stepPoints = Math.max(0, t.stepPoints - 1)
       if (sync.client && sync.authUser.value && sync.currentSpaceId.value) {
         sync.client
           .from('checkins')
@@ -1148,8 +1145,89 @@ export function useWishcraftStore() {
           .eq('habit_id', habit.id)
           .eq('log_date', getRecentDate(0))
           .then(() => {})
+        sync.client
+          .from('space_members')
+          .update({ step_points: t.stepPoints })
+          .eq('space_id', sync.currentSpaceId.value)
+          .eq('user_id', sync.authUser.value.id)
+          .then(() => {})
       }
     }
+  }
+
+  // 微習慣互動積分兌換（滿 5 點可換一張真心話或輕鬆大冒險送給旅伴）
+  function redeemTruthOrDareCard(payload: { type: 'truth' | 'dare'; prompt: string }): boolean {
+    const cost = 5
+    const sender = me.value
+    const receiver = partner.value
+    if (sender.stepPoints < cost) {
+      showToast(`互動積分還差 ${cost - sender.stepPoints} 點（滿 5 點可兌換）`)
+      return false
+    }
+    const cleanPrompt = payload.prompt.trim()
+    if (!cleanPrompt) return false
+
+    sender.stepPoints -= cost
+    const isTruth = payload.type === 'truth'
+    const stationName = isTruth ? '微習慣真心話卡' : '微習慣大冒險卡'
+    const postmarkLabel = isTruth ? 'TRUTH · 真心話指定卡' : 'DARE · 輕鬆大冒險卡'
+    const couponTitle = isTruth ? '回覆這題真心話' : '完成這個輕鬆大冒險'
+
+    const card: PostcardItem = {
+      id: `td-${Date.now()}`,
+      fromId: sender.id,
+      toId: receiver.id,
+      stationIndex: getStationIndexFromProgress(sender.mapProgress),
+      stationName,
+      postmarkLabel,
+      stampEmoji: '',
+      theme: isTruth ? 'terracotta' : 'sage',
+      message: cleanPrompt,
+      couponTitle,
+      couponStatus: 'requested',
+      createdAt: getRecentDate(0),
+      read: false
+    }
+
+    postcards.value.unshift(card)
+    fireWarmConfetti()
+    showToast(`已兌換並送出【${isTruth ? '真心話卡' : '輕鬆大冒險卡'}】給 ${receiver.name}！`)
+    notifyPartnerBg(
+      `${sender.name} 用微習慣積分送來一張${isTruth ? '真心話卡' : '輕鬆大冒險卡'}！`,
+      cleanPrompt.slice(0, 60)
+    )
+
+    if (sync.client && sync.authUser.value && sync.currentSpaceId.value) {
+      const uid = sync.authUser.value.id
+      const spaceId = sync.currentSpaceId.value
+      sync.client
+        .from('space_members')
+        .update({ step_points: sender.stepPoints })
+        .eq('space_id', spaceId)
+        .eq('user_id', uid)
+        .then(() => {})
+
+      const toUid = sync.partnerUserId.value || uid
+      sync.client
+        .from('postcards')
+        .insert({
+          space_id: spaceId,
+          from_user_id: uid,
+          to_user_id: toUid,
+          station_index: card.stationIndex,
+          station_name: stationName,
+          postmark_label: postmarkLabel,
+          message: cleanPrompt,
+          coupon_title: couponTitle,
+          coupon_status: 'requested'
+        })
+        .select('id')
+        .single()
+        .then(({ data }) => {
+          if (data?.id) card.id = data.id
+        })
+    }
+    return true
   }
 
   function activateRechargeDay(note: string) {
@@ -1253,8 +1331,6 @@ export function useWishcraftStore() {
     }
 
     postcards.value.unshift(card)
-    receiver.stepPoints += 5
-    recomputeMapProgress(receiver)
 
     fireWarmConfetti()
     showToast(`已蓋上【${station.postmarkLabel}】寄給 ${receiver.name}！`)
@@ -1420,17 +1496,7 @@ export function useWishcraftStore() {
     target.answers[activePlayerId.value] = answer.trim()
     if (!target.answeredAt) target.answeredAt = {}
     target.answeredAt[activePlayerId.value] = getRecentDate(0)
-    me.value.stepPoints += 10
-    recomputeMapProgress(me.value)
     syncQuestionToSupabase(target)
-    if (sync.client && sync.authUser.value && sync.currentSpaceId.value) {
-      sync.client
-        .from('space_members')
-        .update({ step_points: me.value.stepPoints })
-        .eq('space_id', sync.currentSpaceId.value)
-        .eq('user_id', sync.authUser.value.id)
-        .then(() => {})
-    }
 
     const bothAnswered = Boolean(target.answers.A) && Boolean(target.answers.B)
     if (bothAnswered) {
@@ -1474,17 +1540,7 @@ export function useWishcraftStore() {
       photoDataUrl,
       doneAt: getRecentDate(0)
     }
-    me.value.stepPoints += 12
-    recomputeMapProgress(me.value)
     syncChallengeToSupabase(target, photoDataUrl)
-    if (sync.client && sync.authUser.value && sync.currentSpaceId.value) {
-      sync.client
-        .from('space_members')
-        .update({ step_points: me.value.stepPoints })
-        .eq('space_id', sync.currentSpaceId.value)
-        .eq('user_id', sync.authUser.value.id)
-        .then(() => {})
-    }
 
     const bothDone = Boolean(target.submissions.A) && Boolean(target.submissions.B)
     if (bothDone) {
@@ -1914,6 +1970,7 @@ export function useWishcraftStore() {
     logMetric,
     toggleStageManual,
     sendPostcard,
+    redeemTruthOrDareCard,
     markPostcardRead,
     requestCouponRedeem,
     fulfillCouponRedeem,

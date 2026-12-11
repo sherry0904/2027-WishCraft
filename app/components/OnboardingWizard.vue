@@ -233,7 +233,7 @@
               <div>
                 <h2 class="text-lg font-black text-[var(--ink-primary)]">挑選或自訂日常微習慣</h2>
                 <p class="text-xs text-[var(--ink-secondary)] mt-1">
-                  先從預設挑 3～4 個輕鬆做得到的習慣，也可以在下方自訂自己的項目。
+                  可自由勾選或自訂（也能全不選）。每次微習慣打卡 +1 互動積分，滿 5 點就能換一張真心話或輕鬆大冒險送給對方！
                 </p>
               </div>
 
