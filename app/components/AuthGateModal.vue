@@ -30,8 +30,37 @@
           v-if="shouldShow"
           class="w-full max-w-sm rounded-[28px] bg-[var(--bg-paper)] border border-[var(--border-strong)] shadow-[0_24px_64px_rgba(0,0,0,0.55)] p-6 space-y-5"
         >
+          <!-- 狀態 R：從重設密碼信點進來 → 設定新密碼 -->
+          <template v-if="isPasswordRecovery">
+            <div class="space-y-1.5">
+              <h2 class="text-base font-black text-[var(--ink-primary)]">設定新密碼</h2>
+              <p class="text-xs text-[var(--ink-secondary)]">
+                請輸入一組新的密碼（至少 6 碼），設定完成後會自動登入你的旅途。
+              </p>
+            </div>
+            <div class="space-y-3">
+              <input
+                v-model="newPassword"
+                type="password"
+                autocomplete="new-password"
+                placeholder="輸入新密碼（至少 6 位）"
+                class="w-full rounded-xl bg-[var(--bg-paper-soft)] border border-[var(--border-strong)] px-3.5 py-2.5 text-sm text-[var(--ink-primary)] focus:outline-none focus:border-[var(--sage)]"
+                @keydown.enter.prevent="handleUpdatePassword"
+              />
+              <p v-if="errorMsg" class="text-xs font-bold text-[var(--terracotta)]">{{ errorMsg }}</p>
+              <button
+                type="button"
+                :disabled="newPassword.length < 6 || busy"
+                class="btn-tactile w-full rounded-2xl bg-[var(--sage)] py-3 text-xs font-black text-white cursor-pointer disabled:opacity-45"
+                @click="handleUpdatePassword"
+              >
+                {{ busy ? '更新中…' : '儲存新密碼並進入旅途' }}
+              </button>
+            </div>
+          </template>
+
           <!-- 狀態 0：乾淨啟程首頁（開啟新挑戰 / 用邀請碼加入 / 已有帳號登入） -->
-          <template v-if="mode === 'welcome'">
+          <template v-else-if="mode === 'welcome'">
             <div class="text-center space-y-2">
               <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--ink-primary)] text-[var(--bg-paper)]">
                 <Compass class="h-6 w-6" :stroke-width="1.8" />
@@ -77,6 +106,58 @@
                 @click="bypassAuthForDemo = true"
               >
                 先用本機示範模式逛逛
+              </button>
+            </div>
+          </template>
+
+          <!-- 狀態 F：忘記密碼 → 寄出重設信 -->
+          <template v-else-if="mode === 'forgot'">
+            <div class="flex items-center justify-between">
+              <button
+                type="button"
+                class="inline-flex items-center gap-1 text-xs font-bold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer"
+                @click="mode = 'login'; errorMsg = ''; resetSent = false"
+              >
+                <ChevronLeft class="h-4 w-4" />
+                <span>返回登入</span>
+              </button>
+              <span class="text-xs font-black text-[var(--ink-primary)]">重設密碼</span>
+            </div>
+
+            <div v-if="resetSent" class="space-y-3 text-center py-2">
+              <p class="text-xs font-bold text-[var(--sage)] leading-relaxed">
+                已寄出重設密碼信到 {{ email }}！<br />
+                請點開信件中的連結來設定新密碼（若沒看到可檢查垃圾信件匣）。
+              </p>
+              <button
+                type="button"
+                class="w-full rounded-2xl bg-[var(--bg-paper-soft)] border border-[var(--border-strong)] py-2.5 text-xs font-bold text-[var(--ink-primary)] cursor-pointer"
+                @click="mode = 'login'; resetSent = false"
+              >
+                回到登入頁
+              </button>
+            </div>
+
+            <div v-else class="space-y-3">
+              <p class="text-xs text-[var(--ink-secondary)] leading-relaxed">
+                輸入當初註冊的電子信箱，我們會寄一封重設密碼連結給你。
+              </p>
+              <input
+                v-model="email"
+                type="email"
+                autocomplete="email"
+                placeholder="you@example.com"
+                class="w-full rounded-xl bg-[var(--bg-paper-soft)] border border-[var(--border-strong)] px-3.5 py-2.5 text-sm text-[var(--ink-primary)] focus:outline-none focus:border-[var(--sage)]"
+                @keydown.enter.prevent="handleSendReset"
+              />
+              <p v-if="errorMsg" class="text-xs font-bold text-[var(--terracotta)]">{{ errorMsg }}</p>
+              <button
+                type="button"
+                :disabled="!email.trim() || busy"
+                class="btn-tactile w-full rounded-2xl bg-[var(--sage)] py-3 text-xs font-black text-white cursor-pointer disabled:opacity-45"
+                @click="handleSendReset"
+              >
+                {{ busy ? '寄送中…' : '寄送重設密碼信' }}
               </button>
             </div>
           </template>
@@ -128,9 +209,19 @@
               </div>
 
               <div>
-                <label class="block text-xs font-bold text-[var(--ink-secondary)] mb-1">
-                  {{ mode === 'login' ? '密碼' : '設定密碼（至少 6 碼，手機會自動記住）' }}
-                </label>
+                <div class="flex items-center justify-between mb-1">
+                  <label class="block text-xs font-bold text-[var(--ink-secondary)]">
+                    {{ mode === 'login' ? '密碼' : '設定密碼（至少 6 碼，手機會自動記住）' }}
+                  </label>
+                  <button
+                    v-if="mode === 'login'"
+                    type="button"
+                    class="text-[11px] font-bold text-[var(--ink-muted)] hover:text-[var(--terracotta)] cursor-pointer"
+                    @click="mode = 'forgot'; errorMsg = ''; resetSent = false"
+                  >
+                    忘記密碼？
+                  </button>
+                </div>
                 <input
                   v-model="password"
                   type="password"
@@ -178,17 +269,22 @@ const {
   authUser,
   authLoading,
   bypassAuthForDemo,
+  isPasswordRecovery,
   pendingInviteCode,
   pendingAdventureMode,
   signUpWithPassword,
-  signInWithPassword
+  signInWithPassword,
+  sendPasswordResetEmail,
+  updateUserPassword
 } = useSupabaseSync()
 const { showToast } = useWishcraftStore()
 
-const mode = ref<'welcome' | 'create' | 'join' | 'login'>('welcome')
+const mode = ref<'welcome' | 'create' | 'join' | 'login' | 'forgot'>('welcome')
 const inviteCode = ref('')
 const email = ref('')
 const password = ref('')
+const newPassword = ref('')
+const resetSent = ref(false)
 const busy = ref(false)
 const errorMsg = ref('')
 
@@ -205,11 +301,11 @@ onMounted(() => {
 })
 
 const showBackdrop = computed(
-  () => isConfigured && !authUser.value && !bypassAuthForDemo.value
+  () => isConfigured && (isPasswordRecovery.value || (!authUser.value && !bypassAuthForDemo.value))
 )
 
 const shouldShow = computed(
-  () => showBackdrop.value && !authLoading.value
+  () => isPasswordRecovery.value || (showBackdrop.value && !authLoading.value)
 )
 
 const canSubmit = computed(() => {
@@ -217,6 +313,33 @@ const canSubmit = computed(() => {
   if (mode.value === 'join' && inviteCode.value.trim().length < 4) return false
   return true
 })
+
+async function handleSendReset() {
+  if (!email.value.trim() || busy.value) return
+  busy.value = true
+  errorMsg.value = ''
+  const res = await sendPasswordResetEmail(email.value)
+  busy.value = false
+  if (!res.ok) {
+    errorMsg.value = res.error || '寄送重設信失敗，請稍後再試'
+    return
+  }
+  resetSent.value = true
+}
+
+async function handleUpdatePassword() {
+  if (newPassword.value.length < 6 || busy.value) return
+  busy.value = true
+  errorMsg.value = ''
+  const res = await updateUserPassword(newPassword.value)
+  busy.value = false
+  if (!res.ok) {
+    errorMsg.value = res.error || '更新密碼失敗，請再試一次'
+    return
+  }
+  newPassword.value = ''
+  showToast('密碼已更新！歡迎回到旅途')
+}
 
 async function handleSubmit() {
   if (!canSubmit.value || busy.value) return

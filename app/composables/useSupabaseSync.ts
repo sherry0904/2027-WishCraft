@@ -10,6 +10,7 @@ const currentSpaceId = ref<string | null>(null)
 const partnerUserId = ref<string | null>(null)
 const isCloudSynced = ref(false)
 const isCreatingSpace = ref(false)
+const isPasswordRecovery = ref(false)
 const pendingInviteCode = ref('')
 const pendingAdventureMode = ref<'create' | 'join'>('create')
 
@@ -45,7 +46,10 @@ export function useSupabaseSync() {
 
     if (!authListenerBound) {
       authListenerBound = true
-      client.auth.onAuthStateChange(async (_event, session) => {
+      client.auth.onAuthStateChange(async (event, session) => {
+        if (event === 'PASSWORD_RECOVERY') {
+          isPasswordRecovery.value = true
+        }
         authUser.value = session?.user ?? null
         if (authUser.value && onSignedIn) {
           await onSignedIn(authUser.value)
@@ -60,6 +64,22 @@ export function useSupabaseSync() {
         }
       })
     }
+  }
+
+  async function sendPasswordResetEmail(email: string): Promise<{ ok: boolean; error?: string }> {
+    if (!client) return { ok: false, error: '尚未設定 Supabase 連線' }
+    const redirectTo = import.meta.client ? window.location.origin : undefined
+    const { error } = await client.auth.resetPasswordForEmail(email.trim(), { redirectTo })
+    if (error) return { ok: false, error: error.message }
+    return { ok: true }
+  }
+
+  async function updateUserPassword(newPassword: string): Promise<{ ok: boolean; error?: string }> {
+    if (!client) return { ok: false, error: '尚未設定 Supabase 連線' }
+    const { error } = await client.auth.updateUser({ password: newPassword })
+    if (error) return { ok: false, error: error.message }
+    isPasswordRecovery.value = false
+    return { ok: true }
   }
 
   async function signUpWithPassword(email: string, password: string): Promise<{ ok: boolean; error?: string }> {
@@ -311,11 +331,14 @@ export function useSupabaseSync() {
     partnerUserId,
     isCloudSynced,
     isCreatingSpace,
+    isPasswordRecovery,
     pendingInviteCode,
     pendingAdventureMode,
     initAuth,
     signUpWithPassword,
     signInWithPassword,
+    sendPasswordResetEmail,
+    updateUserPassword,
     signOut,
     uploadMediaToStorage,
     ensureSpaceAndSaveOnboarding,

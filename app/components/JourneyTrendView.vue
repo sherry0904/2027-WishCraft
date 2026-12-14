@@ -1,7 +1,35 @@
 <template>
   <div class="space-y-6 pb-4">
-    <!-- 完整互動體重／進度曲線 -->
-    <section class="pb-5 border-b border-[var(--border-warm)]">
+    <!-- 階段事件型：專屬進度總覽（隱藏不適用的體重折線圖） -->
+    <section v-if="me.goalType === 'milestone_only'" class="pb-5 border-b border-[var(--border-warm)] space-y-3">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <h2 class="text-base font-black text-[var(--ink-primary)]">{{ me.goalTitle }}</h2>
+          <p class="text-[11px] text-[var(--ink-secondary)] mt-0.5">
+            階段事件型目標：每完成一站就點下方「標記完成」，角色會在地圖上往前走
+          </p>
+        </div>
+        <span class="shrink-0 rounded-full bg-[var(--sage-soft)] px-3 py-1 font-display text-xs font-black text-[var(--sage)]">
+          {{ Math.round(me.mapProgress) }}%
+        </span>
+      </div>
+
+      <div class="space-y-1.5 rounded-2xl bg-[var(--bg-paper-soft)] p-3.5 border border-[var(--border-warm)]">
+        <div class="flex items-center justify-between text-xs font-bold">
+          <span class="text-[var(--ink-secondary)]">本季里程碑進度</span>
+          <span class="font-display text-[var(--ink-primary)]">{{ unlockedStageCount }} / {{ me.stages.length }} 站已完成</span>
+        </div>
+        <div class="h-2 w-full overflow-hidden rounded-full bg-[var(--border-warm)]">
+          <div
+            class="h-full rounded-full bg-[var(--sage)] transition-all duration-500"
+            :style="{ width: `${Math.round(me.mapProgress)}%` }"
+          />
+        </div>
+      </div>
+    </section>
+
+    <!-- 數值型：完整互動體重／進度曲線 -->
+    <section v-else class="pb-5 border-b border-[var(--border-warm)]">
       <div class="flex items-start justify-between gap-2 mb-3">
         <div>
           <h2 class="text-base font-black text-[var(--ink-primary)]">{{ me.goalTitle }}</h2>
@@ -247,7 +275,21 @@
               </div>
             </div>
           </div>
+          <button
+            v-if="me.goalType === 'milestone_only'"
+            type="button"
+            class="shrink-0 rounded-full px-3 py-1 text-[10px] font-bold border cursor-pointer transition-colors"
+            :class="
+              stage.unlocked
+                ? 'bg-[var(--sage)] text-white border-[var(--sage)]'
+                : 'bg-[var(--bg-paper-soft)] text-[var(--ink-primary)] border-[var(--border-strong)] hover:border-[var(--sage)]'
+            "
+            @click="toggleStageManual(me.id, stage.index)"
+          >
+            {{ stage.unlocked ? '✓ 已達成' : '標記完成' }}
+          </button>
           <span
+            v-else
             class="shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold"
             :class="stage.unlocked ? 'bg-[var(--sage)] text-white' : 'bg-[var(--bg-paper-soft)] text-[var(--ink-muted)]'"
           >
@@ -316,7 +358,8 @@ import { computed, ref, watch } from 'vue'
 import { ChevronDown } from 'lucide-vue-next'
 import { calculateMovingAverage, useWishcraftStore } from '~/composables/useWishcraftStore'
 
-const { space, me, logMetric, addHabit, removeHabit } = useWishcraftStore()
+const { space, me, logMetric, toggleStageManual, addHabit, removeHabit } = useWishcraftStore()
+const unlockedStageCount = computed(() => me.value.stages.filter(s => s.unlocked).length)
 
 const showDailyTable = ref(false)
 const selectedRange = ref<'season' | '30' | 'all'>('season')

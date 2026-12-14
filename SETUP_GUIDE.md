@@ -64,7 +64,7 @@ npx web-push generate-vapid-keys
    - `NUXT_PUBLIC_VAPID_PUBLIC_KEY`
    - `VAPID_PRIVATE_KEY`
    - `NUXT_PUBLIC_APP_URL`（填入你的 Vercel 正式網址，例如 `https://2027-wishcraft.vercel.app`）
-4. 點 **Deploy**，部署完成即可用正式 HTTPS 網址邀請旅伴開始 2027 旅途！
+4. 點 **Deploy**，部署完成後再到 Supabase 左側 **Authentication → URL Configuration**，將 Vercel 正式網址填入 **Site URL**（這樣「忘記密碼？」寄出的重設連結才會正確導回你的網站），接著就能邀請旅伴開始旅程！
 
 ---
 
