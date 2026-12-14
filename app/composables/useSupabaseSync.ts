@@ -125,6 +125,8 @@ export function useSupabaseSync() {
     targetValue: number
     unit: string
     sharedWish: string
+    seasonStartDate?: string
+    seasonEndDate?: string
     partnerInviteCode?: string
     stages: StageMilestone[]
     habits: { title: string; subtitle: string }[]
@@ -179,6 +181,8 @@ export function useSupabaseSync() {
           .insert({
             name: payload.spaceName?.trim() || '我們的新旅程',
             shared_wish: payload.sharedWish || '一起去一趟不趕行程的小旅行',
+            ...(payload.seasonStartDate ? { season_start_date: payload.seasonStartDate } : {}),
+            ...(payload.seasonEndDate ? { season_end_date: payload.seasonEndDate } : {}),
             created_by: uid
           })
           .select('id, invite_code')

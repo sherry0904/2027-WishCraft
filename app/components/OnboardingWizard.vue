@@ -320,12 +320,37 @@
                 </div>
 
                 <div>
-                  <label class="block text-xs font-bold text-[var(--ink-secondary)] mb-1">兩人一起實現的終點心願</label>
+                  <label class="block text-xs font-bold text-[var(--ink-secondary)] mb-1">兩人一起實現的慶功心願</label>
                   <input
                     v-model="form.sharedWish"
                     type="text"
                     placeholder="例如：一起去一趟不趕行程的小旅行"
                     class="w-full rounded-xl bg-[var(--bg-paper-soft)] border border-[var(--border-strong)] px-3.5 py-2.5 text-xs font-bold text-[var(--ink-primary)]"
+                  />
+                </div>
+
+                <div>
+                  <label class="block text-xs font-bold text-[var(--ink-secondary)] mb-1.5">第一季結束日期（可快選或自由指定）</label>
+                  <div class="flex flex-wrap gap-1.5 mb-2">
+                    <button
+                      v-for="preset in seasonDurationPresets"
+                      :key="preset.label"
+                      type="button"
+                      class="rounded-full px-2.5 py-1 text-[11px] font-bold border cursor-pointer transition-colors"
+                      :class="
+                        form.seasonEndDate === preset.date
+                          ? 'bg-[var(--ink-primary)] text-[var(--bg-paper)] border-[var(--ink-primary)]'
+                          : 'bg-[var(--bg-paper-soft)] text-[var(--ink-secondary)] border-[var(--border-warm)]'
+                      "
+                      @click="form.seasonEndDate = preset.date"
+                    >
+                      {{ preset.label }}
+                    </button>
+                  </div>
+                  <input
+                    v-model="form.seasonEndDate"
+                    type="date"
+                    class="w-full rounded-xl bg-[var(--bg-paper-soft)] border border-[var(--border-strong)] px-3.5 py-2 text-xs font-display text-[var(--ink-primary)]"
                   />
                 </div>
               </div>
@@ -381,7 +406,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
 import { Camera, Check, Copy } from 'lucide-vue-next'
-import { useWishcraftStore } from '~/composables/useWishcraftStore'
+import { addDaysToDate, getSmartSeasonEndDate, useWishcraftStore } from '~/composables/useWishcraftStore'
 import { useSupabaseSync } from '~/composables/useSupabaseSync'
 import { compressImageToWebP } from '~/utils/imageCompress'
 import type { GoalType } from '~/types/wishcraft'
@@ -451,6 +476,15 @@ function addCustomHabit() {
   customHabitInput.value = ''
 }
 
+const todayIso = new Date().toISOString().slice(0, 10)
+const currentYear = todayIso.slice(0, 4)
+const seasonDurationPresets = computed(() => [
+  { label: '30 天短衝', date: addDaysToDate(todayIso, 30) },
+  { label: '60 天', date: addDaysToDate(todayIso, 60) },
+  { label: '90 天一季', date: getSmartSeasonEndDate(todayIso, 90) },
+  { label: `年底收官 (${currentYear}-12-31)`, date: `${currentYear}-12-31` }
+])
+
 const form = reactive({
   spaceName: '',
   name: '',
@@ -463,6 +497,7 @@ const form = reactive({
   unit: 'kg',
   customMilestoneTitles: ['啟動準備', '完成初稿', '做出第一個成品', '細節打磨', '正式發表'],
   sharedWish: '',
+  seasonEndDate: getSmartSeasonEndDate(todayIso, 90),
   selectedHabits: habitPresets.slice(0, 4)
 })
 
@@ -565,6 +600,7 @@ function finish() {
     customMilestoneTitles: form.customMilestoneTitles,
     partnerInviteCode: partnerCodeInput.value || pendingInviteCode.value,
     sharedWish: form.sharedWish,
+    seasonEndDate: form.seasonEndDate,
     selectedHabits: form.selectedHabits
   })
   if (isCreator) {

@@ -113,21 +113,21 @@
         </div>
       </div>
 
-      <!-- 頂部中下方極低調的共同終點＋營火微狀態 -->
+      <!-- 頂部中下方：賽季名稱與剩餘天數膠囊（點擊打開旅程護照與年度總回顧） -->
       <div class="mt-2 flex justify-center">
         <button
           type="button"
-          class="pointer-events-auto inline-flex items-center gap-1.5 rounded-full bg-[#181b24]/65 backdrop-blur-md border border-white/15 px-3 py-1 text-[10px] font-bold text-[#f8f3e8]/92"
-          :class="authUser ? 'cursor-default' : 'cursor-pointer'"
-          @click="!authUser && switchDemoPlayer()"
-          :title="authUser ? `${space.name} · ${space.sharedWish}` : '點擊切換體驗視角'"
+          class="pointer-events-auto inline-flex items-center gap-1.5 rounded-full bg-[#181b24]/70 backdrop-blur-md border border-white/18 px-3.5 py-1 text-[10px] font-bold text-[#f8f3e8]/95 cursor-pointer transition-transform active:scale-95"
+          @click="activeSheet = 'season'"
+          title="打開旅程護照與年度總回顧"
         >
           <span
             class="h-1.5 w-1.5 rounded-full"
             :class="isCoopCampfireLit ? 'bg-[#f6d365] animate-pulse-soft' : 'bg-white/40'"
           />
-          <span class="truncate max-w-[240px]">{{ space.name }} · {{ space.sharedWish }}</span>
-          <ArrowLeftRight v-if="!authUser" class="h-2.5 w-2.5 opacity-70 shrink-0" />
+          <span class="truncate max-w-[230px]">
+            第 {{ space.seasonNumber }} 季 · {{ space.name }} · {{ seasonDaysRemaining > 0 ? `剩 ${seasonDaysRemaining} 天` : '可結算' }}
+          </span>
         </button>
       </div>
     </header>
@@ -277,14 +277,24 @@
       <PostcardBookView @open-compose="activeSheet = null; isPostcardModalOpen = true" />
     </GameBottomSheet>
 
-    <!-- 4. 體重趨勢與週報抽屜 -->
+    <!-- 4. 體重趨勢與每日明細抽屜 -->
     <GameBottomSheet
       :open="activeSheet === 'journey'"
-      title="階段趨勢與每週回顧"
-      subtitle="點擊曲線上任意一天可細看單日紀錄"
+      title="階段趨勢與每日紀錄"
+      subtitle="支援切換本季／近 30 天／全部曲線與補記"
       @close="activeSheet = null"
     >
       <JourneyTrendView />
+    </GameBottomSheet>
+
+    <!-- 4.5. 旅程護照與年度總回顧抽屜 -->
+    <GameBottomSheet
+      :open="activeSheet === 'season'"
+      title="旅程護照"
+      subtitle="檢視本季期限、走過的旅途篇章與年度總回顧"
+      @close="activeSheet = null"
+    >
+      <SeasonPassportView />
     </GameBottomSheet>
 
     <!-- 5. 目標與配對設定抽屜 -->
@@ -308,6 +318,9 @@
 
     <!-- 階段抵達藏書票紀念卡 -->
     <StageKeepsakeModal />
+
+    <!-- 賽季到期溫柔結算卡 -->
+    <SeasonSettlementModal @open-passport="activeSheet = 'season'" />
 
     <!-- 寄明信片彈窗 -->
     <PostcardModal :open="isPostcardModalOpen" @close="isPostcardModalOpen = false" />
@@ -375,6 +388,7 @@ import { useSupabaseSync } from '~/composables/useSupabaseSync'
 const {
   activeTab,
   space,
+  seasonDaysRemaining,
   me,
   partner,
   theme,
@@ -382,8 +396,7 @@ const {
   unreadPostcardCount,
   isCoopCampfireLit,
   showToast,
-  toggleTheme,
-  switchDemoPlayer
+  toggleTheme
 } = useWishcraftStore()
 
 const { authUser, bypassAuthForDemo, isConfigured, partnerUserId } = useSupabaseSync()
@@ -422,7 +435,7 @@ function handleOpenPostcard() {
   isPostcardModalOpen.value = true
 }
 
-type SheetKey = null | 'passport' | 'partner' | 'postcards' | 'journey' | 'settings'
+type SheetKey = null | 'passport' | 'partner' | 'postcards' | 'journey' | 'season' | 'settings'
 const activeSheet = ref<SheetKey>(null)
 const isPostcardModalOpen = ref(false)
 const isInviteSheetOpen = ref(false)

@@ -1,0 +1,481 @@
+<template>
+  <div class="space-y-5 pb-4">
+    <!-- 頂部雙頁籤：旅程篇章 / 年度總回顧 -->
+    <div class="grid grid-cols-2 gap-1.5 rounded-2xl bg-[var(--bg-paper-soft)] p-1 border border-[var(--border-warm)]">
+      <button
+        type="button"
+        class="inline-flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-bold cursor-pointer transition-colors"
+        :class="
+          passportTab === 'seasons'
+            ? 'bg-[var(--ink-primary)] text-[var(--bg-paper)]'
+            : 'text-[var(--ink-secondary)]'
+        "
+        @click="passportTab = 'seasons'"
+      >
+        <Compass class="h-3.5 w-3.5" />
+        <span>旅程篇章</span>
+      </button>
+      <button
+        type="button"
+        class="inline-flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-bold cursor-pointer transition-colors"
+        :class="
+          passportTab === 'recap'
+            ? 'bg-[var(--ink-primary)] text-[var(--bg-paper)]'
+            : 'text-[var(--ink-secondary)]'
+        "
+        @click="passportTab = 'recap'"
+      >
+        <Sparkles class="h-3.5 w-3.5" />
+        <span>{{ annualRecap.year }} 年度總回顧</span>
+      </button>
+    </div>
+
+    <!-- ============ 分頁 1：進行中賽季 ＋ 開啟下一季 ＋ 走過的旅途篇章 ============ -->
+    <template v-if="passportTab === 'seasons'">
+      <!-- 進行中賽季卡片 -->
+      <section class="rounded-2xl bg-[var(--bg-paper-soft)] border border-[var(--border-strong)] p-4 space-y-3.5">
+        <div class="flex items-center justify-between gap-2">
+          <span class="rounded-full bg-[var(--sage)] px-2.5 py-0.5 text-[10px] font-black text-white">
+            進行中 · 第 {{ space.seasonNumber }} 季
+          </span>
+          <span class="font-display text-xs font-bold text-[var(--terracotta)]">
+            {{ seasonDaysRemaining > 0 ? `剩 ${seasonDaysRemaining} 天` : '已抵達結算日' }}
+          </span>
+        </div>
+
+        <div>
+          <h3 class="text-base font-black text-[var(--ink-primary)]">{{ space.name }}</h3>
+          <div class="font-display text-[11px] text-[var(--ink-muted)] mt-0.5">
+            {{ space.seasonStartDate }} — {{ space.seasonEndDate }}
+          </div>
+        </div>
+
+        <!-- 雙方目前里程 -->
+        <div class="space-y-2">
+          <div class="rounded-xl bg-[var(--bg-paper)] border border-[var(--border-warm)] px-3 py-2.5 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <img :src="me.avatarImage" :alt="me.name" class="h-7 w-7 rounded-full object-cover border" :style="{ borderColor: me.color }" />
+              <div class="min-w-0">
+                <div class="text-xs font-black text-[var(--ink-primary)] truncate">{{ me.name }} · {{ me.goalTitle }}</div>
+                <div class="text-[11px] text-[var(--ink-secondary)]">
+                  {{ me.goalType === 'milestone_only' ? `已解鎖 ${meUnlockedStages}/5 站` : `${me.startValue} → ${me.currentValue} ${me.unit}（目標 ${me.targetValue}）` }}
+                </div>
+              </div>
+            </div>
+            <span class="font-display text-xs font-black shrink-0" :style="{ color: me.color }">
+              {{ Math.round(me.mapProgress) }}%
+            </span>
+          </div>
+
+          <div
+            v-if="!isWaitingForPartner"
+            class="rounded-xl bg-[var(--bg-paper)] border border-[var(--border-warm)] px-3 py-2.5 flex items-center justify-between gap-2"
+          >
+            <div class="flex items-center gap-2 min-w-0">
+              <img :src="partner.avatarImage" :alt="partner.name" class="h-7 w-7 rounded-full object-cover border" :style="{ borderColor: partner.color }" />
+              <div class="min-w-0">
+                <div class="text-xs font-black text-[var(--ink-primary)] truncate">{{ partner.name }} · {{ partner.goalTitle }}</div>
+                <div class="text-[11px] text-[var(--ink-secondary)]">
+                  {{ partner.goalType === 'milestone_only' ? `已解鎖 ${partnerUnlockedStages}/5 站` : `${partner.startValue} → ${partner.currentValue} ${partner.unit}（目標 ${partner.targetValue}）` }}
+                </div>
+              </div>
+            </div>
+            <span class="font-display text-xs font-black shrink-0" :style="{ color: partner.color }">
+              {{ Math.round(partner.mapProgress) }}%
+            </span>
+          </div>
+        </div>
+
+        <div class="rounded-xl border border-dashed border-[var(--border-strong)] px-3 py-2 text-xs text-[var(--ink-secondary)]">
+          本季慶功心願：<span class="font-bold text-[var(--ink-primary)]">{{ space.sharedWish }}</span>
+        </div>
+
+        <div class="flex items-center gap-2 pt-1">
+          <button
+            type="button"
+            class="btn-tactile flex-1 rounded-2xl bg-[var(--sage)] py-2.5 px-3 text-xs font-black text-white cursor-pointer"
+            @click="openNextSeasonForm"
+          >
+            蓋上旅途印章，啟程第 {{ space.seasonNumber + 1 }} 季
+          </button>
+          <button
+            type="button"
+            class="shrink-0 whitespace-nowrap rounded-2xl bg-[var(--bg-paper)] border border-[var(--border-strong)] py-2.5 px-3 text-xs font-bold text-[var(--ink-secondary)] cursor-pointer"
+            @click="extendCurrentSeason(14)"
+          >
+            延長 14 天
+          </button>
+        </div>
+      </section>
+
+      <!-- 開啟下一季表單（展開式，延續目前數值或換全新目標同畫面完成） -->
+      <section
+        v-if="showNextSeasonForm"
+        class="rounded-2xl bg-[var(--bg-paper)] border-2 border-[var(--sage)] p-4 space-y-3.5"
+      >
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h4 class="text-sm font-black text-[var(--ink-primary)]">啟程第 {{ space.seasonNumber + 1 }} 季旅途</h4>
+            <p class="text-[11px] text-[var(--ink-secondary)] mt-0.5">
+              明信片、支線、互動卡、許願池、微習慣積分與體重曲線都會完整保留。
+            </p>
+          </div>
+          <button
+            type="button"
+            class="text-xs font-bold text-[var(--ink-muted)] cursor-pointer"
+            @click="showNextSeasonForm = false"
+          >
+            取消
+          </button>
+        </div>
+
+        <div class="space-y-3">
+          <div>
+            <label class="block text-[11px] font-bold text-[var(--ink-secondary)] mb-1">新一季名稱</label>
+            <input
+              v-model="nextForm.nextName"
+              type="text"
+              placeholder="例如：第二季：夏日續航"
+              class="w-full rounded-xl bg-[var(--bg-paper-soft)] border border-[var(--border-warm)] px-3 py-2 text-xs font-bold text-[var(--ink-primary)]"
+            />
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-bold text-[var(--ink-secondary)] mb-1">新一季慶功心願</label>
+            <input
+              v-model="nextForm.nextSharedWish"
+              type="text"
+              placeholder="例如：一起去台南兩天一夜吃美食"
+              class="w-full rounded-xl bg-[var(--bg-paper-soft)] border border-[var(--border-warm)] px-3 py-2 text-xs text-[var(--ink-primary)]"
+            />
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-bold text-[var(--ink-secondary)] mb-1.5">本季結束日期（可快選或自由指定）</label>
+            <div class="flex flex-wrap gap-1.5 mb-2">
+              <button
+                v-for="preset in durationPresets"
+                :key="preset.label"
+                type="button"
+                class="rounded-full px-2.5 py-1 text-[11px] font-bold border cursor-pointer transition-colors"
+                :class="
+                  nextForm.nextEndDate === preset.date
+                    ? 'bg-[var(--ink-primary)] text-[var(--bg-paper)] border-[var(--ink-primary)]'
+                    : 'bg-[var(--bg-paper-soft)] text-[var(--ink-secondary)] border-[var(--border-warm)]'
+                "
+                @click="nextForm.nextEndDate = preset.date"
+              >
+                {{ preset.label }}
+              </button>
+            </div>
+            <input
+              v-model="nextForm.nextEndDate"
+              type="date"
+              class="w-full rounded-xl bg-[var(--bg-paper-soft)] border border-[var(--border-warm)] px-3 py-2 text-xs font-display text-[var(--ink-primary)]"
+            />
+          </div>
+
+          <div class="pt-2 border-t border-[var(--border-warm)] space-y-2.5">
+            <label class="block text-[11px] font-bold text-[var(--ink-secondary)]">
+              我的新一季目標（已帶入目前數值，也可直接換新類型）
+            </label>
+            <div class="grid grid-cols-3 gap-1.5">
+              <button
+                v-for="gt in goalTypes"
+                :key="gt.key"
+                type="button"
+                class="rounded-xl py-2 px-1.5 text-center text-[11px] font-bold border cursor-pointer"
+                :class="
+                  nextForm.goalType === gt.key
+                    ? 'bg-[var(--ink-primary)] text-[var(--bg-paper)] border-[var(--ink-primary)]'
+                    : 'bg-[var(--bg-paper-soft)] text-[var(--ink-secondary)] border-[var(--border-warm)]'
+                "
+                @click="nextForm.goalType = gt.key"
+              >
+                {{ gt.label }}
+              </button>
+            </div>
+
+            <input
+              v-model="nextForm.goalTitle"
+              type="text"
+              placeholder="目標名稱（例如：再減 3 公斤、完成作品集）"
+              class="w-full rounded-xl bg-[var(--bg-paper-soft)] border border-[var(--border-warm)] px-3 py-2 text-xs font-bold text-[var(--ink-primary)]"
+            />
+
+            <div v-if="nextForm.goalType !== 'milestone_only'" class="grid grid-cols-3 gap-2">
+              <div>
+                <label class="block text-[10px] text-[var(--ink-muted)] mb-1">起點數值</label>
+                <input
+                  v-model.number="nextForm.startValue"
+                  type="number"
+                  step="0.1"
+                  class="w-full rounded-xl bg-[var(--bg-paper-soft)] border border-[var(--border-warm)] px-2.5 py-2 text-xs font-display font-bold"
+                />
+              </div>
+              <div>
+                <label class="block text-[10px] text-[var(--ink-muted)] mb-1">本季目標</label>
+                <input
+                  v-model.number="nextForm.targetValue"
+                  type="number"
+                  step="0.1"
+                  class="w-full rounded-xl bg-[var(--bg-paper-soft)] border border-[var(--border-warm)] px-2.5 py-2 text-xs font-display font-bold"
+                />
+              </div>
+              <div>
+                <label class="block text-[10px] text-[var(--ink-muted)] mb-1">單位</label>
+                <input
+                  v-model="nextForm.unit"
+                  type="text"
+                  maxlength="6"
+                  class="w-full rounded-xl bg-[var(--bg-paper-soft)] border border-[var(--border-warm)] px-2.5 py-2 text-xs font-bold"
+                />
+              </div>
+            </div>
+
+            <div v-else class="space-y-1.5">
+              <div v-for="(_, idx) in nextForm.customMilestoneTitles" :key="idx" class="flex items-center gap-2">
+                <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--bg-paper-soft)] font-display text-[11px] font-bold text-[var(--ink-secondary)]">
+                  {{ idx + 1 }}
+                </span>
+                <input
+                  v-model="nextForm.customMilestoneTitles[idx]"
+                  type="text"
+                  :placeholder="`第 ${idx + 1} 站名稱`"
+                  class="flex-1 rounded-xl bg-[var(--bg-paper-soft)] border border-[var(--border-warm)] px-3 py-1.5 text-xs"
+                />
+              </div>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            class="btn-tactile w-full rounded-2xl bg-[var(--sage)] py-3 text-xs font-black text-white cursor-pointer"
+            @click="confirmStartNextSeason"
+          >
+            蓋上第 {{ space.seasonNumber }} 季印章，正式啟程
+          </button>
+        </div>
+      </section>
+
+      <!-- 走過的旅途篇章（歷史賽季紀錄） -->
+      <section class="space-y-2.5">
+        <div class="flex items-center justify-between">
+          <h4 class="text-xs font-black text-[var(--ink-secondary)]">
+            走過的旅途篇章（{{ seasonHistory.length }} 季）
+          </h4>
+        </div>
+
+        <div
+          v-if="seasonHistory.length === 0"
+          class="rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-paper-soft)]/60 p-5 text-center space-y-1"
+        >
+          <div class="text-xs font-bold text-[var(--ink-primary)]">目前正在走你們的第 1 季旅途</div>
+          <p class="text-[11px] text-[var(--ink-secondary)]">
+            每季結算蓋章後，當時的目標里程與慶功心願都會永久收錄在這裡。
+          </p>
+        </div>
+
+        <article
+          v-for="rec in seasonHistory"
+          :key="rec.id"
+          class="rounded-2xl bg-[var(--bg-paper)] border border-[var(--border-warm)] p-4 space-y-2.5"
+        >
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-black text-[var(--ink-primary)]">
+              第 {{ rec.number }} 季 · {{ rec.name }}
+            </span>
+            <span class="font-display text-[10px] text-[var(--ink-muted)]">
+              {{ rec.startDate }} — {{ rec.endDate }}
+            </span>
+          </div>
+
+          <div class="space-y-1 text-[11px] text-[var(--ink-secondary)]">
+            <div v-if="rec.players.A">
+              <span class="font-bold" :style="{ color: rec.players.A.color }">{{ rec.players.A.name }}</span>：
+              {{ rec.players.A.goalTitle }}
+              <span class="font-display">
+                （{{ rec.players.A.goalType === 'milestone_only' ? `${rec.players.A.unlockedStages}/5 站` : `${rec.players.A.startValue}→${rec.players.A.endValue}${rec.players.A.unit}` }} · {{ rec.players.A.progress }}%）
+              </span>
+            </div>
+            <div v-if="rec.players.B">
+              <span class="font-bold" :style="{ color: rec.players.B.color }">{{ rec.players.B.name }}</span>：
+              {{ rec.players.B.goalTitle }}
+              <span class="font-display">
+                （{{ rec.players.B.goalType === 'milestone_only' ? `${rec.players.B.unlockedStages}/5 站` : `${rec.players.B.startValue}→${rec.players.B.endValue}${rec.players.B.unit}` }} · {{ rec.players.B.progress }}%）
+              </span>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between gap-2 pt-2 border-t border-[var(--border-warm)]">
+            <div class="text-[11px] text-[var(--ink-secondary)] truncate">
+              慶功心願：<span class="font-bold text-[var(--ink-primary)]">{{ rec.sharedWish }}</span>
+            </div>
+            <button
+              type="button"
+              class="shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-[10px] font-bold border cursor-pointer transition-colors"
+              :class="
+                rec.wishFulfilled
+                  ? 'bg-[var(--sage)] text-white border-[var(--sage)]'
+                  : 'bg-[var(--bg-paper-soft)] text-[var(--ink-secondary)] border-[var(--border-strong)]'
+              "
+              @click="toggleSeasonWishFulfilled(rec.id)"
+            >
+              {{ rec.wishFulfilled ? `✓ 已實現 · ${rec.wishFulfilledAt}` : '標記已實現' }}
+            </button>
+          </div>
+        </article>
+      </section>
+    </template>
+
+    <!-- ============ 分頁 2：年度總回顧 ============ -->
+    <template v-else>
+      <section class="rounded-3xl bg-[var(--bg-paper-soft)] border border-[var(--border-strong)] p-5 space-y-4">
+        <div class="text-center space-y-1 pb-3 border-b border-[var(--border-warm)]">
+          <span class="inline-block rounded-full bg-[var(--ink-primary)] text-[var(--bg-paper)] px-3 py-0.5 font-display text-[10px] font-bold tracking-widest">
+            {{ annualRecap.year }} ANNUAL RECAP
+          </span>
+          <h3 class="text-base font-black text-[var(--ink-primary)] pt-1">
+            這一年，你們並肩走了 {{ annualRecap.totalSeasons }} 個賽季
+          </h3>
+          <p class="text-[11px] text-[var(--ink-secondary)]">
+            每一季累積下來的腳步，拼起來就是一整年的風景
+          </p>
+        </div>
+
+        <div class="grid gap-2.5" :class="isWaitingForPartner ? 'grid-cols-1' : 'grid-cols-2'">
+          <div class="rounded-2xl bg-[var(--bg-paper)] border border-[var(--border-warm)] p-3.5 space-y-1">
+            <div class="text-[11px] font-bold" :style="{ color: annualRecap.playerA.color }">
+              {{ annualRecap.playerA.name }} · 全年累積
+            </div>
+            <div class="font-display text-lg font-black text-[var(--ink-primary)]">
+              {{ annualRecap.playerA.headline }}
+            </div>
+            <div class="text-[11px] text-[var(--ink-secondary)] leading-snug">
+              {{ annualRecap.playerA.detail }}
+            </div>
+          </div>
+
+          <div
+            v-if="!isWaitingForPartner"
+            class="rounded-2xl bg-[var(--bg-paper)] border border-[var(--border-warm)] p-3.5 space-y-1"
+          >
+            <div class="text-[11px] font-bold" :style="{ color: annualRecap.playerB.color }">
+              {{ annualRecap.playerB.name }} · 全年累積
+            </div>
+            <div class="font-display text-lg font-black text-[var(--ink-primary)]">
+              {{ annualRecap.playerB.headline }}
+            </div>
+            <div class="text-[11px] text-[var(--ink-secondary)] leading-snug">
+              {{ annualRecap.playerB.detail }}
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-4 gap-1.5 text-center">
+          <div class="rounded-2xl bg-[var(--bg-paper)] border border-[var(--border-warm)] py-2.5 px-1">
+            <div class="font-display text-base font-black text-[var(--ink-primary)]">{{ annualRecap.totalPostcards }}</div>
+            <div class="text-[10px] text-[var(--ink-secondary)]">明信片</div>
+          </div>
+          <div class="rounded-2xl bg-[var(--bg-paper)] border border-[var(--border-warm)] py-2.5 px-1">
+            <div class="font-display text-base font-black text-[var(--ink-primary)]">{{ annualRecap.totalSideQuests }}</div>
+            <div class="text-[10px] text-[var(--ink-secondary)]">支線回憶</div>
+          </div>
+          <div class="rounded-2xl bg-[var(--bg-paper)] border border-[var(--border-warm)] py-2.5 px-1">
+            <div class="font-display text-base font-black text-[var(--ink-primary)]">{{ annualRecap.totalInteractionCards }}</div>
+            <div class="text-[10px] text-[var(--ink-secondary)]">互動卡</div>
+          </div>
+          <div class="rounded-2xl bg-[var(--bg-paper)] border border-[var(--border-warm)] py-2.5 px-1">
+            <div class="font-display text-base font-black text-[var(--sage)]">{{ annualRecap.totalFulfilledWishes }}</div>
+            <div class="text-[10px] text-[var(--ink-secondary)]">心願實現</div>
+          </div>
+        </div>
+      </section>
+    </template>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed, reactive, ref } from 'vue'
+import { Compass, Sparkles } from 'lucide-vue-next'
+import { addDaysToDate, getSmartSeasonEndDate, useWishcraftStore } from '~/composables/useWishcraftStore'
+import { useSupabaseSync } from '~/composables/useSupabaseSync'
+import type { GoalType } from '~/types/wishcraft'
+
+const {
+  space,
+  seasonHistory,
+  seasonDaysRemaining,
+  annualRecap,
+  me,
+  partner,
+  extendCurrentSeason,
+  settleAndStartNextSeason,
+  toggleSeasonWishFulfilled
+} = useWishcraftStore()
+
+const { authUser, partnerUserId } = useSupabaseSync()
+const isWaitingForPartner = computed(() => Boolean(authUser.value && !partnerUserId.value))
+
+const passportTab = ref<'seasons' | 'recap'>('seasons')
+const showNextSeasonForm = ref(false)
+
+const meUnlockedStages = computed(() => me.value.stages.filter(s => s.unlocked).length)
+const partnerUnlockedStages = computed(() => partner.value.stages.filter(s => s.unlocked).length)
+
+const goalTypes: { key: GoalType; label: string }[] = [
+  { key: 'weight_loss', label: '數值遞減' },
+  { key: 'numeric_up', label: '數值累積' },
+  { key: 'milestone_only', label: '階段事件' }
+]
+
+const todayIso = new Date().toISOString().slice(0, 10)
+const currentYear = todayIso.slice(0, 4)
+
+const durationPresets = computed(() => [
+  { label: '30 天短衝', date: addDaysToDate(todayIso, 30) },
+  { label: '60 天', date: addDaysToDate(todayIso, 60) },
+  { label: '90 天一季', date: getSmartSeasonEndDate(todayIso, 90) },
+  { label: `年底收官 (${currentYear}-12-31)`, date: `${currentYear}-12-31` }
+])
+
+const nextForm = reactive({
+  nextName: '',
+  nextSharedWish: '',
+  nextEndDate: getSmartSeasonEndDate(todayIso, 90),
+  goalType: me.value.goalType as GoalType,
+  goalTitle: me.value.goalTitle,
+  startValue: me.value.currentValue,
+  targetValue: me.value.targetValue,
+  unit: me.value.unit,
+  customMilestoneTitles: ['啟動準備', '完成初稿', '做出第一個成品', '細節打磨', '正式發表']
+})
+
+function openNextSeasonForm() {
+  const nextNum = space.value.seasonNumber + 1
+  nextForm.nextName = `第 ${nextNum} 季旅途`
+  nextForm.nextSharedWish = space.value.sharedWish
+  nextForm.nextEndDate = getSmartSeasonEndDate(todayIso, 90)
+  nextForm.goalType = me.value.goalType
+  nextForm.goalTitle = me.value.goalTitle
+  nextForm.startValue = me.value.currentValue
+  nextForm.targetValue = me.value.targetValue
+  nextForm.unit = me.value.unit
+  showNextSeasonForm.value = true
+}
+
+function confirmStartNextSeason() {
+  settleAndStartNextSeason({
+    nextName: nextForm.nextName,
+    nextSharedWish: nextForm.nextSharedWish,
+    nextEndDate: nextForm.nextEndDate,
+    goalTitle: nextForm.goalTitle,
+    goalType: nextForm.goalType,
+    startValue: Number(nextForm.startValue),
+    targetValue: Number(nextForm.targetValue),
+    unit: nextForm.unit,
+    customMilestoneTitles: nextForm.customMilestoneTitles
+  })
+  showNextSeasonForm.value = false
+}
+</script>

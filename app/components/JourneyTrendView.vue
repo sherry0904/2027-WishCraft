@@ -1,91 +1,5 @@
 <template>
   <div class="space-y-6 pb-4">
-    <!-- 本週旅途週報（扁平留白區塊，消除嵌套卡片感） -->
-    <section class="pb-5 border-b border-[var(--border-warm)]">
-      <div class="flex items-center justify-between gap-3 mb-3">
-        <div>
-          <h2 class="text-sm font-black text-[var(--ink-primary)]">本週旅途週報</h2>
-          <p class="text-[11px] text-[var(--ink-secondary)] mt-0.5">
-            每週日回顧趨勢變化，順手調整下週節奏
-          </p>
-        </div>
-        <button
-          type="button"
-          class="inline-flex items-center gap-1 rounded-full bg-[var(--ink-primary)] px-3.5 py-1.5 text-xs font-bold text-[var(--bg-paper)] cursor-pointer"
-          @click="showWeeklyModal = true"
-        >
-          <span>查看</span>
-          <ChevronRight class="h-3.5 w-3.5" />
-        </button>
-      </div>
-
-      <div class="grid grid-cols-3 gap-2">
-        <div class="rounded-2xl bg-[var(--bg-paper-soft)]/70 p-2.5 text-center">
-          <div class="text-[10px] font-medium text-[var(--ink-muted)]">近 7 日變化</div>
-          <div class="font-display text-sm font-bold text-[var(--sage)] mt-0.5">{{ weeklySummary.myDeltaLabel }}</div>
-        </div>
-        <div class="rounded-2xl bg-[var(--bg-paper-soft)]/70 p-2.5 text-center">
-          <div class="text-[10px] font-medium text-[var(--ink-muted)]">完成支線</div>
-          <div class="font-display text-sm font-bold text-[var(--ink-primary)] mt-0.5">{{ weeklySummary.completedSideQuests }} 則</div>
-        </div>
-        <div class="rounded-2xl bg-[var(--bg-paper-soft)]/70 p-2.5 text-center">
-          <div class="text-[10px] font-medium text-[var(--ink-muted)]">剩餘充電</div>
-          <div class="font-display text-sm font-bold text-[var(--amber)] mt-0.5">{{ weeklySummary.rechargeLeft }} 次</div>
-        </div>
-      </div>
-    </section>
-
-    <!-- 週報詳細彈窗 -->
-    <Teleport to="body">
-      <div
-        v-if="showWeeklyModal"
-        class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-xs p-4"
-        @click.self="showWeeklyModal = false"
-      >
-        <div class="atlas-card w-full max-w-md rounded-3xl p-6 relative space-y-4">
-          <button
-            type="button"
-            class="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full bg-[var(--bg-paper-soft)] text-[var(--ink-secondary)] cursor-pointer"
-            @click="showWeeklyModal = false"
-          >
-            <X class="h-4 w-4" />
-          </button>
-
-          <div>
-            <h3 class="text-base font-black text-[var(--ink-primary)]">本週雙人旅途結算</h3>
-            <p class="text-xs text-[var(--ink-muted)] mt-0.5">檢視這週累積，微調下週難度</p>
-          </div>
-
-          <div class="rounded-2xl bg-[var(--bg-paper-soft)] p-4 space-y-2.5 text-xs border border-[var(--border-warm)]">
-            <div class="flex items-center justify-between">
-              <span class="text-[var(--ink-secondary)]">{{ me.name }}（我）本週趨勢</span>
-              <span class="font-bold text-[var(--sage)]">{{ weeklySummary.myDeltaLabel }}（進度 {{ me.mapProgress }}%）</span>
-            </div>
-            <div class="flex items-center justify-between">
-              <span class="text-[var(--ink-secondary)]">{{ partner.name }} 目前進度</span>
-              <span class="font-bold" :style="{ color: partner.color }">{{ partner.currentValue }} {{ partner.unit }}（{{ partner.mapProgress }}%）</span>
-            </div>
-            <div class="flex items-center justify-between">
-              <span class="text-[var(--ink-secondary)]">累積明信片與支線</span>
-              <span class="font-bold text-[var(--ink-primary)]">{{ weeklySummary.postcardsThisWeek }} 張 · {{ weeklySummary.completedSideQuests }} 則</span>
-            </div>
-          </div>
-
-          <div class="rounded-2xl bg-[var(--sage-soft)] border border-[var(--sage)]/30 p-3.5 text-xs text-[var(--ink-primary)] leading-relaxed">
-            如果這週有哪個微習慣讓你覺得勉強、想逃避，建議直接把門檻降一半；能舒服做 30 天的才是最好的習慣。
-          </div>
-
-          <button
-            type="button"
-            class="btn-tactile w-full rounded-2xl bg-[var(--sage)] py-3 text-xs font-bold text-white cursor-pointer"
-            @click="showWeeklyModal = false; activeTab = 'settings'"
-          >
-            前往設定頁微調目標或額度
-          </button>
-        </div>
-      </div>
-    </Teleport>
-
     <!-- 完整互動體重／進度曲線 -->
     <section class="pb-5 border-b border-[var(--border-warm)]">
       <div class="flex items-start justify-between gap-2 mb-3">
@@ -399,16 +313,15 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { ChevronDown, ChevronRight, X } from 'lucide-vue-next'
+import { ChevronDown } from 'lucide-vue-next'
 import { calculateMovingAverage, useWishcraftStore } from '~/composables/useWishcraftStore'
 
-const { activeTab, me, partner, weeklySummary, logMetric, addHabit, removeHabit } = useWishcraftStore()
+const { space, me, logMetric, addHabit, removeHabit } = useWishcraftStore()
 
-const showWeeklyModal = ref(false)
 const showDailyTable = ref(false)
-const selectedRange = ref<'14' | '30' | 'all'>('14')
+const selectedRange = ref<'season' | '30' | 'all'>('season')
 const rangeOptions = [
-  { key: '14' as const, label: '14天' },
+  { key: 'season' as const, label: '本季' },
   { key: '30' as const, label: '30天' },
   { key: 'all' as const, label: '全部' }
 ]
@@ -434,7 +347,7 @@ function addPresetHabit(preset: { title: string; tier: 'core' | 'bonus' }) {
   if (me.value.habits.some(h => h.title === preset.title)) return
   addHabit({
     title: preset.title,
-    subtitle: preset.tier === 'core' ? '保底微習慣' : '狀態好加分',
+    subtitle: '每日微習慣 · +1 互動積分',
     icon: '',
     tier: preset.tier
   })
@@ -444,7 +357,7 @@ function handleAddHabit() {
   if (!newHabitTitle.value.trim()) return
   addHabit({
     title: newHabitTitle.value,
-    subtitle: newHabitTier.value === 'core' ? '保底微習慣' : '狀態好加分',
+    subtitle: '每日微習慣 · +1 互動積分',
     icon: '',
     tier: newHabitTier.value
   })
@@ -459,7 +372,11 @@ function submitBackfill() {
 const fullMaSeries = computed(() => calculateMovingAverage(me.value.metricLogs, 7))
 const maSeries = computed(() => {
   const all = fullMaSeries.value
-  if (selectedRange.value === '14') return all.slice(-14)
+  if (selectedRange.value === 'season') {
+    const start = space.value.seasonStartDate || ''
+    const inSeason = start ? all.filter(r => r.date >= start) : all
+    return inSeason.length ? inSeason : all
+  }
   if (selectedRange.value === '30') return all.slice(-30)
   return all
 })

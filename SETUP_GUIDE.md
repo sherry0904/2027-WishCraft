@@ -12,8 +12,14 @@
 3. 確認左側 **Table Editor** 出現 12 張資料表，且 **Storage** 出現 `wishcraft-media` 空間。
 
 > **若之前已經跑過舊版 SQL**：
-> 1. 請確保已執行過 `join_space_by_code` 的 2 人上限版本；
-> 2. 並確認 `spaces_select_member` 規則包含 `created_by = auth.uid() or public.is_space_member(id)`，這樣建立新冒險時才能立刻讀回 6 碼邀請碼。
+> 1. 請確保已執行過 `join_space_by_code` 的 2 人上限版本與 `spaces_select_member` 讀取規則；
+> 2. 升級**賽季制與旅程護照**只需在 SQL Editor 執行下面 4 行安全指令（不會影響任何現有資料）：
+> ```sql
+> alter table public.spaces add column if not exists season_number integer not null default 1;
+> alter table public.spaces add column if not exists season_start_date date not null default current_date;
+> alter table public.spaces add column if not exists season_end_date date not null default (current_date + interval '90 days')::date;
+> alter table public.spaces add column if not exists season_history jsonb not null default '[]'::jsonb;
+> ```
 
 ### 2. 關閉 Email 驗證信（讓 Email ＋ 密碼 0 秒建立、不吃每小時 2 封信限制）
 1. 左側點 **Authentication → Sign In / Providers → Email**。
@@ -70,7 +76,8 @@ npx web-push generate-vapid-keys
 4. **核心玩法設計**：
    - **地圖進度（0% → 100%）**：純粹由目標本身決定（看最新一筆體重／進度或 5 階段完成度，即時反映、不與微習慣混算；趨勢頁保留 7 日移動平均線供檢視長期走勢）。
    - **微習慣互動積分**：每勾選 1 個微習慣 `+1` 點（不設微習慣也完全沒問題），集滿 **10 點** 即可在「今日打卡」兌換一張 **真心話卡** 或 **輕鬆大冒險卡**（各 100 題不重複，也可自己改寫題目），送出後對方會在 `紀念冊 → 互動卡` 直接打字或附照片回覆並永久收錄。
-   - **每日營火支線、明信片與許願池**：全部已串接 Supabase 即時同步，且每人只能編輯自己的目標與個人資料。
+   - **賽季制 × 旅程護照 × 年度總回顧**：點地圖頂部中間的賽季膠囊即可打開「旅程護照」，支援自由設定每季長短（30／60／90 天、對齊年底 12/31 或任意自訂日期）、延長 14 天衝刺、每季結算蓋章收錄（可各自延續數值或換全新目標、可標記慶功心願已實現），並自動彙整「年度總回顧」。
+   - **每日營火支線、明信片與許願池**：全部跨季永久保留並串接 Supabase 即時同步，且每人只能編輯自己的目標與個人資料。
 
 ### 測試階段如何清空測試帳號重測
 1. 在 Supabase 左側點 **Authentication → Users** → 找到測試帳號右側 `...` → **Delete user**（連動刪除所有該帳號的資料表紀錄）。

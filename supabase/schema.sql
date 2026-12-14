@@ -18,12 +18,16 @@ create table if not exists public.profiles (
   updated_at timestamptz not null default now()
 );
 
--- 2. 雙人旅途空間（支援多組伴侶／夥伴，透過 RLS 完全隔離）
+-- 2. 雙人旅途空間（支援多組伴侶／夥伴，含賽季期限與旅程護照歷史）
 create table if not exists public.spaces (
   id uuid primary key default gen_random_uuid(),
-  name text not null default '2027 雙人旅途',
+  name text not null default '我們的新旅程',
   invite_code text not null unique default upper(substr(md5(random()::text), 1, 6)),
-  shared_wish text not null default '一起去日本來一趟不趕行程的溫泉美食小旅行',
+  shared_wish text not null default '一起去一趟不趕行程的小旅行',
+  season_number integer not null default 1,
+  season_start_date date not null default current_date,
+  season_end_date date not null default (current_date + interval '90 days')::date,
+  season_history jsonb not null default '[]'::jsonb,
   created_by uuid references auth.users(id) on delete set null,
   created_at timestamptz not null default now()
 );

@@ -11,6 +11,8 @@ import type {
   GoalType,
   MetricEntry,
   PostcardItem,
+  SeasonPlayerSnapshot,
+  SeasonRecord,
   SpaceInfo,
   StageMilestone,
   TravelerProfile,
@@ -93,6 +95,34 @@ function getRecentDate(daysAgo: number): string {
   const m = String(d.getMonth() + 1).padStart(2, '0')
   const day = String(d.getDate()).padStart(2, '0')
   return `${y}-${m}-${day}`
+}
+
+export function addDaysToDate(dateStr: string, days: number): string {
+  const [y, m, d] = dateStr.split('-').map(Number)
+  const dt = new Date(y, (m || 1) - 1, d || 1)
+  dt.setDate(dt.getDate() + days)
+  const yy = dt.getFullYear()
+  const mm = String(dt.getMonth() + 1).padStart(2, '0')
+  const dd = String(dt.getDate()).padStart(2, '0')
+  return `${yy}-${mm}-${dd}`
+}
+
+export function getDaysBetween(fromDateStr: string, toDateStr: string): number {
+  const [y1, m1, d1] = fromDateStr.split('-').map(Number)
+  const [y2, m2, d2] = toDateStr.split('-').map(Number)
+  const t1 = new Date(y1, (m1 || 1) - 1, d1 || 1).getTime()
+  const t2 = new Date(y2, (m2 || 1) - 1, d2 || 1).getTime()
+  return Math.round((t2 - t1) / (1000 * 60 * 60 * 24))
+}
+
+export function getSmartSeasonEndDate(startDate: string, presetDays = 90): string {
+  const year = startDate.slice(0, 4)
+  const yearEnd = `${year}-12-31`
+  const daysToYearEnd = getDaysBetween(startDate, yearEnd)
+  if (presetDays === 90 && daysToYearEnd > 0 && daysToYearEnd <= 110) {
+    return yearEnd
+  }
+  return addDaysToDate(startDate, presetDays)
 }
 
 function getDailySeedIndex(dateStr: string, poolLen: number): number {
@@ -182,10 +212,14 @@ function createInitialState() {
 
   return {
     space: {
-      name: '2027 雙人旅途地圖',
+      name: '第一季：輕盈出發',
       inviteCode: 'WC2027',
-      sharedWish: '一起去日本來一趟不趕行程的溫泉美食小旅行'
+      sharedWish: '一起去吃一頓不趕時間的早午餐',
+      seasonNumber: 1,
+      seasonStartDate: getRecentDate(18),
+      seasonEndDate: getSmartSeasonEndDate(getRecentDate(18), 90)
     } as SpaceInfo,
+    seasonHistory: [] as SeasonRecord[],
     travelers: {
       A: {
         id: 'A',
@@ -367,6 +401,8 @@ const hasCompletedOnboarding = ref<boolean>(false)
 
 const initData = createInitialState()
 const space = ref<SpaceInfo>(initData.space)
+const seasonHistory = ref<SeasonRecord[]>(initData.seasonHistory)
+const dismissedSeasonReminderFor = ref<string>('')
 const travelers = ref<Record<'A' | 'B', TravelerProfile>>(initData.travelers)
 const postcards = ref<PostcardItem[]>(initData.postcards)
 const todayQuestion = ref<DailyQuestionRecord>(initData.todayQuestion)
@@ -411,8 +447,12 @@ export function useWishcraftStore() {
     space.value = {
       name: '我們的新旅程',
       inviteCode: '',
-      sharedWish: '一起去一趟不趕行程的小旅行'
+      sharedWish: '一起去一趟不趕行程的小旅行',
+      seasonNumber: 1,
+      seasonStartDate: today,
+      seasonEndDate: getSmartSeasonEndDate(today, 90)
     }
+    seasonHistory.value = []
     travelers.value.A = {
       ...travelers.value.A,
       id: 'A',
@@ -574,10 +614,18 @@ export function useWishcraftStore() {
     ])
 
     if (sp) {
+      const startDate = sp.season_start_date ? String(sp.season_start_date).slice(0, 10) : todayStr
+      const endDate = sp.season_end_date ? String(sp.season_end_date).slice(0, 10) : getSmartSeasonEndDate(startDate, 90)
       space.value = {
         name: sp.name,
         inviteCode: sp.invite_code,
-        sharedWish: sp.shared_wish
+        sharedWish: sp.shared_wish,
+        seasonNumber: Number(sp.season_number ?? 1),
+        seasonStartDate: startDate,
+        seasonEndDate: endDate
+      }
+      if (Array.isArray(sp.season_history)) {
+        seasonHistory.value = sp.season_history as SeasonRecord[]
       }
     }
 
@@ -751,7 +799,16 @@ export function useWishcraftStore() {
       const saved = localStorage.getItem(STORAGE_KEY)
       if (saved) {
         const parsed = JSON.parse(saved)
-        if (parsed.space) space.value = parsed.space
+        if (parsed.space) {
+          const todayFallback = getRecentDate(0)
+          space.value = {
+            ...parsed.space,
+            seasonNumber: Number(parsed.space.seasonNumber ?? 1),
+            seasonStartDate: parsed.space.seasonStartDate || todayFallback,
+            seasonEndDate: parsed.space.seasonEndDate || getSmartSeasonEndDate(parsed.space.seasonStartDate || todayFallback, 90)
+          }
+        }
+        if (Array.isArray(parsed.seasonHistory)) seasonHistory.value = parsed.seasonHistory
         if (parsed.travelers) {
           travelers.value = parsed.travelers
           // 啟動時先以最新公式靜默對齊進度，避免版本更新後第一次打卡因舊快取數值倒退
@@ -826,7 +883,7 @@ export function useWishcraftStore() {
     document.documentElement.setAttribute('data-theme', theme.value)
 
     watch(
-      [space, travelers, postcards, todayQuestion, todayChallenge, seenQuestionIndices, seenChallengeIndices, hasOpenedTodayOrb, savedQuestions, savedChallenges, wishPool, theme, mapStyle, activePlayerId, hasCompletedOnboarding],
+      [space, seasonHistory, travelers, postcards, todayQuestion, todayChallenge, seenQuestionIndices, seenChallengeIndices, hasOpenedTodayOrb, savedQuestions, savedChallenges, wishPool, theme, mapStyle, activePlayerId, hasCompletedOnboarding],
       () => {
         // 已登入雲端帳號時不覆寫本機示範模式快取，避免兩邊資料互染
         if (sync.authUser.value) return
@@ -835,6 +892,7 @@ export function useWishcraftStore() {
             STORAGE_KEY,
             JSON.stringify({
               space: space.value,
+              seasonHistory: seasonHistory.value,
               travelers: travelers.value,
               postcards: postcards.value,
               todayQuestion: todayQuestion.value,
@@ -1927,6 +1985,7 @@ export function useWishcraftStore() {
     customMilestoneTitles?: string[]
     partnerInviteCode?: string
     sharedWish: string
+    seasonEndDate?: string
     selectedHabits: { title: string; subtitle: string; tier: 'core' | 'bonus' }[]
   }) {
     if (payload) {
@@ -1986,6 +2045,10 @@ export function useWishcraftStore() {
       if (payload.sharedWish.trim()) {
         space.value.sharedWish = payload.sharedWish.trim()
       }
+      const todayStart = getRecentDate(0)
+      space.value.seasonNumber = space.value.seasonNumber || 1
+      space.value.seasonStartDate = todayStart
+      space.value.seasonEndDate = payload.seasonEndDate || getSmartSeasonEndDate(todayStart, 90)
       recomputeMapProgress(t)
 
       // 若已登入 Supabase，背景建立或加入真實雙人空間並上傳頭像
@@ -2002,6 +2065,8 @@ export function useWishcraftStore() {
             targetValue: t.targetValue,
             unit: t.unit,
             sharedWish: space.value.sharedWish,
+            seasonStartDate: space.value.seasonStartDate,
+            seasonEndDate: space.value.seasonEndDate,
             partnerInviteCode: payload.partnerInviteCode,
             stages: t.stages,
             habits: t.habits.map(h => ({ title: h.title, subtitle: h.subtitle }))
@@ -2018,6 +2083,262 @@ export function useWishcraftStore() {
     }
     hasCompletedOnboarding.value = true
     showToast(`歡迎啟程，${me.value.name}！`)
+  }
+
+  // ============ 賽季制、旅程護照與年度總回顧 ============
+  const seasonDaysRemaining = computed(() => {
+    const today = getRecentDate(0)
+    return Math.max(0, getDaysBetween(today, space.value.seasonEndDate || today))
+  })
+
+  const isSeasonExpired = computed(() => {
+    const today = getRecentDate(0)
+    return Boolean(space.value.seasonEndDate && today >= space.value.seasonEndDate)
+  })
+
+  const shouldShowSeasonSettlement = computed(() => {
+    const key = `${space.value.seasonNumber}-${space.value.seasonEndDate}`
+    return isSeasonExpired.value && dismissedSeasonReminderFor.value !== key
+  })
+
+  function dismissSeasonReminder() {
+    dismissedSeasonReminderFor.value = `${space.value.seasonNumber}-${space.value.seasonEndDate}`
+  }
+
+  function makePlayerSnapshot(t: TravelerProfile): SeasonPlayerSnapshot {
+    return {
+      id: t.id,
+      name: t.name,
+      avatarImage: t.avatarImage,
+      color: t.color,
+      goalTitle: t.goalTitle,
+      goalType: t.goalType,
+      startValue: t.startValue,
+      endValue: t.currentValue,
+      targetValue: t.targetValue,
+      unit: t.unit,
+      progress: Math.round(t.mapProgress),
+      unlockedStages: t.stages.filter(s => s.unlocked).length
+    }
+  }
+
+  const currentSeasonStats = computed(() => {
+    const start = space.value.seasonStartDate || '2000-01-01'
+    const pc = regularPostcards.value.filter(p => p.createdAt >= start).length
+    const sq =
+      completedQuestions.value.filter(q => q.date >= start).length +
+      completedChallenges.value.filter(c => c.date >= start).length
+    const ic = interactionCards.value.filter(c => c.createdAt >= start).length
+    return { postcards: pc, sideQuests: sq, interactionCards: ic }
+  })
+
+  const annualRecap = computed(() => {
+    const year = (space.value.seasonStartDate || getRecentDate(0)).slice(0, 4)
+    const pastInYear = seasonHistory.value.filter(s => s.startDate.startsWith(year) || s.endDate.startsWith(year))
+
+    const summarizePlayer = (slot: 'A' | 'B') => {
+      const current = makePlayerSnapshot(travelers.value[slot])
+      const snapshots = [
+        ...pastInYear
+          .slice()
+          .reverse()
+          .map(s => s.players[slot])
+          .filter((p): p is SeasonPlayerSnapshot => Boolean(p)),
+        current
+      ]
+      const totalUnlockedStages = snapshots.reduce((acc, s) => acc + s.unlockedStages, 0)
+      const allSameNumericUnit =
+        snapshots.length > 0 &&
+        snapshots.every(s => s.goalType !== 'milestone_only' && s.unit && s.unit === snapshots[0].unit)
+
+      if (allSameNumericUnit) {
+        const firstStart = snapshots[0].startValue
+        const latestEnd = snapshots[snapshots.length - 1].endValue
+        const delta = Math.round((latestEnd - firstStart) * 10) / 10
+        const sign = delta > 0 ? '+' : ''
+        return {
+          mode: 'numeric' as const,
+          name: current.name,
+          color: current.color,
+          headline: `${sign}${delta} ${current.unit}`,
+          detail: `${firstStart} → ${latestEnd} ${current.unit}（共解鎖 ${totalUnlockedStages} 站）`,
+          seasonsCount: snapshots.length
+        }
+      }
+      const titles = snapshots.map(s => s.goalTitle).filter(Boolean)
+      return {
+        mode: 'multi' as const,
+        name: current.name,
+        color: current.color,
+        headline: `走過 ${snapshots.length} 季目標`,
+        detail: `${titles.join(' · ')}（共解鎖 ${totalUnlockedStages} 站）`,
+        seasonsCount: snapshots.length
+      }
+    }
+
+    const totalPostcards = regularPostcards.value.filter(p => p.createdAt.startsWith(year)).length
+    const totalSideQuests =
+      completedQuestions.value.filter(q => q.date.startsWith(year)).length +
+      completedChallenges.value.filter(c => c.date.startsWith(year)).length
+    const totalInteractionCards = interactionCards.value.filter(c => c.createdAt.startsWith(year)).length
+    const totalFulfilledWishes =
+      wishPool.value.filter(w => w.fulfilled && (w.fulfilledAt || w.createdAt).startsWith(year)).length +
+      pastInYear.filter(s => s.wishFulfilled).length
+
+    return {
+      year,
+      totalSeasons: pastInYear.length + 1,
+      playerA: summarizePlayer('A'),
+      playerB: summarizePlayer('B'),
+      totalPostcards,
+      totalSideQuests,
+      totalInteractionCards,
+      totalFulfilledWishes
+    }
+  })
+
+  function extendCurrentSeason(extraDays = 14) {
+    const base =
+      space.value.seasonEndDate && space.value.seasonEndDate > getRecentDate(0)
+        ? space.value.seasonEndDate
+        : getRecentDate(0)
+    const nextEnd = addDaysToDate(base, extraDays)
+    space.value.seasonEndDate = nextEnd
+    dismissSeasonReminder()
+    showToast(`已為本季延長 ${extraDays} 天衝刺期（新結束日 ${nextEnd}）`)
+    if (sync.client && sync.authUser.value && sync.currentSpaceId.value) {
+      sync.client
+        .from('spaces')
+        .update({ season_end_date: nextEnd })
+        .eq('id', sync.currentSpaceId.value)
+        .then(() => {})
+    }
+  }
+
+  function settleAndStartNextSeason(payload: {
+    nextName: string
+    nextSharedWish: string
+    nextEndDate: string
+    goalTitle: string
+    goalType: GoalType
+    startValue: number
+    targetValue: number
+    unit: string
+    customMilestoneTitles?: string[]
+  }) {
+    const today = getRecentDate(0)
+    const isPartnerJoined = !sync.authUser.value || Boolean(sync.partnerUserId.value)
+
+    // 1. 將本季蓋上旅途印章並收進「走過的旅途篇章」
+    const record: SeasonRecord = {
+      id: `season-${space.value.seasonNumber}-${Date.now()}`,
+      number: space.value.seasonNumber,
+      name: space.value.name,
+      startDate: space.value.seasonStartDate,
+      endDate: space.value.seasonEndDate,
+      sharedWish: space.value.sharedWish,
+      wishFulfilled: false,
+      settledAt: today,
+      players: {
+        A: makePlayerSnapshot(travelers.value.A),
+        ...(isPartnerJoined ? { B: makePlayerSnapshot(travelers.value.B) } : {})
+      },
+      stats: { ...currentSeasonStats.value }
+    }
+    seasonHistory.value = [record, ...seasonHistory.value]
+
+    // 2. 開啟下一季（明信片、支線、互動卡、許願池、微習慣積分、體重歷史全部永久保留！）
+    const nextNumber = space.value.seasonNumber + 1
+    space.value.seasonNumber = nextNumber
+    space.value.name = payload.nextName.trim() || `第 ${nextNumber} 季旅途`
+    space.value.sharedWish = payload.nextSharedWish.trim() || space.value.sharedWish
+    space.value.seasonStartDate = today
+    space.value.seasonEndDate = payload.nextEndDate || getSmartSeasonEndDate(today, 90)
+    dismissedSeasonReminderFor.value = ''
+
+    // 3. 更新我的新一季目標與 5 站（保留歷史體重明細與微習慣積分）
+    const t = me.value
+    t.goalTitle = payload.goalTitle.trim() || t.goalTitle
+    t.goalType = payload.goalType
+    t.startValue = payload.startValue
+    t.targetValue = payload.targetValue
+    t.currentValue = payload.startValue
+    t.unit = payload.unit.trim() || t.unit
+
+    if (payload.goalType === 'milestone_only' && payload.customMilestoneTitles?.length === 5) {
+      t.stages = t.stages.map((st, idx) => {
+        const label = payload.customMilestoneTitles?.[idx]?.trim() || `階段 ${idx + 1}`
+        return { ...st, title: label, targetLabel: label, unlocked: false, unlockedAt: undefined, celebrated: false }
+      })
+    } else if (payload.goalType !== 'milestone_only') {
+      const diff = (t.targetValue - t.startValue) / 5
+      t.stages = t.stages.map((st, idx) => {
+        const stepVal = Math.round((t.startValue + diff * (idx + 1)) * 10) / 10
+        const delta = Math.round((stepVal - t.startValue) * 10) / 10
+        return {
+          ...st,
+          targetValue: stepVal,
+          targetLabel: t.goalType === 'weight_loss' ? `${delta}${t.unit}` : `${stepVal}${t.unit}`,
+          unlocked: false,
+          unlockedAt: undefined,
+          celebrated: false
+        }
+      })
+    }
+    recomputeMapProgress(t)
+
+    fireWarmConfetti()
+    showToast(`已蓋上第 ${record.number} 季旅途印章，正式啟程「${space.value.name}」！`)
+
+    if (sync.client && sync.authUser.value && sync.currentSpaceId.value) {
+      const spaceId = sync.currentSpaceId.value
+      const uid = sync.authUser.value.id
+      sync.client
+        .from('spaces')
+        .update({
+          name: space.value.name,
+          shared_wish: space.value.sharedWish,
+          season_number: space.value.seasonNumber,
+          season_start_date: space.value.seasonStartDate,
+          season_end_date: space.value.seasonEndDate,
+          season_history: seasonHistory.value
+        })
+        .eq('id', spaceId)
+        .then(() => {})
+
+      sync.client
+        .from('space_members')
+        .update({
+          goal_title: t.goalTitle,
+          goal_type: t.goalType,
+          goal_start_value: t.startValue,
+          goal_target_value: t.targetValue,
+          goal_unit: t.unit
+        })
+        .eq('space_id', spaceId)
+        .eq('user_id', uid)
+        .then(() => {})
+
+      syncMyStagesToSupabase(t)
+    }
+  }
+
+  function toggleSeasonWishFulfilled(seasonId: string) {
+    const target = seasonHistory.value.find(s => s.id === seasonId)
+    if (!target) return
+    target.wishFulfilled = !target.wishFulfilled
+    target.wishFulfilledAt = target.wishFulfilled ? getRecentDate(0) : undefined
+    if (target.wishFulfilled) {
+      fireWarmConfetti()
+      showToast(`已蓋上慶功心願實現章：「${target.sharedWish}」`)
+    }
+    if (sync.client && sync.authUser.value && sync.currentSpaceId.value) {
+      sync.client
+        .from('spaces')
+        .update({ season_history: seasonHistory.value })
+        .eq('id', sync.currentSpaceId.value)
+        .then(() => {})
+    }
   }
 
   function reopenOnboarding() {
@@ -2047,6 +2368,16 @@ export function useWishcraftStore() {
     toastMessage,
     hasCompletedOnboarding,
     space,
+    seasonHistory,
+    seasonDaysRemaining,
+    isSeasonExpired,
+    shouldShowSeasonSettlement,
+    currentSeasonStats,
+    annualRecap,
+    extendCurrentSeason,
+    dismissSeasonReminder,
+    settleAndStartNextSeason,
+    toggleSeasonWishFulfilled,
     travelers,
     postcards,
     regularPostcards,

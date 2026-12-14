@@ -108,10 +108,49 @@ export interface DailyChallengeRecord {
   }
 }
 
+export interface SeasonPlayerSnapshot {
+  id: 'A' | 'B'
+  name: string
+  avatarImage: string
+  color: string
+  goalTitle: string
+  goalType: GoalType
+  startValue: number
+  endValue: number
+  targetValue: number
+  unit: string
+  progress: number
+  unlockedStages: number
+}
+
+export interface SeasonRecord {
+  id: string
+  number: number
+  name: string
+  startDate: string
+  endDate: string
+  sharedWish: string
+  wishFulfilled: boolean
+  wishFulfilledAt?: string
+  settledAt: string
+  players: {
+    A?: SeasonPlayerSnapshot
+    B?: SeasonPlayerSnapshot
+  }
+  stats: {
+    postcards: number
+    sideQuests: number
+    interactionCards: number
+  }
+}
+
 export interface SpaceInfo {
   name: string
   inviteCode: string
   sharedWish: string
+  seasonNumber: number
+  seasonStartDate: string
+  seasonEndDate: string
 }
 
 export interface WishPoolItem {
