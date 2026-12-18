@@ -2,6 +2,12 @@
 
 這份文件整理了 **WishCraft** 從本機開發、串接 Supabase 免費方案、開啟免費無上限 PWA Web Push 推播，到正式部署上 Vercel 的完整步驟。
 
+## 本機 Node.js 版本
+
+使用 nvm 的開發環境可在專案根目錄執行 `nvm use`，採用 `.nvmrc` 指定的 Node.js 版本；若尚未安裝該版本，先執行 `nvm install`。再用 `node --version` 確認目前終端機的版本。這不會自動切換已在執行的服務，需重新啟動開發伺服器。
+
+`.nvmrc` 指定 26.15.1，以避開 [CVE-2026-143945](https://nodejs.org/en/blog/vulnerability/december-2026-json-parse-vulnerability) 影響的 Node.js 26 版本。部署平台與 CI 的 Node.js 版本需分別確認；`.nvmrc` 不保證這些環境會自動採用此版本。
+
 ---
 
 ## 一、Supabase 後台設定（全部免費）
