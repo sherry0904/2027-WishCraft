@@ -5,6 +5,7 @@ import { DAILY_QUESTIONS_365 } from '~/data/dailyQuestions'
 import { DAILY_CHALLENGES_365 } from '~/data/dailyChallenges'
 import { useSupabaseSync } from '~/composables/useSupabaseSync'
 import { addDaysToDate, getDaysBetween, getSmartSeasonEndDate } from '~/utils/seasonDate'
+import { calculateGoalProgress } from '~/utils/goalProgress'
 import type {
   BiomeStation,
   DailyChallengeRecord,
@@ -1131,21 +1132,9 @@ export function useWishcraftStore() {
   }
 
   function recomputeMapProgress(t: TravelerProfile) {
-    let goalPct = 0
-    if (t.goalType === 'milestone_only') {
-      const doneStages = t.stages.filter(s => s.unlocked).length
-      goalPct = (doneStages / Math.max(1, t.stages.length)) * 100
-    } else {
+    if (t.goalType !== 'milestone_only') {
       // 直接以最新一筆紀錄計算地圖進度與階段達標（趨勢頁仍保留 7 日移動平均線供檢視長期走勢）
       const latestVal = t.metricLogs.length ? t.metricLogs[t.metricLogs.length - 1].value : t.currentValue
-      if (t.goalType === 'weight_loss') {
-        const totalDrop = Math.max(0.1, t.startValue - t.targetValue)
-        goalPct = Math.max(0, Math.min(100, ((t.startValue - latestVal) / totalDrop) * 100))
-      } else {
-        const totalGain = Math.max(0.1, t.targetValue - t.startValue)
-        goalPct = Math.max(0, Math.min(100, ((latestVal - t.startValue) / totalGain) * 100))
-      }
-
       const newlyUnlockedStages: StageMilestone[] = []
       for (const st of t.stages) {
         const hit =
@@ -1174,11 +1163,11 @@ export function useWishcraftStore() {
         ? newlyUnlockedStages[newlyUnlockedStages.length - 1].title
         : null
       // 地圖進度 100% 純由目標決定，與微習慣互動積分徹底分離
-      t.mapProgress = Math.max(0, Math.min(100, Math.round(goalPct * 10) / 10))
+      t.mapProgress = calculateGoalProgress(t)
       return newlyUnlocked
     }
 
-    t.mapProgress = Math.max(0, Math.min(100, Math.round(goalPct * 10) / 10))
+    t.mapProgress = calculateGoalProgress(t)
     return null
   }
 
