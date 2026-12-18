@@ -406,7 +406,8 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
 import { Camera, Check, Copy } from 'lucide-vue-next'
-import { addDaysToDate, getSmartSeasonEndDate, useWishcraftStore } from '~/composables/useWishcraftStore'
+import { useWishcraftStore } from '~/composables/useWishcraftStore'
+import { addDaysToDate, getSmartSeasonEndDate } from '~/utils/seasonDate'
 import { useSupabaseSync } from '~/composables/useSupabaseSync'
 import { compressImageToWebP } from '~/utils/imageCompress'
 import type { GoalType } from '~/types/wishcraft'
