@@ -19,7 +19,7 @@
 
 > **若之前已經跑過舊版 SQL**：
 > 1. 請確保已執行過 `join_space_by_code` 的 2 人上限版本與 `spaces_select_member` 讀取規則；
-> 2. 升級**賽季制與旅程護照**只需在 SQL Editor 執行下面 4 行安全指令（不會影響任何現有資料）：
+> 2. 升級**賽季制與旅程護照**前，先確認實際資料表結構、備份與欄位用途。以下指令會為缺少欄位的既有空間套用預設值；預設日期不一定是實際旅程日期。若欄位已存在但型別或預設值不同，`if not exists` 不會修正。請先審核並在適當環境測試：
 > ```sql
 > alter table public.spaces add column if not exists season_number integer not null default 1;
 > alter table public.spaces add column if not exists season_start_date date not null default current_date;
