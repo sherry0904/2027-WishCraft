@@ -1,6 +1,7 @@
 import { ref } from 'vue'
 import type { RealtimeChannel, User } from '@supabase/supabase-js'
 import { useSupabaseClient } from '~/composables/useSupabaseClient'
+import { joinExistingSpace } from '~/utils/joinExistingSpace'
 import type { GoalType, StageMilestone } from '~/types/wishcraft'
 
 const authUser = ref<User | null>(null)
@@ -156,42 +157,32 @@ export function useSupabaseSync() {
     try {
     const uid = authUser.value.id
 
+    let spaceId = currentSpaceId.value
+    let inviteCode = ''
+    let memberRole: 'owner' | 'member' = 'owner'
+    if (payload.partnerInviteCode?.trim()) {
+      const joined = await joinExistingSpace(client, uid, payload.partnerInviteCode)
+      if (!joined.ok || !joined.spaceId) throw new Error(joined.error || '無法加入旅途，請稍後再試。')
+      spaceId = joined.spaceId
+      memberRole = joined.role || 'member'
+    }
+
     // 若頭像是 data URL，自動上傳到 Supabase Storage
     let finalAvatar = payload.avatarImage
     if (finalAvatar.startsWith('data:')) {
       finalAvatar = await uploadMediaToStorage(finalAvatar, `avatars/${uid}/avatar.webp`)
-    }
-
-    await client.from('profiles').upsert({
-      id: uid,
-      display_name: payload.name,
-      avatar_url: finalAvatar,
-      accent_color: payload.color,
-      has_completed_onboarding: true,
-      updated_at: new Date().toISOString()
-    })
-
-    let spaceId = currentSpaceId.value
-    let inviteCode = ''
-
-    // 若有輸入對方邀請碼，直接透過安全 RPC 加入對方空間
-    if (payload.partnerInviteCode?.trim()) {
-      const { data: joinedId, error } = await client.rpc('join_space_by_code', {
-        code: payload.partnerInviteCode.trim()
-      })
-      if (!error && joinedId) {
-        spaceId = joinedId as string
-      }
+      if (finalAvatar.startsWith('data:')) throw new Error('無法上傳頭像，請稍後再試。')
     }
 
     // 否則查詢現有空間，或建立一間新的雙人空間
     if (!spaceId) {
-      const { data: existingMember } = await client
+      const { data: existingMember, error: membershipLookupError } = await client
         .from('space_members')
         .select('space_id')
         .eq('user_id', uid)
-        .limit(1)
         .maybeSingle()
+
+      if (membershipLookupError) throw new Error('無法確認旅途資料，請稍後再試。')
 
       if (existingMember?.space_id) {
         spaceId = existingMember.space_id
@@ -208,9 +199,7 @@ export function useSupabaseSync() {
           .select('id, invite_code')
           .single()
 
-        if (createSpaceErr) {
-          console.error('[WishCraft] create space error:', createSpaceErr.message)
-        }
+        if (createSpaceErr) throw new Error('無法建立旅途，請稍後再試。')
         if (createdSpace) {
           spaceId = createdSpace.id
           inviteCode = createdSpace.invite_code
@@ -218,20 +207,21 @@ export function useSupabaseSync() {
       }
     }
 
-    if (!spaceId) return null
+    if (!spaceId) throw new Error('無法取得旅途資料，請稍後再試。')
     currentSpaceId.value = spaceId
 
     if (!inviteCode) {
-      const { data: sp } = await client.from('spaces').select('invite_code').eq('id', spaceId).maybeSingle()
+      const { data: sp, error: spaceLookupError } = await client.from('spaces').select('invite_code').eq('id', spaceId).maybeSingle()
+      if (spaceLookupError || !sp) throw new Error('無法讀取旅途資料，請稍後再試。')
       inviteCode = sp?.invite_code || ''
     }
 
     // 寫入 space_members
-    await client.from('space_members').upsert(
+    const { error: memberError } = await client.from('space_members').upsert(
       {
         space_id: spaceId,
         user_id: uid,
-        role: payload.partnerInviteCode?.trim() ? 'member' : 'owner',
+        role: memberRole,
         goal_title: payload.goalTitle,
         goal_type: payload.goalType,
         goal_start_value: payload.startValue,
@@ -240,6 +230,7 @@ export function useSupabaseSync() {
       },
       { onConflict: 'space_id,user_id' }
     )
+    if (memberError) throw new Error('無法儲存旅途成員資料，請稍後再試。')
 
     // 寫入 5 個階段站點
     const stageRows = payload.stages.map(st => ({
@@ -251,17 +242,19 @@ export function useSupabaseSync() {
       target_value: st.targetValue,
       reward_title: st.rewardTitle
     }))
-    await client.from('stages').upsert(stageRows, { onConflict: 'space_id,user_id,stage_index' })
+    const { error: stagesError } = await client.from('stages').upsert(stageRows, { onConflict: 'space_id,user_id,stage_index' })
+    if (stagesError) throw new Error('無法儲存階段目標，請稍後再試。')
 
     // 寫入初始微習慣（若使用者選擇 0 個微習慣則不寫入）
     if (payload.habits.length > 0) {
-      const { data: existingHabits } = await client
+      const { data: existingHabits, error: habitsLookupError } = await client
         .from('habits')
         .select('id')
         .eq('space_id', spaceId)
         .eq('user_id', uid)
+      if (habitsLookupError) throw new Error('無法確認微習慣資料，請稍後再試。')
       if (!existingHabits || existingHabits.length === 0) {
-        await client.from('habits').insert(
+        const { error: habitsError } = await client.from('habits').insert(
           payload.habits.map((h, i) => ({
             space_id: spaceId,
             user_id: uid,
@@ -270,13 +263,14 @@ export function useSupabaseSync() {
             sort_order: i
           }))
         )
+        if (habitsError) throw new Error('無法儲存微習慣，請稍後再試。')
       }
     }
 
     // 寫入第一筆起始數值紀錄
     if (payload.goalType !== 'milestone_only') {
       const today = new Date().toISOString().slice(0, 10)
-      await client.from('metric_logs').upsert(
+      const { error: metricError } = await client.from('metric_logs').upsert(
         {
           space_id: spaceId,
           user_id: uid,
@@ -285,7 +279,18 @@ export function useSupabaseSync() {
         },
         { onConflict: 'space_id,user_id,log_date' }
       )
+      if (metricError) throw new Error('無法儲存起始紀錄，請稍後再試。')
     }
+
+    const { error: profileError } = await client.from('profiles').upsert({
+      id: uid,
+      display_name: payload.name,
+      avatar_url: finalAvatar,
+      accent_color: payload.color,
+      has_completed_onboarding: true,
+      updated_at: new Date().toISOString()
+    })
+    if (profileError) throw new Error('無法儲存旅人資料，請稍後再試。')
 
     isCloudSynced.value = true
     return { spaceId, inviteCode }
@@ -295,11 +300,9 @@ export function useSupabaseSync() {
   }
 
   async function joinSpaceByCode(code: string): Promise<{ ok: boolean; error?: string; spaceId?: string }> {
-    if (!client || !authUser.value) return { ok: false, error: '請先登入帳號' }
-    const { data, error } = await client.rpc('join_space_by_code', { code: code.trim() })
-    if (error) return { ok: false, error: error.message }
-    currentSpaceId.value = data as string
-    return { ok: true, spaceId: data as string }
+    const result = await joinExistingSpace(client, authUser.value?.id, code)
+    if (result.ok && result.spaceId) currentSpaceId.value = result.spaceId
+    return result
   }
 
   function subscribeSpaceRealtime(spaceId: string, onChange: () => void) {

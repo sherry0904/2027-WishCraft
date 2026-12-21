@@ -365,6 +365,7 @@
                   class="w-full rounded-xl bg-[var(--bg-paper-soft)] border border-[var(--border-strong)] px-3.5 py-2.5 text-center font-display text-base font-bold uppercase tracking-[0.25em]"
                 />
               </div>
+              <p v-if="finishError" role="alert" class="text-xs font-bold text-[#a13f35]">{{ finishError }}</p>
             </template>
           </div>
 
@@ -373,7 +374,8 @@
             <button
               v-if="step > 1"
               type="button"
-              class="rounded-2xl bg-[var(--bg-paper-soft)] px-4 py-2.5 text-xs font-bold text-[var(--ink-secondary)] cursor-pointer"
+              :disabled="isFinishing"
+              class="rounded-2xl bg-[var(--bg-paper-soft)] px-4 py-2.5 text-xs font-bold text-[var(--ink-secondary)] cursor-pointer disabled:opacity-50"
               @click="step--"
             >
               上一步
@@ -391,10 +393,11 @@
             <button
               v-else
               type="button"
-              class="btn-tactile rounded-2xl bg-[var(--sage)] px-6 py-2.5 text-xs font-bold text-white cursor-pointer"
+              :disabled="isFinishing"
+              class="btn-tactile rounded-2xl bg-[var(--sage)] px-6 py-2.5 text-xs font-bold text-white cursor-pointer disabled:opacity-50"
               @click="finish"
             >
-              踏上旅途
+              {{ isFinishing ? '儲存中…' : '踏上旅途' }}
             </button>
           </div>
         </div>
@@ -428,6 +431,8 @@ const shouldShowOnboarding = computed(() => {
 })
 
 const step = ref(1)
+const isFinishing = ref(false)
+const finishError = ref('')
 const partnerCodeInput = ref(pendingInviteCode.value || '')
 
 const avatarPresets = [
@@ -586,26 +591,41 @@ async function copyCode() {
   }
 }
 
-function finish() {
+async function finish() {
+  if (isFinishing.value) return
+  finishError.value = ''
+  if (pendingAdventureMode.value === 'join' && !(partnerCodeInput.value || pendingInviteCode.value).trim()) {
+    finishError.value = '請先輸入旅伴的邀請碼'
+    return
+  }
+  isFinishing.value = true
   const isCreator = Boolean(authUser.value && pendingAdventureMode.value !== 'join')
-  completeOnboarding({
-    spaceName: form.spaceName,
-    name: form.name,
-    avatarImage: form.avatarImage,
-    color: form.color,
-    goalTitle: form.goalTitle,
-    goalType: form.goalType,
-    startValue: form.startValue,
-    targetValue: form.targetValue,
-    unit: form.unit,
-    customMilestoneTitles: form.customMilestoneTitles,
-    partnerInviteCode: partnerCodeInput.value || pendingInviteCode.value,
-    sharedWish: form.sharedWish,
-    seasonEndDate: form.seasonEndDate,
-    selectedHabits: form.selectedHabits
-  })
-  if (isCreator) {
-    emit('spaceCreated')
+  try {
+    const result = await completeOnboarding({
+      spaceName: form.spaceName,
+      name: form.name,
+      avatarImage: form.avatarImage,
+      color: form.color,
+      goalTitle: form.goalTitle,
+      goalType: form.goalType,
+      startValue: form.startValue,
+      targetValue: form.targetValue,
+      unit: form.unit,
+      customMilestoneTitles: form.customMilestoneTitles,
+      partnerInviteCode: pendingAdventureMode.value === 'join' ? partnerCodeInput.value || pendingInviteCode.value : undefined,
+      sharedWish: form.sharedWish,
+      seasonEndDate: form.seasonEndDate,
+      selectedHabits: form.selectedHabits
+    })
+    if (!result.ok) {
+      finishError.value = result.error || '儲存失敗，請稍後再試。'
+      return
+    }
+    if (isCreator) emit('spaceCreated')
+  } catch {
+    finishError.value = '儲存失敗，請稍後再試。'
+  } finally {
+    isFinishing.value = false
   }
 }
 </script>

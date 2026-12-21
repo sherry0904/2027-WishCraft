@@ -521,12 +521,16 @@ export function useWishcraftStore() {
     }
 
     // 2. 讀取自己所屬的雙人空間
-    const { data: myMembership } = await sync.client
+    const { data: myMembership, error: membershipError } = await sync.client
       .from('space_members')
       .select('*')
       .eq('user_id', uid)
-      .limit(1)
       .maybeSingle()
+
+    if (membershipError) {
+      showToast('無法讀取旅途資料，請稍後重新整理再試。')
+      return
+    }
 
     if (!myMembership) {
       sync.currentSpaceId.value = null
@@ -1934,7 +1938,7 @@ export function useWishcraftStore() {
     }
   }
 
-  function completeOnboarding(payload?: {
+  async function completeOnboarding(payload?: {
     spaceName?: string
     name: string
     avatarImage: string
@@ -1949,7 +1953,10 @@ export function useWishcraftStore() {
     sharedWish: string
     seasonEndDate?: string
     selectedHabits: { title: string; subtitle: string; tier: 'core' | 'bonus' }[]
-  }) {
+  }): Promise<{ ok: boolean; error?: string }> {
+    if (payload && sync.isConfigured && !sync.authUser.value && !sync.bypassAuthForDemo.value) {
+      return { ok: false, error: '登入狀態已失效，請重新登入後再試。' }
+    }
     if (payload) {
       const t = me.value
       t.name = payload.name.trim() || t.name
@@ -2013,10 +2020,11 @@ export function useWishcraftStore() {
       space.value.seasonEndDate = payload.seasonEndDate || getSmartSeasonEndDate(todayStart, 90)
       recomputeMapProgress(t)
 
-      // 若已登入 Supabase，背景建立或加入真實雙人空間並上傳頭像
+      // 雲端保存完成後才結束引導，失敗時保留表單供重試。
       if (sync.authUser.value) {
-        sync
-          .ensureSpaceAndSaveOnboarding({
+        const userId = sync.authUser.value.id
+        try {
+          const res = await sync.ensureSpaceAndSaveOnboarding({
             spaceName: space.value.name,
             name: t.name,
             avatarImage: t.avatarImage,
@@ -2033,18 +2041,18 @@ export function useWishcraftStore() {
             stages: t.stages,
             habits: t.habits.map(h => ({ title: h.title, subtitle: h.subtitle }))
           })
-          .then(res => {
-            if (res?.inviteCode) {
-              space.value.inviteCode = res.inviteCode
-            }
-            if (sync.authUser.value) {
-              hydrateFromSupabase(sync.authUser.value)
-            }
-          })
+          if (!res) return { ok: false, error: '無法連線，請稍後再試。' }
+          if (sync.authUser.value?.id !== userId) return { ok: false, error: '登入狀態已改變，請重新登入後再試。' }
+          space.value.inviteCode = res.inviteCode
+          if (sync.authUser.value) await hydrateFromSupabase(sync.authUser.value)
+        } catch (error) {
+          return { ok: false, error: error instanceof Error ? error.message : '儲存失敗，請稍後再試。' }
+        }
       }
     }
     hasCompletedOnboarding.value = true
     showToast(`歡迎啟程，${me.value.name}！`)
+    return { ok: true }
   }
 
   // ============ 賽季制、旅程護照與年度總回顧 ============
