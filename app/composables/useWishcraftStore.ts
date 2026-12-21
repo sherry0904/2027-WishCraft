@@ -521,6 +521,7 @@ export function useWishcraftStore() {
       .maybeSingle()
     if (!isCurrentSession()) return
 
+    const profileCompletedOnboarding = Boolean(myProfile?.has_completed_onboarding)
     if (myProfile) {
       travelers.value.A.name = myProfile.display_name || travelers.value.A.name
       travelers.value.A.avatarImage = myProfile.avatar_url || travelers.value.A.avatarImage
@@ -529,9 +530,6 @@ export function useWishcraftStore() {
       if (myProfile.map_style === 'fresh' || myProfile.map_style === 'storybook') {
         mapStyle.value = myProfile.map_style
       }
-      hasCompletedOnboarding.value = Boolean(myProfile.has_completed_onboarding)
-    } else {
-      hasCompletedOnboarding.value = false
     }
 
     // 2. 讀取自己所屬的雙人空間
@@ -550,34 +548,16 @@ export function useWishcraftStore() {
     if (!myMembership) {
       sync.currentSpaceId.value = null
       sync.partnerUserId.value = null
-      // 若之前因 RLS 擋住而有 profile 卻缺 space，自動補建一次雙人空間並產生邀請碼
-      if (myProfile?.has_completed_onboarding) {
-        const t = travelers.value.A
-        const repaired = await sync.ensureSpaceAndSaveOnboarding({
-          spaceName: space.value.name || '我們的新旅程',
-          name: t.name || '旅人',
-          avatarImage: t.avatarImage,
-          color: t.color,
-          goalTitle: t.goalTitle,
-          goalType: t.goalType,
-          startValue: t.startValue,
-          targetValue: t.targetValue,
-          unit: t.unit,
-          sharedWish: space.value.sharedWish || '一起去一趟不趕行程的小旅行',
-          stages: t.stages,
-          habits: t.habits.map(h => ({ title: h.title, subtitle: h.subtitle }))
-        })
-        if (!isCurrentSession()) return
-        if (repaired?.spaceId) {
-          space.value.inviteCode = repaired.inviteCode
-          await hydrateFromSupabase(user)
-        }
-      }
+      sync.partnerStatus.value = 'none'
+      sync.isCloudSynced.value = false
+      // 沒有進行中旅程（包含新帳號、剛離開或剛封存原旅程）時，導回引導流程以開啟或加入新旅程
+      hasCompletedOnboarding.value = false
       return
     }
 
     const spaceId = myMembership.space_id as string
     sync.currentSpaceId.value = spaceId
+    hasCompletedOnboarding.value = profileCompletedOnboarding
     activePlayerId.value = 'A'
 
     const todayStr = getRecentDate(0)
@@ -626,6 +606,13 @@ export function useWishcraftStore() {
 
     const partnerMember = (members || []).find(m => m.user_id !== uid)
     sync.partnerUserId.value = partnerMember?.user_id || null
+    if (!partnerMember) {
+      sync.partnerStatus.value = 'none'
+    } else if (partnerMember.status === 'left') {
+      sync.partnerStatus.value = 'left'
+    } else {
+      sync.partnerStatus.value = 'active'
+    }
 
     if (partnerMember) {
       const { data: pProf } = await sync.client
@@ -2349,6 +2336,63 @@ export function useWishcraftStore() {
     hasCompletedOnboarding.value = false
   }
 
+  async function joinPartnerSpace(code: string): Promise<{ ok: boolean; error?: string; spaceId?: string }> {
+    const res = await sync.joinSpaceByCode(code)
+    if (res.ok && sync.authUser.value) {
+      await hydrateFromSupabase(sync.authUser.value)
+      hasCompletedOnboarding.value = true
+    }
+    return res
+  }
+
+  async function leaveJourney(): Promise<{ ok: boolean; archived?: boolean; error?: string }> {
+    const myProfileSnapshot = {
+      name: travelers.value.A.name,
+      avatarImage: travelers.value.A.avatarImage,
+      color: travelers.value.A.color,
+      softColor: travelers.value.A.softColor
+    }
+    const res = await sync.leaveCurrentSpace()
+    if (!res.ok) return res
+
+    resetToBlankCloudState()
+    travelers.value.A.name = myProfileSnapshot.name
+    travelers.value.A.avatarImage = myProfileSnapshot.avatarImage
+    travelers.value.A.color = myProfileSnapshot.color
+    travelers.value.A.softColor = myProfileSnapshot.softColor
+    sync.pendingAdventureMode.value = 'create'
+    sync.pendingInviteCode.value = ''
+    hasCompletedOnboarding.value = false
+    showToast(
+      res.archived
+        ? '已離開並封存原旅程，現在可以開啟或加入新旅途。'
+        : '已離開原旅程，你可以隨時開啟或加入新旅途。'
+    )
+    return res
+  }
+
+  async function archiveJourney(): Promise<{ ok: boolean; archived?: boolean; error?: string }> {
+    const myProfileSnapshot = {
+      name: travelers.value.A.name,
+      avatarImage: travelers.value.A.avatarImage,
+      color: travelers.value.A.color,
+      softColor: travelers.value.A.softColor
+    }
+    const res = await sync.archiveCurrentSpace()
+    if (!res.ok) return res
+
+    resetToBlankCloudState()
+    travelers.value.A.name = myProfileSnapshot.name
+    travelers.value.A.avatarImage = myProfileSnapshot.avatarImage
+    travelers.value.A.color = myProfileSnapshot.color
+    travelers.value.A.softColor = myProfileSnapshot.softColor
+    sync.pendingAdventureMode.value = 'create'
+    sync.pendingInviteCode.value = ''
+    hasCompletedOnboarding.value = false
+    showToast('原旅程已封存，現在可以開啟新的雙人冒險！')
+    return res
+  }
+
   function resetDemoData() {
     const fresh = createInitialState()
     space.value = fresh.space
@@ -2435,6 +2479,9 @@ export function useWishcraftStore() {
     updateSpaceMeta,
     completeOnboarding,
     reopenOnboarding,
+    joinPartnerSpace,
+    leaveJourney,
+    archiveJourney,
     addHabit,
     removeHabit,
     toggleTheme,

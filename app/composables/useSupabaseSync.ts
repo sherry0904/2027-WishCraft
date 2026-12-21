@@ -9,6 +9,7 @@ const authLoading = ref(true)
 const bypassAuthForDemo = ref(false)
 const currentSpaceId = ref<string | null>(null)
 const partnerUserId = ref<string | null>(null)
+const partnerStatus = ref<'none' | 'active' | 'left'>('none')
 const isCloudSynced = ref(false)
 const isCreatingSpace = ref(false)
 const isPasswordRecovery = ref(false)
@@ -43,12 +44,15 @@ export function useSupabaseSync() {
       return
     }
 
-    const { data } = await client.auth.getSession()
-    setAuthUser(data.session?.user ?? null)
-    authLoading.value = false
+    try {
+      const { data } = await client.auth.getSession()
+      setAuthUser(data.session?.user ?? null)
 
-    if (authUser.value && onSignedIn) {
-      await onSignedIn(authUser.value)
+      if (authUser.value && onSignedIn) {
+        await onSignedIn(authUser.value)
+      }
+    } finally {
+      authLoading.value = false
     }
 
     if (!authListenerBound) {
@@ -63,6 +67,7 @@ export function useSupabaseSync() {
         } else if (!authUser.value) {
           currentSpaceId.value = null
           partnerUserId.value = null
+          partnerStatus.value = 'none'
           isCloudSynced.value = false
           if (realtimeChannel) {
             client.removeChannel(realtimeChannel)
@@ -126,6 +131,7 @@ export function useSupabaseSync() {
     setAuthUser(null)
     currentSpaceId.value = null
     partnerUserId.value = null
+    partnerStatus.value = 'none'
     isCloudSynced.value = false
   }
 
@@ -176,13 +182,11 @@ export function useSupabaseSync() {
 
     let spaceId = currentSpaceId.value
     let inviteCode = ''
-    let memberRole: 'owner' | 'member' = 'owner'
     if (payload.partnerInviteCode?.trim()) {
       const joined = await joinExistingSpace(client, uid, payload.partnerInviteCode)
       requireSameUser()
       if (!joined.ok || !joined.spaceId) throw new Error(joined.error || '無法加入旅途，請稍後再試。')
       spaceId = joined.spaceId
-      memberRole = joined.role || 'member'
     }
 
     // 若頭像是 data URL，自動上傳到 Supabase Storage
@@ -193,39 +197,22 @@ export function useSupabaseSync() {
       if (finalAvatar.startsWith('data:')) throw new Error('無法上傳頭像，請稍後再試。')
     }
 
-    // 否則查詢現有空間，或建立一間新的雙人空間
+    // 否則透過原子 RPC 查詢現有進行中旅程，或建立一間新的雙人空間
     if (!spaceId) {
-      const { data: existingMember, error: membershipLookupError } = await client
-        .from('space_members')
-        .select('space_id')
-        .eq('user_id', uid)
-        .maybeSingle()
+      const { data: createdRows, error: createSpaceErr } = await client.rpc('create_space_for_user', {
+        p_name: payload.spaceName?.trim() || '我們的新旅程',
+        p_shared_wish: payload.sharedWish || '一起去一趟不趕行程的小旅行',
+        p_season_start_date: payload.seasonStartDate || null,
+        p_season_end_date: payload.seasonEndDate || null
+      })
       requireSameUser()
 
-      if (membershipLookupError) throw new Error('無法確認旅途資料，請稍後再試。')
-
-      if (existingMember?.space_id) {
-        spaceId = existingMember.space_id
-      } else {
-        const { data: createdSpace, error: createSpaceErr } = await client
-          .from('spaces')
-          .insert({
-            name: payload.spaceName?.trim() || '我們的新旅程',
-            shared_wish: payload.sharedWish || '一起去一趟不趕行程的小旅行',
-            ...(payload.seasonStartDate ? { season_start_date: payload.seasonStartDate } : {}),
-            ...(payload.seasonEndDate ? { season_end_date: payload.seasonEndDate } : {}),
-            created_by: uid
-          })
-          .select('id, invite_code')
-          .single()
-        requireSameUser()
-
-        if (createSpaceErr) throw new Error('無法建立旅途，請稍後再試。')
-        if (createdSpace) {
-          spaceId = createdSpace.id
-          inviteCode = createdSpace.invite_code
-        }
+      const createdSpace = Array.isArray(createdRows) ? createdRows[0] : createdRows
+      if (createSpaceErr || !createdSpace?.space_id) {
+        throw new Error(createSpaceErr?.message || '無法建立旅途，請稍後再試。')
       }
+      spaceId = createdSpace.space_id as string
+      inviteCode = (createdSpace.invite_code as string) || ''
     }
 
     if (!spaceId) throw new Error('無法取得旅途資料，請稍後再試。')
@@ -238,20 +225,18 @@ export function useSupabaseSync() {
       inviteCode = sp?.invite_code || ''
     }
 
-    // 寫入 space_members
-    const { error: memberError } = await client.from('space_members').upsert(
-      {
-        space_id: spaceId,
-        user_id: uid,
-        role: memberRole,
+    // 更新自己的目標欄位（成員列已由 create_space_for_user 或 join_space_by_code 原子建立）
+    const { error: memberError } = await client
+      .from('space_members')
+      .update({
         goal_title: payload.goalTitle,
         goal_type: payload.goalType,
         goal_start_value: payload.startValue,
         goal_target_value: payload.targetValue,
         goal_unit: payload.unit
-      },
-      { onConflict: 'space_id,user_id' }
-    )
+      })
+      .eq('space_id', spaceId)
+      .eq('user_id', uid)
     requireSameUser()
     if (memberError) throw new Error('無法儲存旅途成員資料，請稍後再試。')
 
@@ -338,6 +323,59 @@ export function useSupabaseSync() {
     return result
   }
 
+  async function leaveCurrentSpace(): Promise<{ ok: boolean; archived?: boolean; error?: string }> {
+    if (!client || !authUser.value || !currentSpaceId.value) {
+      return { ok: false, error: '目前沒有進行中的雲端旅程。' }
+    }
+    const uid = authUser.value.id
+    const startedAtRevision = authRevision
+    const { data, error } = await client.rpc('leave_current_space', {
+      p_space_id: currentSpaceId.value
+    })
+    if (authUser.value?.id !== uid || authRevision !== startedAtRevision) {
+      return { ok: false, error: '登入狀態已改變，請重新確認。' }
+    }
+    if (error) {
+      return { ok: false, error: error.message || '離開旅程失敗，請稍後再試。' }
+    }
+    const row = Array.isArray(data) ? data[0] : data
+    currentSpaceId.value = null
+    partnerUserId.value = null
+    partnerStatus.value = 'none'
+    isCloudSynced.value = false
+    if (realtimeChannel) {
+      client.removeChannel(realtimeChannel)
+      realtimeChannel = null
+    }
+    return { ok: true, archived: Boolean(row?.archived) }
+  }
+
+  async function archiveCurrentSpace(): Promise<{ ok: boolean; archived?: boolean; error?: string }> {
+    if (!client || !authUser.value || !currentSpaceId.value) {
+      return { ok: false, error: '目前沒有進行中的雲端旅程。' }
+    }
+    const uid = authUser.value.id
+    const startedAtRevision = authRevision
+    const { error } = await client.rpc('archive_current_space', {
+      p_space_id: currentSpaceId.value
+    })
+    if (authUser.value?.id !== uid || authRevision !== startedAtRevision) {
+      return { ok: false, error: '登入狀態已改變，請重新確認。' }
+    }
+    if (error) {
+      return { ok: false, error: error.message || '封存旅程失敗，請稍後再試。' }
+    }
+    currentSpaceId.value = null
+    partnerUserId.value = null
+    partnerStatus.value = 'none'
+    isCloudSynced.value = false
+    if (realtimeChannel) {
+      client.removeChannel(realtimeChannel)
+      realtimeChannel = null
+    }
+    return { ok: true, archived: true }
+  }
+
   function subscribeSpaceRealtime(spaceId: string, onChange: () => void) {
     if (!client) return
     if (realtimeChannel) {
@@ -365,6 +403,7 @@ export function useSupabaseSync() {
     bypassAuthForDemo,
     currentSpaceId,
     partnerUserId,
+    partnerStatus,
     isCloudSynced,
     isCreatingSpace,
     isPasswordRecovery,
@@ -379,6 +418,8 @@ export function useSupabaseSync() {
     uploadMediaToStorage,
     ensureSpaceAndSaveOnboarding,
     joinSpaceByCode,
+    leaveCurrentSpace,
+    archiveCurrentSpace,
     subscribeSpaceRealtime
   }
 }

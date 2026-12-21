@@ -85,10 +85,16 @@
             <div class="min-w-0">
               <div class="flex items-center gap-1.5">
                 <span class="text-xs font-black truncate">{{ partner.name }}</span>
-                <span class="font-display text-[10px] font-bold text-[#89c7eb]">{{ Math.round(partner.mapProgress) }}%</span>
+                <span
+                  v-if="partnerStatus === 'left'"
+                  class="rounded-full bg-white/15 px-1.5 py-0.5 text-[9px] font-bold text-white/85 shrink-0"
+                >
+                  已離開
+                </span>
+                <span v-else class="font-display text-[10px] font-bold text-[#89c7eb]">{{ Math.round(partner.mapProgress) }}%</span>
               </div>
               <div class="text-[10px] text-white/75 truncate max-w-[74px]">
-                {{ partner.currentValue }}→{{ partner.targetValue }}{{ partner.unit }}
+                {{ partnerStatus === 'left' ? '原紀錄已保留' : `${partner.currentValue}→${partner.targetValue}${partner.unit}` }}
               </div>
             </div>
           </button>
@@ -203,10 +209,17 @@
       v-if="canShowGameHud"
       :open="activeSheet === 'partner'"
       :title="`${partner.name} 的冒險進度`"
-      :subtitle="partner.goalTitle"
+      :subtitle="partnerStatus === 'left' ? '旅伴已離開 · 原位置與紀錄已保留' : partner.goalTitle"
       @close="activeSheet = null"
     >
       <div class="space-y-4">
+        <div
+          v-if="partnerStatus === 'left'"
+          class="rounded-2xl bg-[var(--bg-paper-soft)] border border-[var(--border-strong)] px-3.5 py-3 text-xs text-[var(--ink-secondary)] leading-relaxed"
+        >
+          旅伴目前已離開這趟旅程，原位置與過往紀錄已保留。若對方之後想回來，可至設定傳送邀請碼歸位；若你想開啟全新旅途，可在設定中先封存這趟旅程。
+        </div>
+
         <div class="flex items-center justify-between rounded-2xl bg-[var(--bg-paper-soft)] p-3.5 border border-[var(--border-warm)]">
           <div class="flex items-center gap-3">
             <img :src="partner.avatarImage" :alt="partner.name" class="h-11 w-11 rounded-full object-cover border-2" :style="{ borderColor: partner.color }" />
@@ -218,6 +231,7 @@
             </div>
           </div>
           <button
+            v-if="partnerStatus !== 'left'"
             type="button"
             class="btn-tactile rounded-xl bg-[var(--terracotta)] px-3 py-2 text-xs font-bold text-white cursor-pointer"
             @click="activeSheet = null; isPostcardModalOpen = true"
@@ -396,6 +410,7 @@ import { useSupabaseSync } from '~/composables/useSupabaseSync'
 
 const {
   activeTab,
+  hasCompletedOnboarding,
   space,
   seasonDaysRemaining,
   me,
@@ -408,11 +423,13 @@ const {
   toggleTheme
 } = useWishcraftStore()
 
-const { authUser, bypassAuthForDemo, isConfigured, partnerUserId } = useSupabaseSync()
+const { authUser, authLoading, bypassAuthForDemo, isConfigured, partnerUserId, partnerStatus } = useSupabaseSync()
 const isClientReady = ref(false)
 onMounted(() => { isClientReady.value = true })
 const isWaitingForPartner = computed(() => Boolean(authUser.value && !partnerUserId.value))
-const canShowGameHud = computed(() => isClientReady.value && (!isConfigured || Boolean(authUser.value) || bypassAuthForDemo.value))
+const canShowGameHud = computed(
+  () => isClientReady.value && (!isConfigured || (!authLoading.value && (Boolean(authUser.value) || bypassAuthForDemo.value)))
+)
 
 async function copyInviteLink() {
   if (!import.meta.client || !space.value.inviteCode) {
@@ -443,6 +460,10 @@ function handleOpenPostcard() {
     showToast('旅伴尚未加入，先點右上角邀請對方一起上路吧')
     return
   }
+  if (partnerStatus.value === 'left') {
+    showToast('旅伴目前已離開這趟旅程，待對方以邀請碼歸位後就能繼續互寄明信片')
+    return
+  }
   isPostcardModalOpen.value = true
 }
 
@@ -459,6 +480,10 @@ function closePrivatePanels() {
 
 watch(canShowGameHud, visible => {
   if (!visible) closePrivatePanels()
+}, { flush: 'sync' })
+
+watch(hasCompletedOnboarding, completed => {
+  if (!completed) closePrivatePanels()
 }, { flush: 'sync' })
 
 watch(() => authUser.value?.id, (userId, previousUserId) => {

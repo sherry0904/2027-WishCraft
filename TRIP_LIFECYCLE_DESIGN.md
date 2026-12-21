@@ -31,7 +31,7 @@
 4. **資料與照片保存**：目前先由兩人使用，封存旅程的資料與照片暫永久保存，不設自動清理期限；公開擴大前再另行規劃刪除與 Storage 私有化方案。
 5. **跨年機制**：不強制 12/31 重置，同一空間直接沿用賽季制（第 1 季、第 2 季…）自由延續目前數值或換全新目標；年度總回顧以年份篩選檢視，不硬切資料結構。
 
-> 註：以上規則已完成產品拍板；正式資料庫遷移草案位於 `supabase/migrations/20261221_trip_lifecycle.sql`（含對應回滾腳本 `20261221_trip_lifecycle_rollback.sql`、隔離資料庫驗證腳本 `tests/sql/trip_lifecycle_rls_and_rpc.sql` 與靜態契約測試 `tests/tripLifecycleContract.test.mjs`），**尚未套用到真實 Supabase，亦尚未對接前端 UI**。
+> 註：以上規則已完成產品拍板；正式資料庫遷移位於 `supabase/migrations/20261221_trip_lifecycle.sql`（含回滾腳本 `20261221_trip_lifecycle_rollback.sql`、隔離資料庫驗證腳本 `tests/sql/trip_lifecycle_rls_and_rpc.sql` 與靜態契約測試 `tests/tripLifecycleContract.test.mjs`）。2026-12-21 已於測試 Supabase 跑過唯讀健檢（多人重疊／超員／缺成員皆為 0）、套用 `20261221_trip_lifecycle.sql`，並由使用者在兩個視窗實測通過：雙人建立配對、單方離開（原旅程顯示「已離開 · 原紀錄已保留」）、離開者另開旅程、持邀請碼歸位、主動封存回到啟程選擇頁，以及重整過場修正。尚待於獨立 PostgreSQL 實例補跑強制並發競態測試。
 >
 > **部署順序提醒（重要）**：`20261221_trip_lifecycle.sql` 會移除前端直接 `INSERT spaces` 與直接 `INSERT/DELETE space_members` 的 RLS 權限，改統一走 `create_space_for_user`／`join_space_by_code`／`leave_current_space`／`archive_current_space` 四個原子 RPC；因此**必須先完成前端對接並測試，或與前端同步上線**，不可單獨先套用到還在跑舊前端的線上 Supabase。另本機目前未安裝 `psql`／Docker，`tests/sql/trip_lifecycle_rls_and_rpc.sql` 尚待於隔離 PostgreSQL 環境實際執行驗證。
 

@@ -14,7 +14,7 @@
       >
         <div class="w-full max-w-md rounded-[28px] bg-[var(--bg-paper)] border border-[var(--border-strong)] shadow-[0_24px_64px_rgba(0,0,0,0.55)] overflow-hidden flex flex-col max-h-[90dvh]">
           <!-- 頂部步驟進度條與略過鈕 -->
-          <div class="flex items-center justify-between px-5 pt-4 pb-3 border-b border-[var(--border-warm)]">
+          <div v-if="step > 0" class="flex items-center justify-between px-5 pt-4 pb-3 border-b border-[var(--border-warm)]">
             <div class="flex items-center gap-1.5">
               <span
                 v-for="s in 4"
@@ -41,8 +41,77 @@
 
           <!-- 步驟內容區 -->
           <div class="flex-1 overflow-y-auto px-5 py-5 space-y-4 no-scrollbar">
+            <!-- Step 0: 已登入但目前沒有進行中旅程的啟程選擇頁（開新旅程／持邀請碼歸位或加入） -->
+            <template v-if="step === 0">
+              <div class="text-center space-y-2 pt-1">
+                <img
+                  :src="form.avatarImage || '/images/avatar-a.jpg'"
+                  :alt="form.name || '旅人'"
+                  class="mx-auto h-16 w-16 rounded-full object-cover border-[3px] shadow-md"
+                  :style="{ borderColor: form.color || '#d96b43' }"
+                />
+                <h2 class="text-lg font-black text-[var(--ink-primary)]">
+                  {{ form.name ? `${form.name}，準備好出發了嗎？` : '選擇你的下一段旅途' }}
+                </h2>
+                <p class="text-xs text-[var(--ink-secondary)] leading-relaxed">
+                  你目前沒有進行中的雙人旅程。可以開啟一趟新冒險，或輸入旅伴的 6 碼邀請碼加入／重返原旅程。
+                </p>
+              </div>
+
+              <button
+                type="button"
+                class="btn-tactile w-full rounded-2xl bg-[var(--sage)] py-3.5 px-4 text-xs font-black text-white cursor-pointer"
+                @click="startCreateFlow"
+              >
+                開啟新的雙人冒險
+              </button>
+
+              <div class="rounded-2xl bg-[var(--bg-paper-soft)] border border-[var(--border-warm)] p-4 space-y-2.5">
+                <label class="block text-xs font-bold text-[var(--ink-primary)]">
+                  我有邀請碼，加入或重返原旅途
+                </label>
+                <input
+                  v-model="partnerCodeInput"
+                  type="text"
+                  maxlength="8"
+                  placeholder="輸入 6 碼邀請碼（例如：WC2027）"
+                  class="w-full rounded-xl bg-[var(--bg-paper)] border border-[var(--border-strong)] px-3.5 py-2.5 text-center font-display text-base font-bold uppercase tracking-[0.25em] text-[var(--ink-primary)] focus:outline-none focus:border-[var(--sage)]"
+                  @input="finishError = ''"
+                  @keydown.enter.prevent="handleQuickJoin"
+                />
+                <p v-if="finishError" role="alert" class="text-xs font-bold text-[#a13f35]">{{ finishError }}</p>
+                <button
+                  type="button"
+                  :disabled="!partnerCodeInput.trim() || isFinishing"
+                  class="btn-tactile w-full rounded-2xl bg-[var(--ink-primary)] py-3 px-4 text-xs font-bold text-[var(--bg-paper)] cursor-pointer disabled:opacity-45"
+                  @click="handleQuickJoin"
+                >
+                  {{ isFinishing ? '加入旅途中…' : '以邀請碼直接歸位／加入' }}
+                </button>
+                <button
+                  type="button"
+                  :disabled="isFinishing"
+                  class="w-full text-center text-[11px] font-bold text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer"
+                  @click="startJoinWithSetup"
+                >
+                  加入全新旅伴？改先自訂新目標再加入 →
+                </button>
+              </div>
+
+              <div class="pt-1 text-center">
+                <button
+                  type="button"
+                  :disabled="isFinishing"
+                  class="text-xs font-bold text-[var(--ink-muted)] hover:text-[var(--terracotta)] cursor-pointer"
+                  @click="handleSignOutFromWizard"
+                >
+                  登出目前帳號
+                </button>
+              </div>
+            </template>
+
             <!-- Step 1: 名稱、頭像與代表色 -->
-            <template v-if="step === 1">
+            <template v-else-if="step === 1">
               <div>
                 <h2 class="text-lg font-black text-[var(--ink-primary)]">建立你的旅人檔案</h2>
                 <p class="text-xs text-[var(--ink-secondary)] mt-1">
@@ -308,6 +377,33 @@
                 </p>
               </div>
 
+              <div v-if="authUser" class="grid grid-cols-2 gap-1.5 rounded-2xl bg-[var(--bg-paper-soft)] p-1 border border-[var(--border-warm)]">
+                <button
+                  type="button"
+                  class="rounded-xl py-2 text-xs font-bold cursor-pointer transition-colors"
+                  :class="
+                    pendingAdventureMode !== 'join'
+                      ? 'bg-[var(--ink-primary)] text-[var(--bg-paper)]'
+                      : 'text-[var(--ink-secondary)]'
+                  "
+                  @click="pendingAdventureMode = 'create'; finishError = ''"
+                >
+                  開啟新冒險
+                </button>
+                <button
+                  type="button"
+                  class="rounded-xl py-2 text-xs font-bold cursor-pointer transition-colors"
+                  :class="
+                    pendingAdventureMode === 'join'
+                      ? 'bg-[var(--ink-primary)] text-[var(--bg-paper)]'
+                      : 'text-[var(--ink-secondary)]'
+                  "
+                  @click="pendingAdventureMode = 'join'; finishError = ''"
+                >
+                  輸入邀請碼加入
+                </button>
+              </div>
+
               <div v-if="pendingAdventureMode !== 'join'" class="space-y-3">
                 <div>
                   <label class="block text-xs font-bold text-[var(--ink-secondary)] mb-1">這趟雙人冒險的名稱</label>
@@ -370,15 +466,15 @@
           </div>
 
           <!-- 底部上一步 / 下一步 -->
-          <div class="flex items-center justify-between gap-2.5 px-5 py-4 border-t border-[var(--border-warm)] bg-[var(--bg-paper)]">
+          <div v-if="step > 0" class="flex items-center justify-between gap-2.5 px-5 py-4 border-t border-[var(--border-warm)] bg-[var(--bg-paper)]">
             <button
-              v-if="step > 1"
+              v-if="step > 1 || authUser"
               type="button"
               :disabled="isFinishing"
               class="rounded-2xl bg-[var(--bg-paper-soft)] px-4 py-2.5 text-xs font-bold text-[var(--ink-secondary)] cursor-pointer disabled:opacity-50"
-              @click="step--"
+              @click="step = step > 1 ? step - 1 : 0; finishError = ''"
             >
-              上一步
+              {{ step > 1 ? '上一步' : '返回選擇' }}
             </button>
             <div v-else />
 
@@ -419,8 +515,8 @@ const emit = defineEmits<{
   (e: 'spaceCreated'): void
 }>()
 
-const { hasCompletedOnboarding, space, me, completeOnboarding, showToast } = useWishcraftStore()
-const { isConfigured, authUser, authLoading, bypassAuthForDemo, pendingInviteCode, pendingAdventureMode } = useSupabaseSync()
+const { hasCompletedOnboarding, space, me, completeOnboarding, joinPartnerSpace, showToast } = useWishcraftStore()
+const { isConfigured, authUser, authLoading, bypassAuthForDemo, pendingInviteCode, pendingAdventureMode, signOut } = useSupabaseSync()
 
 const shouldShowOnboarding = computed(() => {
   if (hasCompletedOnboarding.value) return false
@@ -511,7 +607,8 @@ watch(
   shouldShowOnboarding,
   visible => {
     if (!visible) return
-    step.value = 1
+    finishError.value = ''
+    isFinishing.value = false
     partnerCodeInput.value = pendingInviteCode.value || ''
     if (authUser.value) {
       form.name = me.value.name || ''
@@ -519,7 +616,10 @@ watch(
       form.color = me.value.color || '#d96b43'
       form.spaceName = ''
       form.sharedWish = ''
+      // 已有旅人檔案但目前無進行中旅程（例如剛離開／封存或重整）：先顯示啟程選擇頁，可直接輸邀請碼歸位或開新旅程
+      step.value = me.value.name ? 0 : 1
     } else {
+      step.value = 1
       form.name = me.value.name || ''
       form.avatarImage = me.value.avatarImage || '/images/avatar-a.jpg'
       form.color = me.value.color || '#d96b43'
@@ -529,6 +629,46 @@ watch(
   },
   { immediate: true }
 )
+
+function startCreateFlow() {
+  pendingAdventureMode.value = 'create'
+  finishError.value = ''
+  step.value = 1
+}
+
+function startJoinWithSetup() {
+  pendingAdventureMode.value = 'join'
+  finishError.value = ''
+  step.value = 1
+}
+
+async function handleQuickJoin() {
+  const code = partnerCodeInput.value.trim().toUpperCase()
+  if (!code || isFinishing.value) return
+  isFinishing.value = true
+  finishError.value = ''
+  try {
+    const res = await joinPartnerSpace(code)
+    if (!res.ok) {
+      finishError.value = res.error || '無法加入旅途，請確認邀請碼是否正確。'
+      return
+    }
+    partnerCodeInput.value = ''
+    showToast('歡迎回到旅途！資料已同步')
+  } finally {
+    isFinishing.value = false
+  }
+}
+
+async function handleSignOutFromWizard() {
+  if (isFinishing.value) return
+  try {
+    await signOut()
+    showToast('已登出帳號')
+  } catch {
+    finishError.value = '登出失敗，請稍後再試。'
+  }
+}
 
 function handleNextStep() {
   if (step.value === 1 && !form.name.trim()) {

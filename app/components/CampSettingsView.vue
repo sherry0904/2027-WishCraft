@@ -363,6 +363,71 @@
             <span>切換視角（{{ me.name }}）</span>
           </button>
         </div>
+
+        <!-- 雲端旅程生命週期管理：離開或封存原旅程 -->
+        <div
+          v-if="authUser && currentSpaceId"
+          class="mt-3 pt-3 border-t border-[var(--border-warm)] space-y-2.5"
+        >
+          <p
+            v-if="partnerStatus === 'left'"
+            class="rounded-xl bg-[var(--bg-paper-soft)] border border-[var(--border-strong)] px-3 py-2 text-[11px] text-[var(--ink-secondary)] leading-relaxed"
+          >
+            旅伴已離開這趟旅程，原位置與紀錄已保留；你可以把上方邀請碼傳給對方重新歸位，或先封存這趟旅程再開啟新冒險。
+          </p>
+
+          <div v-if="pendingLifecycleAction" class="rounded-2xl bg-[var(--bg-paper-soft)] border border-[var(--terracotta)]/40 p-3 space-y-2.5">
+            <p class="text-[11px] font-bold text-[var(--ink-primary)] leading-relaxed">
+              {{
+                pendingLifecycleAction === 'archive'
+                  ? '封存後，這趟旅程將不會再顯示於畫面上（資料僅保留於資料庫），且無法恢復繼續遊玩。確定要封存並開啟新旅程嗎？'
+                  : '離開後，你在這趟旅程的位置與紀錄會保留，旅伴只會看到「旅伴已離開」；你可以開始或加入新旅程，日後也可由對方傳送邀請碼回到原位置。確定要離開嗎？'
+              }}
+            </p>
+            <div class="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                :disabled="lifecycleBusy"
+                class="rounded-xl bg-[var(--bg-paper)] border border-[var(--border-warm)] py-2 text-xs font-bold text-[var(--ink-secondary)] cursor-pointer disabled:opacity-50"
+                @click="pendingLifecycleAction = null"
+              >
+                取消
+              </button>
+              <button
+                type="button"
+                :disabled="lifecycleBusy"
+                class="rounded-xl bg-[var(--terracotta)] py-2 text-xs font-bold text-white cursor-pointer disabled:opacity-50"
+                @click="confirmLifecycleAction"
+              >
+                {{
+                  lifecycleBusy
+                    ? '處理中…'
+                    : pendingLifecycleAction === 'archive'
+                      ? '確認封存'
+                      : '確認離開'
+                }}
+              </button>
+            </div>
+          </div>
+
+          <button
+            v-else-if="partnerStatus === 'active'"
+            type="button"
+            class="w-full rounded-2xl bg-[var(--bg-paper-soft)] border border-[var(--border-warm)] py-2.5 px-3 text-xs font-bold text-[var(--ink-secondary)] hover:text-[var(--terracotta)] cursor-pointer"
+            @click="pendingLifecycleAction = 'leave'"
+          >
+            離開這趟旅程
+          </button>
+
+          <button
+            v-else
+            type="button"
+            class="w-full rounded-2xl bg-[var(--bg-paper-soft)] border border-[var(--border-warm)] py-2.5 px-3 text-xs font-bold text-[var(--ink-secondary)] hover:text-[var(--terracotta)] cursor-pointer"
+            @click="pendingLifecycleAction = 'archive'"
+          >
+            封存此旅程並開啟新冒險
+          </button>
+        </div>
       </div>
 
       <div class="space-y-4 pb-4">
@@ -452,15 +517,20 @@ import { useWishcraftStore } from '~/composables/useWishcraftStore'
 import { compressImageToWebP } from '~/utils/imageCompress'
 import type { GoalType, StageMilestone } from '~/types/wishcraft'
 
-const { isConfigured, authUser, bypassAuthForDemo, joinSpaceByCode, signOut } = useSupabaseSync()
+const { isConfigured, authUser, bypassAuthForDemo, currentSpaceId, partnerStatus, signOut } = useSupabaseSync()
 const { isSubscribed, enablePush } = useWebPush()
 const joinCodeInput = ref('')
+const pendingLifecycleAction = ref<null | 'leave' | 'archive'>(null)
+const lifecycleBusy = ref(false)
 const {
   space,
   me,
   mapStyle,
   travelers,
   showToast,
+  joinPartnerSpace,
+  leaveJourney,
+  archiveJourney,
   switchDemoPlayer,
   resetDemoData,
   updateTravelerAdmin,
@@ -589,12 +659,30 @@ function shareInviteViaLine() {
 
 async function handleJoinByCode() {
   if (!joinCodeInput.value.trim()) return
-  const res = await joinSpaceByCode(joinCodeInput.value)
+  const res = await joinPartnerSpace(joinCodeInput.value)
   if (res.ok) {
-    showToast('已成功配對加入雙人空間！正在同步資料')
+    showToast('已成功配對加入雙人空間！資料已同步')
     joinCodeInput.value = ''
   } else {
     showToast(res.error || '配對失敗，請確認邀請碼')
+  }
+}
+
+async function confirmLifecycleAction() {
+  if (!pendingLifecycleAction.value || lifecycleBusy.value) return
+  lifecycleBusy.value = true
+  try {
+    const res =
+      pendingLifecycleAction.value === 'archive'
+        ? await archiveJourney()
+        : await leaveJourney()
+    if (res.ok) {
+      pendingLifecycleAction.value = null
+    } else {
+      showToast(res.error || '操作失敗，請稍後再試。')
+    }
+  } finally {
+    lifecycleBusy.value = false
   }
 }
 

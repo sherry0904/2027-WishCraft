@@ -316,7 +316,7 @@ onMounted(() => {
 })
 
 const showBackdrop = computed(
-  () => isConfigured && (isPasswordRecovery.value || (!authUser.value && !bypassAuthForDemo.value))
+  () => isConfigured && (authLoading.value || isPasswordRecovery.value || (!authUser.value && !bypassAuthForDemo.value))
 )
 
 const shouldShow = computed(
