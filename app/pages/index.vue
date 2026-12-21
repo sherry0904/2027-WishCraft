@@ -19,11 +19,13 @@
 
     <!-- 100% 滿版沉浸冒險地圖（關閉抽屜後才沿路播放角色移動動畫） -->
     <JourneyMapCanvas
+      v-if="canShowGameHud"
       :sheet-open="activeSheet !== null"
       @open-cheer="isPostcardModalOpen = true"
       @open-partner="activeSheet = 'partner'"
       @open-passport="activeSheet = 'passport'"
     />
+    <div v-else class="fixed inset-0 bg-[#1c2334]" aria-hidden="true" />
 
     <!-- 頂部手遊浮動 HUD：雙人進度狀態條 ＋ 極簡工具鈕 -->
     <header v-if="canShowGameHud" class="pointer-events-none fixed inset-x-0 top-0 z-30 mx-auto max-w-[540px] px-3 pt-3">
@@ -187,6 +189,7 @@
 
     <!-- 1. 今日打卡與體重抽屜 -->
     <GameBottomSheet
+      v-if="canShowGameHud"
       :open="activeSheet === 'passport'"
       :title="`${me.name} 的今日小腳步`"
       :subtitle="`目前 ${me.currentValue} ${me.unit} · 目標 ${me.targetValue} ${me.unit}`"
@@ -197,6 +200,7 @@
 
     <!-- 2. 對方目標與今日動態抽屜 -->
     <GameBottomSheet
+      v-if="canShowGameHud"
       :open="activeSheet === 'partner'"
       :title="`${partner.name} 的冒險進度`"
       :subtitle="partner.goalTitle"
@@ -269,6 +273,7 @@
 
     <!-- 3. 紀念冊抽屜 -->
     <GameBottomSheet
+      v-if="canShowGameHud"
       :open="activeSheet === 'postcards'"
       title="旅途紀念冊"
       subtitle="明信片、現實小券與雙方支線回憶"
@@ -279,6 +284,7 @@
 
     <!-- 4. 體重趨勢與每日明細抽屜 -->
     <GameBottomSheet
+      v-if="canShowGameHud"
       :open="activeSheet === 'journey'"
       title="階段趨勢與每日紀錄"
       subtitle="支援切換本季／近 30 天／全部曲線與補記"
@@ -289,6 +295,7 @@
 
     <!-- 4.5. 旅程護照與年度總回顧抽屜 -->
     <GameBottomSheet
+      v-if="canShowGameHud"
       :open="activeSheet === 'season'"
       title="旅程護照"
       subtitle="檢視本季期限、走過的旅途篇章與年度總回顧"
@@ -299,6 +306,7 @@
 
     <!-- 5. 目標與配對設定抽屜 -->
     <GameBottomSheet
+      v-if="canShowGameHud"
       :open="activeSheet === 'settings'"
       title="目標與配對設定"
       subtitle="編輯個人資料、自己的目標、配對碼與通知"
@@ -311,22 +319,23 @@
     <AuthGateModal />
 
     <!-- 初次登入 4 步驟引導（名稱、頭像、目標、微習慣、邀請碼） -->
-    <OnboardingWizard @space-created="isInviteSheetOpen = true" />
+    <OnboardingWizard v-if="canShowGameHud" @space-created="isInviteSheetOpen = true" />
 
     <!-- 側邊可拖曳「今日支線」懸浮圓球 -->
     <FloatingSideQuestOrb v-if="canShowGameHud" />
 
     <!-- 階段抵達藏書票紀念卡 -->
-    <StageKeepsakeModal />
+    <StageKeepsakeModal v-if="canShowGameHud" />
 
     <!-- 賽季到期溫柔結算卡 -->
-    <SeasonSettlementModal @open-passport="activeSheet = 'season'" />
+    <SeasonSettlementModal v-if="canShowGameHud" @open-passport="activeSheet = 'season'" />
 
     <!-- 寄明信片彈窗 -->
-    <PostcardModal :open="isPostcardModalOpen" @close="isPostcardModalOpen = false" />
+    <PostcardModal v-if="canShowGameHud" :open="isPostcardModalOpen" @close="isPostcardModalOpen = false" />
 
     <!-- 邀請旅伴彈窗（LINE 直接傳送 ＋ 一鍵複製連結） -->
     <GameBottomSheet
+      v-if="canShowGameHud"
       :open="isInviteSheetOpen"
       title="邀請旅伴加入這趟冒險"
       subtitle="傳送連結給對方，對方點開就能直接配對進同一張地圖"
@@ -370,7 +379,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import {
   ArrowLeftRight,
   BookOpen,
@@ -400,8 +409,10 @@ const {
 } = useWishcraftStore()
 
 const { authUser, bypassAuthForDemo, isConfigured, partnerUserId } = useSupabaseSync()
+const isClientReady = ref(false)
+onMounted(() => { isClientReady.value = true })
 const isWaitingForPartner = computed(() => Boolean(authUser.value && !partnerUserId.value))
-const canShowGameHud = computed(() => !isConfigured || Boolean(authUser.value) || bypassAuthForDemo.value)
+const canShowGameHud = computed(() => isClientReady.value && (!isConfigured || Boolean(authUser.value) || bypassAuthForDemo.value))
 
 async function copyInviteLink() {
   if (!import.meta.client || !space.value.inviteCode) {
@@ -439,6 +450,22 @@ type SheetKey = null | 'passport' | 'partner' | 'postcards' | 'journey' | 'seaso
 const activeSheet = ref<SheetKey>(null)
 const isPostcardModalOpen = ref(false)
 const isInviteSheetOpen = ref(false)
+
+function closePrivatePanels() {
+  activeSheet.value = null
+  isPostcardModalOpen.value = false
+  isInviteSheetOpen.value = false
+}
+
+watch(canShowGameHud, visible => {
+  if (!visible) closePrivatePanels()
+}, { flush: 'sync' })
+
+watch(() => authUser.value?.id, (userId, previousUserId) => {
+  if (previousUserId && previousUserId !== userId) {
+    closePrivatePanels()
+  }
+}, { flush: 'sync' })
 
 // 若其他元件（如懸浮球、週報按鈕）切換 activeTab，自動同步打開對應抽屜
 watch(activeTab, tab => {

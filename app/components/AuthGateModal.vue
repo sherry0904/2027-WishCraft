@@ -259,7 +259,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { ChevronLeft, Compass, Flag, KeyRound } from 'lucide-vue-next'
 import { useSupabaseSync } from '~/composables/useSupabaseSync'
 import { useWishcraftStore } from '~/composables/useWishcraftStore'
@@ -287,6 +287,21 @@ const newPassword = ref('')
 const resetSent = ref(false)
 const busy = ref(false)
 const errorMsg = ref('')
+
+watch(() => authUser.value?.id, (userId, previousUserId) => {
+  if (userId) password.value = ''
+  if (previousUserId && !userId) {
+    mode.value = 'welcome'
+    email.value = ''
+    password.value = ''
+    newPassword.value = ''
+    inviteCode.value = ''
+    pendingInviteCode.value = ''
+    pendingAdventureMode.value = 'create'
+    errorMsg.value = ''
+    resetSent.value = false
+  }
+}, { flush: 'sync' })
 
 onMounted(() => {
   // 支援邀請連結自動帶入（例如 https://.../?invite=AB12CD）

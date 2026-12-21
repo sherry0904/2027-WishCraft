@@ -416,8 +416,14 @@ export function useWishcraftStore() {
     const today = getRecentDate(0)
     const { record: freshQ } = createTodayQuestion(today, [], [])
     const { record: freshC } = createTodayChallenge(today, [], [])
+    // 先以全新預設資料替換整個物件，不能沿用上一個帳號的站點、標題或獎勵。
+    travelers.value = createInitialState().travelers
 
+    activeTab.value = 'map'
     activePlayerId.value = 'A'
+    dismissedSeasonReminderFor.value = ''
+    hasCompletedOnboarding.value = false
+    toastMessage.value = ''
     space.value = {
       name: '我們的新旅程',
       inviteCode: '',
@@ -485,14 +491,21 @@ export function useWishcraftStore() {
     savedQuestions.value = []
     savedChallenges.value = []
     wishPool.value = []
+    seenQuestionIndices.value = []
+    seenChallengeIndices.value = []
     todayQuestion.value = freshQ
     todayChallenge.value = freshC
     hasOpenedTodayOrb.value = false
   }
 
+  let authEpoch = 0
+
   async function hydrateFromSupabase(user: User) {
     if (!sync.client) return
     const uid = user.id
+    const startedAtEpoch = authEpoch
+    const isCurrentSession = () => authEpoch === startedAtEpoch && sync.authUser.value?.id === uid
+    if (!isCurrentSession()) return
 
     // 首次切換成真實雲端帳號時，先徹底清空本機示範模式殘留資料（避免殘留「至」、假進度、假明信片）
     activePlayerId.value = 'A'
@@ -506,6 +519,7 @@ export function useWishcraftStore() {
       .select('*')
       .eq('id', uid)
       .maybeSingle()
+    if (!isCurrentSession()) return
 
     if (myProfile) {
       travelers.value.A.name = myProfile.display_name || travelers.value.A.name
@@ -526,6 +540,7 @@ export function useWishcraftStore() {
       .select('*')
       .eq('user_id', uid)
       .maybeSingle()
+    if (!isCurrentSession()) return
 
     if (membershipError) {
       showToast('無法讀取旅途資料，請稍後重新整理再試。')
@@ -552,6 +567,7 @@ export function useWishcraftStore() {
           stages: t.stages,
           habits: t.habits.map(h => ({ title: h.title, subtitle: h.subtitle }))
         })
+        if (!isCurrentSession()) return
         if (repaired?.spaceId) {
           space.value.inviteCode = repaired.inviteCode
           await hydrateFromSupabase(user)
@@ -590,6 +606,7 @@ export function useWishcraftStore() {
       sync.client.from('daily_questions').select('*').eq('space_id', spaceId).order('quest_date', { ascending: false }),
       sync.client.from('daily_challenges').select('*').eq('space_id', spaceId).order('quest_date', { ascending: false })
     ])
+    if (!isCurrentSession()) return
 
     if (sp) {
       const startDate = sp.season_start_date ? String(sp.season_start_date).slice(0, 10) : todayStr
@@ -616,6 +633,7 @@ export function useWishcraftStore() {
         .select('*')
         .eq('id', partnerMember.user_id)
         .maybeSingle()
+      if (!isCurrentSession()) return
 
       if (pProf) {
         travelers.value.B.name = pProf.display_name || '旅伴'
@@ -770,9 +788,7 @@ export function useWishcraftStore() {
     })
   }
 
-  if (import.meta.client && !initialized.value) {
-    initialized.value = true
-    sync.initAuth(hydrateFromSupabase)
+  function restoreLocalState() {
     try {
       const saved = localStorage.getItem(STORAGE_KEY)
       if (saved) {
@@ -857,6 +873,24 @@ export function useWishcraftStore() {
     } catch {
       // Ignore corrupt local state
     }
+  }
+
+  if (import.meta.client && !initialized.value) {
+    initialized.value = true
+    watch(
+      () => sync.authUser.value?.id,
+      (userId, previousUserId) => {
+        if (userId === previousUserId) return
+        authEpoch++
+        if (previousUserId) resetToBlankCloudState()
+      },
+      { flush: 'sync' }
+    )
+    sync.initAuth(hydrateFromSupabase)
+    restoreLocalState()
+    watch(sync.bypassAuthForDemo, enabled => {
+      if (enabled && !sync.authUser.value) restoreLocalState()
+    })
 
     document.documentElement.setAttribute('data-theme', theme.value)
 
@@ -864,7 +898,7 @@ export function useWishcraftStore() {
       [space, seasonHistory, travelers, postcards, todayQuestion, todayChallenge, seenQuestionIndices, seenChallengeIndices, hasOpenedTodayOrb, savedQuestions, savedChallenges, wishPool, theme, mapStyle, activePlayerId, hasCompletedOnboarding],
       () => {
         // 已登入雲端帳號時不覆寫本機示範模式快取，避免兩邊資料互染
-        if (sync.authUser.value) return
+        if (sync.authUser.value || (sync.isConfigured && !sync.bypassAuthForDemo.value)) return
         try {
           localStorage.setItem(
             STORAGE_KEY,

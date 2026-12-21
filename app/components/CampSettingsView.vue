@@ -605,7 +605,11 @@ async function handleEnablePush() {
 }
 
 async function handleSignOut() {
-  await signOut()
-  showToast('已登出帳號')
+  try {
+    await signOut()
+    showToast('已登出帳號')
+  } catch {
+    showToast('登出失敗，請稍後再試。')
+  }
 }
 </script>

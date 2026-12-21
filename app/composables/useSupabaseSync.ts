@@ -17,6 +17,12 @@ const pendingAdventureMode = ref<'create' | 'join'>('create')
 
 let authListenerBound = false
 let realtimeChannel: RealtimeChannel | null = null
+let authRevision = 0
+
+function setAuthUser(user: User | null) {
+  if (authUser.value?.id !== user?.id) authRevision++
+  authUser.value = user
+}
 
 function dataUrlToBlob(dataUrl: string): Blob {
   const [header, base64] = dataUrl.split(',')
@@ -38,7 +44,7 @@ export function useSupabaseSync() {
     }
 
     const { data } = await client.auth.getSession()
-    authUser.value = data.session?.user ?? null
+    setAuthUser(data.session?.user ?? null)
     authLoading.value = false
 
     if (authUser.value && onSignedIn) {
@@ -51,7 +57,7 @@ export function useSupabaseSync() {
         if (event === 'PASSWORD_RECOVERY') {
           isPasswordRecovery.value = true
         }
-        authUser.value = session?.user ?? null
+        setAuthUser(session?.user ?? null)
         if (authUser.value && onSignedIn) {
           await onSignedIn(authUser.value)
         } else if (!authUser.value) {
@@ -111,8 +117,13 @@ export function useSupabaseSync() {
 
   async function signOut() {
     if (!client) return
-    await client.auth.signOut()
-    authUser.value = null
+    const startedAtRevision = authRevision
+    const { error } = await client.auth.signOut()
+    if (error) throw new Error('登出失敗，請稍後再試。')
+    if (authUser.value && authRevision !== startedAtRevision) {
+      throw new Error('登入狀態已改變，請重新確認。')
+    }
+    setAuthUser(null)
     currentSpaceId.value = null
     partnerUserId.value = null
     isCloudSynced.value = false
@@ -156,12 +167,19 @@ export function useSupabaseSync() {
     isCreatingSpace.value = true
     try {
     const uid = authUser.value.id
+    const startedAtRevision = authRevision
+    const requireSameUser = () => {
+      if (authUser.value?.id !== uid || authRevision !== startedAtRevision) {
+        throw new Error('登入狀態已改變，請重新登入後再試。')
+      }
+    }
 
     let spaceId = currentSpaceId.value
     let inviteCode = ''
     let memberRole: 'owner' | 'member' = 'owner'
     if (payload.partnerInviteCode?.trim()) {
       const joined = await joinExistingSpace(client, uid, payload.partnerInviteCode)
+      requireSameUser()
       if (!joined.ok || !joined.spaceId) throw new Error(joined.error || '無法加入旅途，請稍後再試。')
       spaceId = joined.spaceId
       memberRole = joined.role || 'member'
@@ -171,6 +189,7 @@ export function useSupabaseSync() {
     let finalAvatar = payload.avatarImage
     if (finalAvatar.startsWith('data:')) {
       finalAvatar = await uploadMediaToStorage(finalAvatar, `avatars/${uid}/avatar.webp`)
+      requireSameUser()
       if (finalAvatar.startsWith('data:')) throw new Error('無法上傳頭像，請稍後再試。')
     }
 
@@ -181,6 +200,7 @@ export function useSupabaseSync() {
         .select('space_id')
         .eq('user_id', uid)
         .maybeSingle()
+      requireSameUser()
 
       if (membershipLookupError) throw new Error('無法確認旅途資料，請稍後再試。')
 
@@ -198,6 +218,7 @@ export function useSupabaseSync() {
           })
           .select('id, invite_code')
           .single()
+        requireSameUser()
 
         if (createSpaceErr) throw new Error('無法建立旅途，請稍後再試。')
         if (createdSpace) {
@@ -212,6 +233,7 @@ export function useSupabaseSync() {
 
     if (!inviteCode) {
       const { data: sp, error: spaceLookupError } = await client.from('spaces').select('invite_code').eq('id', spaceId).maybeSingle()
+      requireSameUser()
       if (spaceLookupError || !sp) throw new Error('無法讀取旅途資料，請稍後再試。')
       inviteCode = sp?.invite_code || ''
     }
@@ -230,6 +252,7 @@ export function useSupabaseSync() {
       },
       { onConflict: 'space_id,user_id' }
     )
+    requireSameUser()
     if (memberError) throw new Error('無法儲存旅途成員資料，請稍後再試。')
 
     // 寫入 5 個階段站點
@@ -243,6 +266,7 @@ export function useSupabaseSync() {
       reward_title: st.rewardTitle
     }))
     const { error: stagesError } = await client.from('stages').upsert(stageRows, { onConflict: 'space_id,user_id,stage_index' })
+    requireSameUser()
     if (stagesError) throw new Error('無法儲存階段目標，請稍後再試。')
 
     // 寫入初始微習慣（若使用者選擇 0 個微習慣則不寫入）
@@ -252,6 +276,7 @@ export function useSupabaseSync() {
         .select('id')
         .eq('space_id', spaceId)
         .eq('user_id', uid)
+      requireSameUser()
       if (habitsLookupError) throw new Error('無法確認微習慣資料，請稍後再試。')
       if (!existingHabits || existingHabits.length === 0) {
         const { error: habitsError } = await client.from('habits').insert(
@@ -263,6 +288,7 @@ export function useSupabaseSync() {
             sort_order: i
           }))
         )
+        requireSameUser()
         if (habitsError) throw new Error('無法儲存微習慣，請稍後再試。')
       }
     }
@@ -279,6 +305,7 @@ export function useSupabaseSync() {
         },
         { onConflict: 'space_id,user_id,log_date' }
       )
+      requireSameUser()
       if (metricError) throw new Error('無法儲存起始紀錄，請稍後再試。')
     }
 
@@ -290,6 +317,7 @@ export function useSupabaseSync() {
       has_completed_onboarding: true,
       updated_at: new Date().toISOString()
     })
+    requireSameUser()
     if (profileError) throw new Error('無法儲存旅人資料，請稍後再試。')
 
     isCloudSynced.value = true
@@ -300,7 +328,12 @@ export function useSupabaseSync() {
   }
 
   async function joinSpaceByCode(code: string): Promise<{ ok: boolean; error?: string; spaceId?: string }> {
-    const result = await joinExistingSpace(client, authUser.value?.id, code)
+    const userId = authUser.value?.id
+    const startedAtRevision = authRevision
+    const result = await joinExistingSpace(client, userId, code)
+    if (authUser.value?.id !== userId || authRevision !== startedAtRevision) {
+      return { ok: false, error: '登入狀態已改變，請重新登入後再試。' }
+    }
     if (result.ok && result.spaceId) currentSpaceId.value = result.spaceId
     return result
   }
