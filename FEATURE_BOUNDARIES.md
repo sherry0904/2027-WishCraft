@@ -1,6 +1,6 @@
 # WishCraft 功能與責任盤點
 
-紀錄日期：2026-12-18。這份盤點依據靜態閱讀，尚未實測；用於規劃逐步整理，並非已定案的重構設計。
+初次盤點日期：2026-12-18。下列現況與責任是初步整理；已完成的有限實測及後續修改另見後文，不代表整個系統已完整測試。
 
 ## 現況與責任
 
@@ -16,7 +16,7 @@
 
 ## 主要資料流
 
-1. 引導畫面呼叫 `completeOnboarding`；store 更新目前狀態，已登入時再呼叫 `ensureSpaceAndSaveOnboarding` 背景保存，完成後重新載入雲端資料。
+1. 引導畫面呼叫 `completeOnboarding`；store 更新目前狀態，已登入時等待 `ensureSpaceAndSaveOnboarding` 寫入並重新載入雲端資料，成功後才完成引導。多筆寫入仍非單一交易。
 2. 初始化時，store 在 client 端啟動認證並嘗試讀取 localStorage；雲端載入後映射資料到共用狀態，Realtime 事件會觸發重新載入。
 3. 打卡、明信片及賽季等操作由元件呼叫 store；多個操作同時更新狀態並直接執行雲端寫入。未登入時，深度監看將資料保存至 localStorage。
 

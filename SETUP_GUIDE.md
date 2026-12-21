@@ -89,3 +89,4 @@ npx web-push generate-vapid-keys
 1. 在 Supabase 左側點 **Authentication → Users** → 找到測試帳號右側 `...` → **Delete user**（連動刪除所有該帳號的資料表紀錄）。
 2. 在手機網頁進 **設定 → 配對設定 → 登出帳號** 並重新整理即可從頭體驗。
 3. 開發測試期間可在 `設定 → 配對設定` 底部使用「測試：補 10 點互動積分」快速驗證互動卡兌換（正式上線前移除即可）。
+4. 本機可執行 `node --test tests/joinExistingSpace.test.mjs` 驗證邀請加入流程；賽季欄位 SQL 腳本與唯讀前置檢查分別位於 [supabase/migrations/20261221_add_season_columns.sql](./supabase/migrations/20261221_add_season_columns.sql) 與 [supabase/checks/trip_lifecycle_preflight.sql](./supabase/checks/trip_lifecycle_preflight.sql)。
