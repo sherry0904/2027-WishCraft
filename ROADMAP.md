@@ -9,12 +9,13 @@
    - 已抽離純函數 [app/utils/appScreen.ts](./app/utils/appScreen.ts) 與單元測試 [tests/appScreen.test.mjs](./tests/appScreen.test.mjs)，將 `index.vue`、`AuthGateModal.vue`、`OnboardingWizard.vue` 與 `JourneyMapCanvas.vue` 收斂為單一 `appScreen`（`loading | auth | onboarding | ready`）。
    - 徹底分離示範假資料與雲端初始空白狀態（`createBlankState()`），未明確進入示範模式前絕不載入假資料。
 
-3. **賽季日期與年度回顧整理（已完成）**
-   - 統一以本地時區為日期基準（`getLocalToday`），解除 90 天與 12/31 的隱性綁定（新增不重複快選 `buildSeasonDurationPresets` 與 [tests/seasonDate.test.mjs](./tests/seasonDate.test.mjs) 測試，同時保留自由自訂日期）。
+3. **賽季日期、新手引導與年度回顧整理（已完成）**
+   - 統一以本地時區為日期基準（`getLocalToday`），解除 90 天與 12/31 的隱性綁定（新增不重複快選 `buildSeasonDurationPresets` 與 [tests/seasonDate.test.mjs](./tests/seasonDate.test.mjs) 測試，同時保留自由自訂起訖日期與未來啟程日「距啟程 X 天」顯示）。
+   - 重排新手引導步驟為「個人資料 → 冒險名稱與日期區間 → 本季目標（帶出天數）→ 選填微習慣（預設 0 項全不勾選）」。
    - 於 `SeasonPassportView.vue` 補上年度總回顧的跨年年份切換檢視，並將入口頁「已經有帳號？登入回到我的冒險」強化為明顯按鈕。
 
-4. **正式上線前移除測試工具**
-   - 確認雙人配對與互動卡流程測試完畢後，移除 `CampSettingsView.vue` 底部的「測試：補 10 點互動積分」按鈕。
+4. **正式上線前測試工具清理（已完成）**
+   - 已移除 `CampSettingsView.vue` 底部的「測試：補 10 點互動積分」按鈕，並修正 390px 小螢幕按鈕換行與膠囊截斷細節。
 
 5. **未來公開分享給多組朋友時的選配升級**
    - 如未來有大量註冊／忘記密碼寄信需求（超過 Supabase 內建免費每小時 2 封），可在 Supabase 串接 Resend 免費 SMTP（每月 3,000 封免費）。

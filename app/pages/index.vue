@@ -33,7 +33,7 @@
         <!-- 左上：我的狀態 HUD（點擊開啟今日打卡抽屜） -->
         <button
           type="button"
-          class="pointer-events-auto flex items-center gap-2 rounded-2xl bg-[#181b24]/76 backdrop-blur-md border border-white/18 px-2.5 py-2 text-left text-[#f8f3e8] shadow-lg cursor-pointer transition-transform active:scale-95 min-w-0 max-w-[44%]"
+          class="pointer-events-auto flex items-center gap-2 rounded-2xl bg-[#181b24]/76 backdrop-blur-md border border-white/18 px-2.5 py-2 text-left text-[#f8f3e8] shadow-lg cursor-pointer transition-transform active:scale-95 min-w-0 max-w-[48%]"
           @click="activeSheet = 'passport'"
         >
           <img
@@ -43,9 +43,9 @@
             :style="{ borderColor: me.color }"
           />
           <div class="min-w-0">
-            <div class="flex items-center gap-1.5">
+            <div class="flex items-center gap-1">
               <span class="text-xs font-black truncate">{{ me.name }}</span>
-              <span class="font-display text-[10px] font-bold text-[#f6d365]">{{ Math.round(me.mapProgress) }}%</span>
+              <span class="font-display text-[10px] font-bold text-[#f6d365] shrink-0">{{ Math.round(me.mapProgress) }}%</span>
             </div>
             <div class="text-[10px] text-white/75 truncate">
               {{ me.currentValue }}→{{ me.targetValue }}{{ me.unit }}
@@ -162,10 +162,10 @@
         <!-- 中央主行動鈕：今日打卡與記體重 -->
         <button
           type="button"
-          class="btn-tactile flex-1 inline-flex items-center justify-center gap-2 rounded-full bg-[#4f8a6e] py-2.5 px-4 text-xs font-black text-white cursor-pointer"
+          class="btn-tactile flex-1 inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full bg-[#4f8a6e] py-2.5 px-4 text-xs font-black text-white cursor-pointer"
           @click="activeSheet = 'passport'"
         >
-          <PenLine class="h-4 w-4" :stroke-width="2.2" />
+          <PenLine class="h-4 w-4 shrink-0" :stroke-width="2.2" />
           <span>{{ meCoreTotal > 0 ? `今日打卡 · ${meCoreDone}/${meCoreTotal}` : '今日記錄' }}</span>
         </button>
 

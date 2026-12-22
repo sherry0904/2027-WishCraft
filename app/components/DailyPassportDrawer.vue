@@ -78,7 +78,7 @@
             </button>
             <button
               type="button"
-              class="btn-tactile ml-1 rounded-xl bg-[var(--sage)] px-3 py-1.5 text-xs font-bold text-white cursor-pointer"
+              class="btn-tactile ml-1 shrink-0 whitespace-nowrap rounded-xl bg-[var(--sage)] px-3 py-1.5 text-xs font-bold text-white cursor-pointer"
               @click="submitMetric"
             >
               記錄
