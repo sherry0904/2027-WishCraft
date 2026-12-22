@@ -5,7 +5,9 @@ import {
   buildSeasonDurationPresets,
   formatLocalDate,
   getDaysBetween,
-  getSmartSeasonEndDate
+  getSmartSeasonEndDate,
+  isValidLocalDate,
+  validateSeasonDateRange
 } from '../app/utils/seasonDate.ts'
 
 test('formatLocalDate formats local year-month-day without UTC shifting', () => {
@@ -44,4 +46,22 @@ test('buildSeasonDurationPresets adapts to a custom future start date', () => {
   assert.equal(presets.find(p => p.label === '30 天短衝')?.date, '2027-01-31')
   assert.equal(presets.find(p => p.label === '90 天一季')?.date, '2027-04-01')
   assert.equal(presets.find(p => p.label.startsWith('到年底'))?.date, '2027-12-31')
+})
+
+test('isValidLocalDate rejects nonexistent calendar dates and out-of-range years', () => {
+  assert.equal(isValidLocalDate('2027-02-28'), true)
+  assert.equal(isValidLocalDate('2028-02-29'), true)
+  assert.equal(isValidLocalDate('2027-02-29'), false)
+  assert.equal(isValidLocalDate('2027-02-30'), false)
+  assert.equal(isValidLocalDate('1999-12-31'), false)
+  assert.equal(isValidLocalDate('not-a-date'), false)
+})
+
+test('validateSeasonDateRange guards reversed ranges, invalid dates, and overly long spans', () => {
+  assert.equal(validateSeasonDateRange('2027-03-01', '2027-03-01').valid, false)
+  assert.equal(validateSeasonDateRange('2027-03-10', '2027-03-01').valid, false)
+  assert.equal(validateSeasonDateRange('2027-01-01', '2030-01-01').valid, false)
+  const ok = validateSeasonDateRange('2027-01-01', '2027-04-01')
+  assert.equal(ok.valid, true)
+  assert.equal(ok.days, 90)
 })

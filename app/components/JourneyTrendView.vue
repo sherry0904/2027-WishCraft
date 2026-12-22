@@ -356,8 +356,9 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { ChevronDown } from 'lucide-vue-next'
-import { calculateMovingAverage, useWishcraftStore } from '~/composables/useWishcraftStore'
-import { getLocalToday } from '~/utils/seasonDate'
+import { useWishcraftStore } from '~/composables/useWishcraftStore'
+import { calculateMovingAverage } from '~/utils/movingAverage'
+import { getLocalToday, isValidLocalDate } from '~/utils/seasonDate'
 
 const { space, me, logMetric, toggleStageManual, addHabit, removeHabit } = useWishcraftStore()
 const unlockedStageCount = computed(() => me.value.stages.filter(s => s.unlocked).length)
@@ -408,7 +409,7 @@ function handleAddHabit() {
 }
 
 function submitBackfill() {
-  if (!backfillDate.value || !Number.isFinite(backfillValue.value)) return
+  if (!isValidLocalDate(backfillDate.value) || !Number.isFinite(backfillValue.value)) return
   logMetric(Number(backfillValue.value), backfillDate.value)
 }
 

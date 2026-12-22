@@ -76,7 +76,7 @@ npx web-push generate-vapid-keys
 
 ## 四、兩人開始使用流程與核心玩法
 
-1. **先開局的人**：打開網址 → 點 **`開啟新的雙人冒險`** → 設 Email 與密碼 → 填暱稱、頭像、目標、微習慣（可選 0 個或多個）與冒險名稱 → 建立完成會直接彈出邀請視窗。
+1. **先開局的人**：打開網址 → 點 **`開啟新的雙人冒險`** → 設 Email 與密碼 → 填暱稱與頭像 → 設定冒險名稱、慶功心願與第一季起訖區間 → 自由訂下本季目標（不預填範例，隨時可改）→ 選填微習慣（預設 0 項全不勾選）→ 建立完成會直接彈出邀請視窗。
 2. **邀請另一半／夥伴**：直接點 **`用 LINE 傳送邀請連結給旅伴`**（或複製連結），網址會自動帶入 `?invite=6碼邀請碼`；之後也可隨時點地圖右上角 **`等待旅伴加入`** 或進 `設定 → 配對設定` 再次分享。
 3. **對方加入**：點開連結（邀請碼自動帶好） → 設自己的 Email 與密碼 → 填暱稱與目標 → 配對完成！房間滿 2 人後該邀請碼會自動鎖死失效。
 4. **核心玩法設計**：
@@ -88,5 +88,5 @@ npx web-push generate-vapid-keys
 ### 測試階段如何清空測試帳號重測
 1. 在 Supabase 左側點 **Authentication → Users** → 找到測試帳號右側 `...` → **Delete user**（連動刪除所有該帳號的資料表紀錄）。
 2. 在手機網頁進 **設定 → 配對設定 → 登出帳號** 並重新整理即可從頭體驗。
-3. 開發測試期間可在 `設定 → 配對設定` 底部使用「測試：補 10 點互動積分」快速驗證互動卡兌換（正式上線前移除即可）。
-4. 本機可執行 `node --test tests/joinExistingSpace.test.mjs` 驗證邀請加入流程；賽季欄位 SQL 腳本與唯讀前置檢查分別位於 [supabase/migrations/20261221_add_season_columns.sql](./supabase/migrations/20261221_add_season_columns.sql) 與 [supabase/checks/trip_lifecycle_preflight.sql](./supabase/checks/trip_lifecycle_preflight.sql)。
+3. 本機可執行 `node --test tests/appScreen.test.mjs tests/seasonDate.test.mjs tests/movingAverage.test.mjs tests/joinExistingSpace.test.mjs tests/tripLifecycleContract.test.mjs` 執行全部單元與契約測試；賽季欄位 SQL 腳本與唯讀前置檢查分別位於 [supabase/migrations/20261221_add_season_columns.sql](./supabase/migrations/20261221_add_season_columns.sql) 與 [supabase/checks/trip_lifecycle_preflight.sql](./supabase/checks/trip_lifecycle_preflight.sql)。
+4. 推播 API（`/api/push/subscribe`、`/api/notify/partner`）皆需帶入 Supabase 登入者的 `Bearer` token，並驗證雙方同屬進行中旅程後才發送純 PWA Web Push；舊版 LINE webhook 已移除。

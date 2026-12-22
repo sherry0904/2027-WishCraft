@@ -14,8 +14,6 @@ export default defineNuxtConfig({
 
   runtimeConfig: {
     supabaseServiceKey: process.env.SUPABASE_SERVICE_ROLE_KEY || '',
-    lineChannelSecret: process.env.LINE_CHANNEL_SECRET || '',
-    lineChannelAccessToken: process.env.LINE_CHANNEL_ACCESS_TOKEN || '',
     vapidPrivateKey: process.env.VAPID_PRIVATE_KEY || '',
     public: {
       supabaseUrl: process.env.NUXT_PUBLIC_SUPABASE_URL || '',

@@ -188,11 +188,11 @@
               </div>
             </div>
             <div class="mt-1.5 text-[11px] text-[var(--ink-secondary)] font-display">
-              <span v-if="nextSeasonDays > 0">
-                區間：{{ nextForm.nextStartDate }} ～ {{ nextForm.nextEndDate }}（共 {{ nextSeasonDays }} 天）
+              <span v-if="nextSeasonDateCheck.valid">
+                區間：{{ nextForm.nextStartDate }} ～ {{ nextForm.nextEndDate }}（共 {{ nextSeasonDateCheck.days }} 天）
               </span>
               <span v-else class="text-[var(--terracotta)] font-bold">
-                結束日期需晚於開始日期
+                {{ nextSeasonDateCheck.error }}
               </span>
             </div>
           </div>
@@ -438,7 +438,7 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { Compass, Sparkles } from 'lucide-vue-next'
 import { useWishcraftStore } from '~/composables/useWishcraftStore'
-import { buildSeasonDurationPresets, getDaysBetween, getLocalToday, getSmartSeasonEndDate } from '~/utils/seasonDate'
+import { buildSeasonDurationPresets, getDaysBetween, getLocalToday, getSmartSeasonEndDate, isValidLocalDate, validateSeasonDateRange } from '~/utils/seasonDate'
 import { useSupabaseSync } from '~/composables/useSupabaseSync'
 import type { GoalType } from '~/types/wishcraft'
 
@@ -494,16 +494,12 @@ const nextForm = reactive({
 })
 
 const durationPresets = computed(() => buildSeasonDurationPresets(nextForm.nextStartDate || getLocalToday()))
-const nextSeasonDays = computed(() =>
-  nextForm.nextStartDate && nextForm.nextEndDate
-    ? getDaysBetween(nextForm.nextStartDate, nextForm.nextEndDate)
-    : 0
-)
+const nextSeasonDateCheck = computed(() => validateSeasonDateRange(nextForm.nextStartDate, nextForm.nextEndDate))
 
 watch(
   () => nextForm.nextStartDate,
   (nextStart, prevStart) => {
-    if (!nextStart || !prevStart || nextStart === prevStart) return
+    if (!isValidLocalDate(nextStart) || !isValidLocalDate(prevStart) || nextStart === prevStart) return
     const prevSpan = nextForm.nextEndDate ? getDaysBetween(prevStart, nextForm.nextEndDate) : 90
     const safeSpan = prevSpan > 0 ? prevSpan : 90
     nextForm.nextEndDate = getSmartSeasonEndDate(nextStart, safeSpan)
@@ -526,7 +522,7 @@ function openNextSeasonForm() {
 }
 
 function confirmStartNextSeason() {
-  if (nextSeasonDays.value <= 0) return
+  if (!nextSeasonDateCheck.value.valid) return
   settleAndStartNextSeason({
     nextName: nextForm.nextName,
     nextSharedWish: nextForm.nextSharedWish,

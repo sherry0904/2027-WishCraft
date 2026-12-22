@@ -1,7 +1,6 @@
-import { createClient } from '@supabase/supabase-js'
+import { requireAuthenticatedUser } from '../../utils/supabaseAuth'
 
 interface SubscribeBody {
-  userId: string
   endpoint: string
   p256dh: string
   auth: string
@@ -9,28 +8,30 @@ interface SubscribeBody {
 
 export default defineEventHandler(async (event) => {
   const config = useRuntimeConfig()
-  const body = await readBody<SubscribeBody>(event)
-
-  if (!body?.userId || !body?.endpoint || !body?.p256dh || !body?.auth) {
-    throw createError({ statusCode: 400, statusMessage: 'Missing push subscription fields' })
-  }
-
-  if (!config.public.supabaseUrl || !config.supabaseServiceKey) {
+  const authContext = await requireAuthenticatedUser(event, config)
+  if (!authContext) {
     return { ok: false, reason: 'supabase_not_configured' }
   }
 
-  const normalizedUrl = (() => {
-    try {
-      return new URL(config.public.supabaseUrl.trim()).origin
-    } catch {
-      return config.public.supabaseUrl.trim().replace(/\/rest\/v1\/?$/, '').replace(/\/+$/, '')
-    }
-  })()
+  const body = await readBody<SubscribeBody>(event)
+  if (!body?.endpoint || !body?.p256dh || !body?.auth) {
+    throw createError({ statusCode: 400, statusMessage: 'Missing push subscription fields' })
+  }
 
-  const supabase = createClient(normalizedUrl, config.supabaseServiceKey.trim())
+  let parsedEndpoint: URL
+  try {
+    parsedEndpoint = new URL(body.endpoint)
+  } catch {
+    throw createError({ statusCode: 400, statusMessage: 'Invalid push subscription endpoint' })
+  }
+  if (parsedEndpoint.protocol !== 'https:') {
+    throw createError({ statusCode: 400, statusMessage: 'Push subscription endpoint must use HTTPS' })
+  }
+
+  const { user, supabase } = authContext
   const { error } = await supabase.from('push_subscriptions').upsert(
     {
-      user_id: body.userId,
+      user_id: user.id,
       endpoint: body.endpoint,
       p256dh: body.p256dh,
       auth: body.auth

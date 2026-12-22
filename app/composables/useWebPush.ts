@@ -1,4 +1,5 @@
 import { ref } from 'vue'
+import { useSupabaseClient } from '~/composables/useSupabaseClient'
 
 function urlBase64ToUint8Array(base64String: string): Uint8Array {
   const padding = '='.repeat((4 - (base64String.length % 4)) % 4)
@@ -57,10 +58,18 @@ export function useWebPush() {
 
       const json = sub.toJSON()
       if (json.endpoint && json.keys?.p256dh && json.keys?.auth) {
+        const supabase = useSupabaseClient()
+        const { data: sessionData } = supabase ? await supabase.auth.getSession() : { data: { session: null } }
+        const accessToken = sessionData.session?.access_token
+        if (!accessToken) {
+          return { ok: false, message: '請先登入帳號後再開啟即時推播通知' }
+        }
         await $fetch('/api/push/subscribe', {
           method: 'POST',
+          headers: {
+            Authorization: `Bearer ${accessToken}`
+          },
           body: {
-            userId,
             endpoint: json.endpoint,
             p256dh: json.keys.p256dh,
             auth: json.keys.auth

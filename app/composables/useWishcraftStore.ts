@@ -4,7 +4,8 @@ import type { User } from '@supabase/supabase-js'
 import { DAILY_QUESTIONS_365 } from '~/data/dailyQuestions'
 import { DAILY_CHALLENGES_365 } from '~/data/dailyChallenges'
 import { useSupabaseSync } from '~/composables/useSupabaseSync'
-import { addDaysToDate, getDaysBetween, getSmartSeasonEndDate } from '~/utils/seasonDate'
+import { addDaysToDate, getDaysBetween, getLocalToday, getSmartSeasonEndDate } from '~/utils/seasonDate'
+import { calculateMovingAverage } from '~/utils/movingAverage'
 import { calculateGoalProgress } from '~/utils/goalProgress'
 import { resolveAppScreen, type AppScreen } from '~/utils/appScreen'
 import type {
@@ -474,19 +475,23 @@ const savedChallenges = ref<DailyChallengeRecord[]>(initData.savedChallenges)
 const wishPool = ref<WishPoolItem[]>(initData.wishPool)
 
 let toastTimer: ReturnType<typeof setTimeout> | null = null
+const currentLocalDate = ref(getLocalToday())
+let dateClockInitialized = false
 
-export function calculateMovingAverage(logs: MetricEntry[], windowSize = 7): { date: string; raw: number; avg: number }[] {
-  const sorted = [...logs].sort((a, b) => a.date.localeCompare(b.date))
-  return sorted.map((entry, idx) => {
-    const start = Math.max(0, idx - windowSize + 1)
-    const slice = sorted.slice(start, idx + 1)
-    const avg = slice.reduce((acc, cur) => acc + cur.value, 0) / slice.length
-    return {
-      date: entry.date,
-      raw: entry.value,
-      avg: Math.round(avg * 100) / 100
+function ensureDateClock() {
+  if (!import.meta.client || dateClockInitialized) return
+  dateClockInitialized = true
+  const syncToday = () => {
+    const next = getLocalToday()
+    if (next !== currentLocalDate.value) {
+      currentLocalDate.value = next
     }
+  }
+  window.addEventListener('focus', syncToday)
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') syncToday()
   })
+  window.setInterval(syncToday, 60_000)
 }
 
 export function getStationIndexFromProgress(progress: number): number {
@@ -496,6 +501,7 @@ export function getStationIndexFromProgress(progress: number): number {
 
 export function useWishcraftStore() {
   const sync = useSupabaseSync()
+  ensureDateClock()
 
   function resetToBlankCloudState() {
     const today = getRecentDate(0)
@@ -1215,14 +1221,21 @@ export function useWishcraftStore() {
   }
 
   function notifyPartnerBg(title: string, body: string) {
-    if (!import.meta.client) return
-    $fetch('/api/notify/partner', {
-      method: 'POST',
-      body: {
-        toUserId: sync.partnerUserId.value || undefined,
-        title,
-        body
-      }
+    if (!import.meta.client || !sync.client || !sync.partnerUserId.value) return
+    sync.client.auth.getSession().then(({ data }) => {
+      const accessToken = data.session?.access_token
+      if (!accessToken || !sync.partnerUserId.value) return
+      $fetch('/api/notify/partner', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${accessToken}`
+        },
+        body: {
+          toUserId: sync.partnerUserId.value,
+          title,
+          body
+        }
+      }).catch(() => {})
     }).catch(() => {})
   }
 
@@ -2212,17 +2225,17 @@ export function useWishcraftStore() {
 
   // ============ 賽季制、旅程護照與年度總回顧 ============
   const seasonDaysUntilStart = computed(() => {
-    const today = getRecentDate(0)
+    const today = currentLocalDate.value
     return Math.max(0, getDaysBetween(today, space.value.seasonStartDate || today))
   })
 
   const seasonDaysRemaining = computed(() => {
-    const today = getRecentDate(0)
+    const today = currentLocalDate.value
     return Math.max(0, getDaysBetween(today, space.value.seasonEndDate || today))
   })
 
   const isSeasonExpired = computed(() => {
-    const today = getRecentDate(0)
+    const today = currentLocalDate.value
     return Boolean(space.value.seasonEndDate && today >= space.value.seasonEndDate)
   })
 

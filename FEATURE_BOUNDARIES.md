@@ -34,16 +34,15 @@
 - store 與同步狀態有模組層級的 reactive state；應確認 SSR 請求隔離、hydration 及登入切換行為，不能僅由靜態閱讀判定是否有問題。
 - 雲端寫入、Realtime 重新載入和本機狀態可能交錯，應在修改前確認失敗與競態情境。
 - 現有 `package.json` 未列出 test、lint 或 typecheck 腳本；開始程式修改時需依範圍選擇適當的驗證方式，不假設已有完整測試基礎。
-- 賽季剩餘天數及到期狀態使用 `computed` 讀取目前日期，時間本身不是 reactive 依賴；頁面保持開啟跨日時是否更新需實測。新手引導與旅程護照的日期快選也在元件初始化時計算今天，跨日後是否符合預期需另行確認。
-- 新手引導和旅程護照以 UTC 日期建立快選基準，store 的 `getRecentDate` 則採執行環境本地日期；接近午夜或跨時區時可能不一致，需先確認產品採用的時區及預期行為。本次搬移保留原規則，不修正此問題。
-- 日期函式目前未明確驗證輸入日期；自訂日期的有效範圍與輸入驗證應另案確認。
-- 目標進度採用 `metricLogs` 最後一筆，仰賴紀錄按日期排序；資料載入和補記的排序一致性需要另行確認。數值變化會連動解鎖或取消階段，重整、同步及多裝置情境仍需驗證。
-- 趨勢的「7 日移動平均」目前是取最多 7 筆紀錄，缺少每日紀錄時不一定涵蓋 7 天；名稱或計算規則是否調整需另行討論。
-- **畫面顯示狀態耦合（待後續整理）**：目前「載入中／登入／啟程引導／主地圖 HUD」由 `AuthGateModal.vue`、`OnboardingWizard.vue`、`app/pages/index.vue` 各自以多個布林值拼湊判斷，且 `JourneyMapCanvas.vue` 常駐在底層、store 初始先填入本機示範假資料。2026-12-21 已先調整為等 `hydrateFromSupabase` 完成才結束 `authLoading` 以壓住重整閃爍；後續應收斂成單一 `computed` 畫面狀態（例如 `loading | auth | onboarding | ready`），並將示範資料初始化與雲端空白狀態分離，避免各元件互搶或露餡。
+- 賽季剩餘天數、距啟程天數與到期狀態已改由響應式本地日期時鐘驅動（切回視窗或跨日自動刷新）；日期輸入已於 `app/utils/seasonDate.ts` 補上格式、有效日曆日、結束日晚於開始日與 730 天上限防呆。
+- 趨勢頁「7 日移動平均」已改為真正的 7 個日曆天時間窗（`app/utils/movingAverage.ts`，含當日往前 6 天，超過 7 天的舊紀錄不再稀釋當下平均），並補上單元測試 `tests/movingAverage.test.mjs`。
+- 目標進度採用 `metricLogs` 最後一筆，仰賴紀錄按日期排序；數值變化會連動解鎖或取消階段，重整、同步及多裝置情境仍建議於正式上線後持續觀察。
+- 推播 API（`server/api/push/subscribe.post.ts`、`server/api/notify/partner.post.ts`）已補上 Supabase JWT 身分驗證與同空間活躍旅伴授權檢查，並移除未使用的舊版 LINE webhook。
 
 ## 已完成的整理
 
-- 日期函式：`addDaysToDate`、`getDaysBetween`、`getSmartSeasonEndDate` 移至 `app/utils/seasonDate.ts`，保留既有規則。搬移前後於三個時區比對 756 個結果一致，build 通過；使用者回報日期操作看起來沒有問題。跨日更新與時區疑慮仍待另案驗證。
+- 日期與移動平均：`app/utils/seasonDate.ts` 統一採用本地時區、解除 90 天與 12/31 隱性綁定並加入 `isValidLocalDate`／`validateSeasonDateRange` 防呆（[tests/seasonDate.test.mjs](./tests/seasonDate.test.mjs)）；`app/utils/movingAverage.ts` 改為真正 7 個日曆天移動平均（[tests/movingAverage.test.mjs](./tests/movingAverage.test.mjs)）。
+- 推播安全收斂：新增 `server/utils/supabaseAuth.ts`，強制驗證 `Bearer` JWT 並於 `/api/notify/partner` 確認雙方同為進行中旅程活躍成員；移除未使用的 `server/api/line/webhook.post.ts` 與 LINE 相關設定。
 - 目標進度百分比計算移至 `app/utils/goalProgress.ts`；階段狀態更新與同步仍由既有流程處理。比對 126 個案例，進度、階段狀態與回傳值一致；本機示範模式實測數值變更與階段標記、取消正常，雲端同步尚待驗證。
 - 上述 756 和 126 個搬移前後比對為當次臨時執行的驗證，並未新增至專案測試套件；若後續繼續調整這些規則，應視修改範圍建立可重複執行的測試。
 - 畫面狀態機收斂：新增 `app/utils/appScreen.ts`（`resolveAppScreen`）與可重複測試 `tests/appScreen.test.mjs`（6 項通過），將 `index.vue`、`AuthGateModal.vue`、`OnboardingWizard.vue`、`JourneyMapCanvas.vue` 收斂為單一互斥狀態 `loading | auth | onboarding | ready`；store 模組初始改用空白中性狀態 `createBlankState()`，僅於無 Supabase 設定或明確進入示範模式時才載入示範資料與本機快取。

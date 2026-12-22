@@ -304,11 +304,11 @@
                     </div>
                   </div>
                   <div class="mt-1.5 text-[11px] text-[var(--ink-secondary)] font-display">
-                    <span v-if="onboardingSeasonDays > 0">
-                      區間：{{ form.seasonStartDate }} ～ {{ form.seasonEndDate }}（共 {{ onboardingSeasonDays }} 天）
+                    <span v-if="onboardingSeasonDateCheck.valid">
+                      區間：{{ form.seasonStartDate }} ～ {{ form.seasonEndDate }}（共 {{ onboardingSeasonDateCheck.days }} 天）
                     </span>
                     <span v-else class="text-[var(--terracotta)] font-bold">
-                      結束日期需晚於開始日期
+                      {{ onboardingSeasonDateCheck.error }}
                     </span>
                   </div>
                 </div>
@@ -326,16 +326,16 @@
               </div>
             </template>
 
-            <!-- Step 3: 明確目標與目標類型（參考剛選好的旅程天數訂定適合目標） -->
+            <!-- Step 3: 明確目標與目標類型（不預填範例，中性提示，隨時可修改） -->
             <template v-else-if="step === 3">
               <div>
                 <h2 class="text-lg font-black text-[var(--ink-primary)]">訂下你的本季目標</h2>
                 <p class="text-xs text-[var(--ink-secondary)] mt-1">
-                  <template v-if="pendingAdventureMode !== 'join' && onboardingSeasonDays > 0">
-                    本季共 <b class="text-[var(--ink-primary)]">{{ onboardingSeasonDays }} 天</b>（{{ form.seasonStartDate }} ～ {{ form.seasonEndDate }}），訂一個這段期間舒服做得到的目標吧。
+                  <template v-if="pendingAdventureMode !== 'join' && onboardingSeasonDateCheck.valid">
+                    本季共 <b class="text-[var(--ink-primary)]">{{ onboardingSeasonDateCheck.days }} 天</b>（{{ form.seasonStartDate }} ～ {{ form.seasonEndDate }}），挑一種紀錄方式，訂下這段期間想推進的方向（之後隨時可在設定微調）。
                   </template>
                   <template v-else>
-                    把目標拆成地圖上的 5 個站點，每抵達一站就離終點更近一步。
+                    挑一種最適合你的紀錄方式，把想完成的事拆成地圖上的 5 個站點（之後隨時可在設定微調）。
                   </template>
                 </p>
               </div>
@@ -364,7 +364,7 @@
                   <input
                     v-model="form.goalTitle"
                     type="text"
-                    placeholder="例如：健康減重 3 公斤、累積慢跑 80 公里"
+                    :placeholder="goalPlaceholders.title"
                     class="w-full rounded-xl bg-[var(--bg-paper-soft)] border border-[var(--border-strong)] px-3.5 py-2.5 text-xs font-bold text-[var(--ink-primary)]"
                   />
                 </div>
@@ -376,6 +376,7 @@
                       v-model.number="form.startValue"
                       type="number"
                       step="0.1"
+                      :placeholder="goalPlaceholders.start"
                       class="w-full rounded-xl bg-[var(--bg-paper-soft)] border border-[var(--border-strong)] px-2.5 py-2 text-xs font-display font-bold"
                     />
                   </div>
@@ -385,6 +386,7 @@
                       v-model.number="form.targetValue"
                       type="number"
                       step="0.1"
+                      :placeholder="goalPlaceholders.target"
                       class="w-full rounded-xl bg-[var(--bg-paper-soft)] border border-[var(--border-strong)] px-2.5 py-2 text-xs font-display font-bold"
                     />
                   </div>
@@ -393,6 +395,7 @@
                     <input
                       v-model="form.unit"
                       type="text"
+                      :placeholder="goalPlaceholders.unit"
                       class="w-full rounded-xl bg-[var(--bg-paper-soft)] border border-[var(--border-strong)] px-2.5 py-2 text-xs font-bold"
                     />
                   </div>
@@ -400,7 +403,7 @@
 
                 <div v-if="form.goalType === 'milestone_only'" class="space-y-2">
                   <label class="block text-[11px] font-bold text-[var(--ink-secondary)]">
-                    填寫你的 5 個階段站點（會直接顯示在地圖上）
+                    填寫你的 5 個階段站點（可先寫個大概，之後隨時可改）
                   </label>
                   <div v-for="(_, idx) in form.customMilestoneTitles" :key="idx" class="flex items-center gap-2">
                     <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--bg-paper-soft)] font-display text-[11px] font-bold text-[var(--ink-secondary)]">
@@ -409,18 +412,23 @@
                     <input
                       v-model="form.customMilestoneTitles[idx]"
                       type="text"
-                      :placeholder="`第 ${idx + 1} 站達成條件`"
+                      :placeholder="milestonePlaceholders[idx]"
                       class="flex-1 rounded-xl bg-[var(--bg-paper-soft)] border border-[var(--border-warm)] px-3 py-1.5 text-xs text-[var(--ink-primary)]"
                     />
                   </div>
                 </div>
 
                 <div v-else class="rounded-xl bg-[var(--bg-paper-soft)] p-3 text-[11px] text-[var(--ink-secondary)]">
-                  系統將自動切分 5 個階段站點，每站推進約
-                  <b class="text-[var(--ink-primary)]">
-                    {{ Math.abs(Math.round(((form.targetValue - form.startValue) / 5) * 10) / 10) }} {{ form.unit }}
-                  </b>
-                  ，之後隨時可在設定後台微調每站獎勵。
+                  <template v-if="hasValidNumericGoalPreview">
+                    系統將自動切分 5 個階段站點，每站推進約
+                    <b class="text-[var(--ink-primary)]">
+                      {{ Math.abs(Math.round(((Number(form.targetValue) - Number(form.startValue)) / 5) * 10) / 10) }} {{ form.unit.trim() || '單位' }}
+                    </b>
+                    ，之後隨時可在設定後台微調每站獎勵。
+                  </template>
+                  <template v-else>
+                    填好起點與目標數字後，系統會自動幫你切分地圖上的 5 個站點；所有欄位之後都能隨時調整。
+                  </template>
                 </div>
               </div>
             </template>
@@ -533,7 +541,7 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { Camera, Check, Copy } from 'lucide-vue-next'
 import { useWishcraftStore } from '~/composables/useWishcraftStore'
-import { buildSeasonDurationPresets, getDaysBetween, getLocalToday, getSmartSeasonEndDate } from '~/utils/seasonDate'
+import { buildSeasonDurationPresets, getDaysBetween, getLocalToday, getSmartSeasonEndDate, isValidLocalDate, validateSeasonDateRange } from '~/utils/seasonDate'
 import { useSupabaseSync } from '~/composables/useSupabaseSync'
 import { compressImageToWebP } from '~/utils/imageCompress'
 import type { GoalType } from '~/types/wishcraft'
@@ -563,9 +571,17 @@ const isCustomAvatar = computed(
 const colorPalette = ['#d96b43', '#4f8a6e', '#4a8db7', '#e59a24', '#8d6cab']
 
 const goalTypes: { key: GoalType; label: string; hint: string }[] = [
-  { key: 'weight_loss', label: '數值遞減', hint: '減重、省錢' },
-  { key: 'numeric_up', label: '數值累積', hint: '慢跑、存錢' },
-  { key: 'milestone_only', label: '階段事件', hint: '作品、考照' }
+  { key: 'numeric_up', label: '數值累積', hint: '往上累積的數字' },
+  { key: 'weight_loss', label: '數值遞減', hint: '往下減少的數字' },
+  { key: 'milestone_only', label: '階段事件', hint: '分 5 步完成的事' }
+]
+
+const milestonePlaceholders = [
+  '第 1 站達成條件（例：決定主題或完成準備）',
+  '第 2 站達成條件（例：做出第一版進度）',
+  '第 3 站達成條件（例：完成一半或關鍵里程碑）',
+  '第 4 站達成條件（例：修正細節與整理）',
+  '第 5 站達成條件（例：正式完成或驗收）'
 ]
 
 const habitPresets: { title: string; subtitle: string; tier: 'core' | 'bonus' }[] = [
@@ -604,27 +620,56 @@ const form = reactive({
   name: '',
   avatarImage: '/images/avatar-a.jpg',
   color: '#d96b43',
-  goalTitle: '健康減重 10 公斤',
-  goalType: 'weight_loss' as GoalType,
-  startValue: 68,
-  targetValue: 58,
-  unit: 'kg',
-  customMilestoneTitles: ['啟動準備', '完成初稿', '做出第一個成品', '細節打磨', '正式發表'],
+  goalTitle: '',
+  goalType: 'numeric_up' as GoalType,
+  startValue: null as number | null,
+  targetValue: null as number | null,
+  unit: '',
+  customMilestoneTitles: ['', '', '', '', ''],
   sharedWish: '',
   seasonStartDate: getLocalToday(),
   seasonEndDate: getSmartSeasonEndDate(getLocalToday(), 90),
   selectedHabits: [] as { title: string; subtitle: string; tier: 'core' | 'bonus' }[]
 })
 
+const goalPlaceholders = computed(() => {
+  if (form.goalType === 'weight_loss') {
+    return {
+      title: '想慢慢降低的目標（例：體脂、外食花費、螢幕時間）',
+      start: '例：65',
+      target: '例：60',
+      unit: '例：kg、元'
+    }
+  }
+  if (form.goalType === 'milestone_only') {
+    return {
+      title: '想分階段完成的事（例：學一項技能、整理房間、完成專案）',
+      start: '',
+      target: '',
+      unit: ''
+    }
+  }
+  return {
+    title: '想一步步累積的目標（例：運動次數、閱讀本數、儲蓄金額）',
+    start: '例：0',
+    target: '例：30',
+    unit: '例：次、本、km'
+  }
+})
+
+const hasValidNumericGoalPreview = computed(() => {
+  const s = form.startValue
+  const t = form.targetValue
+  return typeof s === 'number' && Number.isFinite(s) && typeof t === 'number' && Number.isFinite(t) && s !== t
+})
+
 const seasonDurationPresets = computed(() => buildSeasonDurationPresets(form.seasonStartDate || getLocalToday()))
-const onboardingSeasonDays = computed(() =>
-  form.seasonStartDate && form.seasonEndDate ? getDaysBetween(form.seasonStartDate, form.seasonEndDate) : 0
-)
+const onboardingSeasonDateCheck = computed(() => validateSeasonDateRange(form.seasonStartDate, form.seasonEndDate))
 
 watch(
   () => form.seasonStartDate,
   (nextStart, prevStart) => {
-    if (!nextStart || !prevStart || nextStart === prevStart) return
+    if (!isValidLocalDate(nextStart) || !isValidLocalDate(prevStart) || nextStart === prevStart) return
     const prevSpan = form.seasonEndDate ? getDaysBetween(prevStart, form.seasonEndDate) : 90
     const safeSpan = prevSpan > 0 ? prevSpan : 90
     form.seasonEndDate = getSmartSeasonEndDate(nextStart, safeSpan)
@@ -639,6 +684,14 @@ watch(
     isFinishing.value = false
     partnerCodeInput.value = pendingInviteCode.value || ''
     form.selectedHabits = []
+    form.goalTitle = ''
+    form.startValue = null
+    form.targetValue = null
+    form.unit = ''
+    form.customMilestoneTitles = ['', '', '', '', '']
+    const today = getLocalToday()
+    form.seasonStartDate = today
+    form.seasonEndDate = getSmartSeasonEndDate(today, 90)
     if (authUser.value) {
       form.name = me.value.name || ''
       form.avatarImage = me.value.avatarImage || '/images/avatar-a.jpg'
@@ -652,7 +705,7 @@ watch(
       form.name = me.value.name || ''
       form.avatarImage = me.value.avatarImage || '/images/avatar-a.jpg'
       form.color = me.value.color || '#d96b43'
-      form.spaceName = space.value.name || '我們的新旅程'
+      form.spaceName = space.value.name || ''
       form.sharedWish = space.value.sharedWish || ''
     }
   },
@@ -699,6 +752,29 @@ async function handleSignOutFromWizard() {
   }
 }
 
+function validateGoalStep(): string | null {
+  if (!form.goalTitle.trim()) {
+    return '請先寫下這季想完成的目標名稱'
+  }
+  if (form.goalType !== 'milestone_only') {
+    const startVal = form.startValue
+    const targetVal = form.targetValue
+    if (typeof startVal !== 'number' || !Number.isFinite(startVal) || typeof targetVal !== 'number' || !Number.isFinite(targetVal)) {
+      return '請填入目前起點與本季目標數值'
+    }
+    if (startVal === targetVal) {
+      return '起點與目標數值需不同，才能計算前進進度'
+    }
+    if (form.goalType === 'weight_loss' && targetVal > startVal) {
+      return '數值遞減的目標應小於起點（想往上累積可切到「數值累積」）'
+    }
+    if (form.goalType === 'numeric_up' && targetVal < startVal) {
+      return '數值累積的目標應大於起點（想往下減少可切到「數值遞減」）'
+    }
+  }
+  return null
+}
+
 function handleNextStep() {
   if (step.value === 1 && !form.name.trim()) {
     showToast('請先輸入你的暱稱喔')
@@ -709,8 +785,15 @@ function handleNextStep() {
       showToast('請先輸入旅伴的 6 碼邀請碼')
       return
     }
-    if (pendingAdventureMode.value !== 'join' && onboardingSeasonDays.value <= 0) {
-      showToast('結束日期需晚於開始日期')
+    if (pendingAdventureMode.value !== 'join' && !onboardingSeasonDateCheck.value.valid) {
+      showToast(onboardingSeasonDateCheck.value.error)
+      return
+    }
+  }
+  if (step.value === 3) {
+    const goalErr = validateGoalStep()
+    if (goalErr) {
+      showToast(goalErr)
       return
     }
   }
@@ -719,19 +802,6 @@ function handleNextStep() {
 
 function selectGoalType(key: GoalType) {
   form.goalType = key
-  if (key === 'weight_loss') {
-    form.goalTitle = '健康減重 10 公斤'
-    form.startValue = 68
-    form.targetValue = 58
-    form.unit = 'kg'
-  } else if (key === 'numeric_up') {
-    form.goalTitle = '累積慢跑 300 公里'
-    form.startValue = 0
-    form.targetValue = 300
-    form.unit = 'km'
-  } else {
-    form.goalTitle = '完成個人創作作品集'
-  }
 }
 
 function isHabitPicked(title: string) {
@@ -777,24 +847,30 @@ async function finish() {
     finishError.value = '請先輸入旅伴的邀請碼'
     return
   }
-  if (pendingAdventureMode.value !== 'join' && onboardingSeasonDays.value <= 0) {
-    finishError.value = '結束日期需晚於開始日期'
+  if (pendingAdventureMode.value !== 'join' && !onboardingSeasonDateCheck.value.valid) {
+    finishError.value = onboardingSeasonDateCheck.value.error
+    return
+  }
+  const goalErr = validateGoalStep()
+  if (goalErr) {
+    finishError.value = goalErr
     return
   }
   isFinishing.value = true
   const isCreator = Boolean(authUser.value && pendingAdventureMode.value !== 'join')
+  const normalizedMilestones = form.customMilestoneTitles.map((title, idx) => title.trim() || `第 ${idx + 1} 站`)
   try {
     const result = await completeOnboarding({
       spaceName: form.spaceName,
       name: form.name,
       avatarImage: form.avatarImage,
       color: form.color,
-      goalTitle: form.goalTitle,
+      goalTitle: form.goalTitle.trim(),
       goalType: form.goalType,
-      startValue: form.startValue,
-      targetValue: form.targetValue,
-      unit: form.unit,
-      customMilestoneTitles: form.customMilestoneTitles,
+      startValue: form.goalType === 'milestone_only' ? 0 : Number(form.startValue),
+      targetValue: form.goalType === 'milestone_only' ? 5 : Number(form.targetValue),
+      unit: form.goalType === 'milestone_only' ? '站' : form.unit.trim(),
+      customMilestoneTitles: normalizedMilestones,
       partnerInviteCode: pendingAdventureMode.value === 'join' ? partnerCodeInput.value || pendingInviteCode.value : undefined,
       sharedWish: form.sharedWish,
       seasonStartDate: form.seasonStartDate,
