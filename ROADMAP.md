@@ -9,8 +9,9 @@
    - 已抽離純函數 [app/utils/appScreen.ts](./app/utils/appScreen.ts) 與單元測試 [tests/appScreen.test.mjs](./tests/appScreen.test.mjs)，將 `index.vue`、`AuthGateModal.vue`、`OnboardingWizard.vue` 與 `JourneyMapCanvas.vue` 收斂為單一 `appScreen`（`loading | auth | onboarding | ready`）。
    - 徹底分離示範假資料與雲端初始空白狀態（`createBlankState()`），未明確進入示範模式前絕不載入假資料。
 
-3. **賽季日期與年度回顧整理（排程整理）**
-   - 統一日期快選與 store 的時區基準（UTC vs 本地）、處理 90 天與 12/31 按鈕重疊顯示、補上年度總回顧的年份切換檢視。
+3. **賽季日期與年度回顧整理（已完成）**
+   - 統一以本地時區為日期基準（`getLocalToday`），解除 90 天與 12/31 的隱性綁定（新增不重複快選 `buildSeasonDurationPresets` 與 [tests/seasonDate.test.mjs](./tests/seasonDate.test.mjs) 測試，同時保留自由自訂日期）。
+   - 於 `SeasonPassportView.vue` 補上年度總回顧的跨年年份切換檢視，並將入口頁「已經有帳號？登入回到我的冒險」強化為明顯按鈕。
 
 4. **正式上線前移除測試工具**
    - 確認雙人配對與互動卡流程測試完畢後，移除 `CampSettingsView.vue` 底部的「測試：補 10 點互動積分」按鈕。

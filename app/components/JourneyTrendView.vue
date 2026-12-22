@@ -357,6 +357,7 @@
 import { computed, ref, watch } from 'vue'
 import { ChevronDown } from 'lucide-vue-next'
 import { calculateMovingAverage, useWishcraftStore } from '~/composables/useWishcraftStore'
+import { getLocalToday } from '~/utils/seasonDate'
 
 const { space, me, logMetric, toggleStageManual, addHabit, removeHabit } = useWishcraftStore()
 const unlockedStageCount = computed(() => me.value.stages.filter(s => s.unlocked).length)
@@ -369,8 +370,7 @@ const rangeOptions = [
   { key: 'all' as const, label: '全部' }
 ]
 
-const todayIso = new Date().toISOString().slice(0, 10)
-const backfillDate = ref(todayIso)
+const backfillDate = ref(getLocalToday())
 const backfillValue = ref(me.value.currentValue)
 
 const newHabitTitle = ref('')

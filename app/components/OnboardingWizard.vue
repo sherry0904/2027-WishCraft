@@ -506,7 +506,7 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { Camera, Check, Copy } from 'lucide-vue-next'
 import { useWishcraftStore } from '~/composables/useWishcraftStore'
-import { addDaysToDate, getSmartSeasonEndDate } from '~/utils/seasonDate'
+import { buildSeasonDurationPresets, getLocalToday, getSmartSeasonEndDate } from '~/utils/seasonDate'
 import { useSupabaseSync } from '~/composables/useSupabaseSync'
 import { compressImageToWebP } from '~/utils/imageCompress'
 import type { GoalType } from '~/types/wishcraft'
@@ -572,14 +572,8 @@ function addCustomHabit() {
   customHabitInput.value = ''
 }
 
-const todayIso = new Date().toISOString().slice(0, 10)
-const currentYear = todayIso.slice(0, 4)
-const seasonDurationPresets = computed(() => [
-  { label: '30 天短衝', date: addDaysToDate(todayIso, 30) },
-  { label: '60 天', date: addDaysToDate(todayIso, 60) },
-  { label: '90 天一季', date: getSmartSeasonEndDate(todayIso, 90) },
-  { label: `年底收官 (${currentYear}-12-31)`, date: `${currentYear}-12-31` }
-])
+const todayLocal = computed(() => getLocalToday())
+const seasonDurationPresets = computed(() => buildSeasonDurationPresets(todayLocal.value))
 
 const form = reactive({
   spaceName: '',
@@ -593,7 +587,7 @@ const form = reactive({
   unit: 'kg',
   customMilestoneTitles: ['啟動準備', '完成初稿', '做出第一個成品', '細節打磨', '正式發表'],
   sharedWish: '',
-  seasonEndDate: getSmartSeasonEndDate(todayIso, 90),
+  seasonEndDate: getSmartSeasonEndDate(getLocalToday(), 90),
   selectedHabits: habitPresets.slice(0, 4)
 })
 

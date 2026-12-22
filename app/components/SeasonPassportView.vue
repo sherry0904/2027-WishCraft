@@ -26,7 +26,7 @@
         @click="passportTab = 'recap'"
       >
         <Sparkles class="h-3.5 w-3.5" />
-        <span>{{ annualRecap.year }} 年度總回顧</span>
+        <span>{{ selectedRecap.year }} 年度總回顧</span>
       </button>
     </div>
 
@@ -328,15 +328,32 @@
       </section>
     </template>
 
-    <!-- ============ 分頁 2：年度總回顧 ============ -->
+    <!-- ============ 分頁 2：年度總回顧（支援跨年年份切換） ============ -->
     <template v-else>
       <section class="rounded-3xl bg-[var(--bg-paper-soft)] border border-[var(--border-strong)] p-5 space-y-4">
+        <div v-if="availableRecapYears.length > 1" class="flex items-center justify-center gap-1.5">
+          <button
+            v-for="yr in availableRecapYears"
+            :key="yr"
+            type="button"
+            class="rounded-full px-3 py-1 font-display text-xs font-bold border cursor-pointer transition-colors"
+            :class="
+              selectedRecapYear === yr
+                ? 'bg-[var(--ink-primary)] text-[var(--bg-paper)] border-[var(--ink-primary)]'
+                : 'bg-[var(--bg-paper)] text-[var(--ink-secondary)] border-[var(--border-warm)]'
+            "
+            @click="selectedRecapYear = yr"
+          >
+            {{ yr }} 年
+          </button>
+        </div>
+
         <div class="text-center space-y-1 pb-3 border-b border-[var(--border-warm)]">
           <span class="inline-block rounded-full bg-[var(--ink-primary)] text-[var(--bg-paper)] px-3 py-0.5 font-display text-[10px] font-bold tracking-widest">
-            {{ annualRecap.year }} ANNUAL RECAP
+            {{ selectedRecap.year }} ANNUAL RECAP
           </span>
           <h3 class="text-base font-black text-[var(--ink-primary)] pt-1">
-            這一年，你們並肩走了 {{ annualRecap.totalSeasons }} 個賽季
+            這一年，你們並肩走了 {{ selectedRecap.totalSeasons }} 個賽季
           </h3>
           <p class="text-[11px] text-[var(--ink-secondary)]">
             每一季累積下來的腳步，拼起來就是一整年的風景
@@ -345,14 +362,14 @@
 
         <div class="grid gap-2.5" :class="isWaitingForPartner ? 'grid-cols-1' : 'grid-cols-2'">
           <div class="rounded-2xl bg-[var(--bg-paper)] border border-[var(--border-warm)] p-3.5 space-y-1">
-            <div class="text-[11px] font-bold" :style="{ color: annualRecap.playerA.color }">
-              {{ annualRecap.playerA.name }} · 全年累積
+            <div class="text-[11px] font-bold" :style="{ color: selectedRecap.playerA.color }">
+              {{ selectedRecap.playerA.name }} · 全年累積
             </div>
             <div class="font-display text-lg font-black text-[var(--ink-primary)]">
-              {{ annualRecap.playerA.headline }}
+              {{ selectedRecap.playerA.headline }}
             </div>
             <div class="text-[11px] text-[var(--ink-secondary)] leading-snug">
-              {{ annualRecap.playerA.detail }}
+              {{ selectedRecap.playerA.detail }}
             </div>
           </div>
 
@@ -360,33 +377,33 @@
             v-if="!isWaitingForPartner"
             class="rounded-2xl bg-[var(--bg-paper)] border border-[var(--border-warm)] p-3.5 space-y-1"
           >
-            <div class="text-[11px] font-bold" :style="{ color: annualRecap.playerB.color }">
-              {{ annualRecap.playerB.name }} · 全年累積
+            <div class="text-[11px] font-bold" :style="{ color: selectedRecap.playerB.color }">
+              {{ selectedRecap.playerB.name }} · 全年累積
             </div>
             <div class="font-display text-lg font-black text-[var(--ink-primary)]">
-              {{ annualRecap.playerB.headline }}
+              {{ selectedRecap.playerB.headline }}
             </div>
             <div class="text-[11px] text-[var(--ink-secondary)] leading-snug">
-              {{ annualRecap.playerB.detail }}
+              {{ selectedRecap.playerB.detail }}
             </div>
           </div>
         </div>
 
         <div class="grid grid-cols-4 gap-1.5 text-center">
           <div class="rounded-2xl bg-[var(--bg-paper)] border border-[var(--border-warm)] py-2.5 px-1">
-            <div class="font-display text-base font-black text-[var(--ink-primary)]">{{ annualRecap.totalPostcards }}</div>
+            <div class="font-display text-base font-black text-[var(--ink-primary)]">{{ selectedRecap.totalPostcards }}</div>
             <div class="text-[10px] text-[var(--ink-secondary)]">明信片</div>
           </div>
           <div class="rounded-2xl bg-[var(--bg-paper)] border border-[var(--border-warm)] py-2.5 px-1">
-            <div class="font-display text-base font-black text-[var(--ink-primary)]">{{ annualRecap.totalSideQuests }}</div>
+            <div class="font-display text-base font-black text-[var(--ink-primary)]">{{ selectedRecap.totalSideQuests }}</div>
             <div class="text-[10px] text-[var(--ink-secondary)]">支線回憶</div>
           </div>
           <div class="rounded-2xl bg-[var(--bg-paper)] border border-[var(--border-warm)] py-2.5 px-1">
-            <div class="font-display text-base font-black text-[var(--ink-primary)]">{{ annualRecap.totalInteractionCards }}</div>
+            <div class="font-display text-base font-black text-[var(--ink-primary)]">{{ selectedRecap.totalInteractionCards }}</div>
             <div class="text-[10px] text-[var(--ink-secondary)]">互動卡</div>
           </div>
           <div class="rounded-2xl bg-[var(--bg-paper)] border border-[var(--border-warm)] py-2.5 px-1">
-            <div class="font-display text-base font-black text-[var(--sage)]">{{ annualRecap.totalFulfilledWishes }}</div>
+            <div class="font-display text-base font-black text-[var(--sage)]">{{ selectedRecap.totalFulfilledWishes }}</div>
             <div class="text-[10px] text-[var(--ink-secondary)]">心願實現</div>
           </div>
         </div>
@@ -396,10 +413,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { Compass, Sparkles } from 'lucide-vue-next'
 import { useWishcraftStore } from '~/composables/useWishcraftStore'
-import { addDaysToDate, getSmartSeasonEndDate } from '~/utils/seasonDate'
+import { buildSeasonDurationPresets, getLocalToday, getSmartSeasonEndDate } from '~/utils/seasonDate'
 import { useSupabaseSync } from '~/composables/useSupabaseSync'
 import type { GoalType } from '~/types/wishcraft'
 
@@ -407,7 +424,8 @@ const {
   space,
   seasonHistory,
   seasonDaysRemaining,
-  annualRecap,
+  availableRecapYears,
+  getAnnualRecapForYear,
   me,
   partner,
   extendCurrentSeason,
@@ -420,6 +438,15 @@ const isWaitingForPartner = computed(() => Boolean(authUser.value && !partnerUse
 
 const passportTab = ref<'seasons' | 'recap'>('seasons')
 const showNextSeasonForm = ref(false)
+const selectedRecapYear = ref(availableRecapYears.value[0] || getLocalToday().slice(0, 4))
+
+watch(availableRecapYears, years => {
+  if (years.length > 0 && !years.includes(selectedRecapYear.value)) {
+    selectedRecapYear.value = years[0]
+  }
+})
+
+const selectedRecap = computed(() => getAnnualRecapForYear(selectedRecapYear.value))
 
 const meUnlockedStages = computed(() => me.value.stages.filter(s => s.unlocked).length)
 const partnerUnlockedStages = computed(() => partner.value.stages.filter(s => s.unlocked).length)
@@ -430,20 +457,13 @@ const goalTypes: { key: GoalType; label: string }[] = [
   { key: 'milestone_only', label: '階段事件' }
 ]
 
-const todayIso = new Date().toISOString().slice(0, 10)
-const currentYear = todayIso.slice(0, 4)
-
-const durationPresets = computed(() => [
-  { label: '30 天短衝', date: addDaysToDate(todayIso, 30) },
-  { label: '60 天', date: addDaysToDate(todayIso, 60) },
-  { label: '90 天一季', date: getSmartSeasonEndDate(todayIso, 90) },
-  { label: `年底收官 (${currentYear}-12-31)`, date: `${currentYear}-12-31` }
-])
+const todayLocal = computed(() => getLocalToday())
+const durationPresets = computed(() => buildSeasonDurationPresets(todayLocal.value))
 
 const nextForm = reactive({
   nextName: '',
   nextSharedWish: '',
-  nextEndDate: getSmartSeasonEndDate(todayIso, 90),
+  nextEndDate: getSmartSeasonEndDate(getLocalToday(), 90),
   goalType: me.value.goalType as GoalType,
   goalTitle: me.value.goalTitle,
   startValue: me.value.currentValue,
@@ -456,7 +476,7 @@ function openNextSeasonForm() {
   const nextNum = space.value.seasonNumber + 1
   nextForm.nextName = `第 ${nextNum} 季旅途`
   nextForm.nextSharedWish = space.value.sharedWish
-  nextForm.nextEndDate = getSmartSeasonEndDate(todayIso, 90)
+  nextForm.nextEndDate = getSmartSeasonEndDate(getLocalToday(), 90)
   nextForm.goalType = me.value.goalType
   nextForm.goalTitle = me.value.goalTitle
   nextForm.startValue = me.value.currentValue

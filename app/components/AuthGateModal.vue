@@ -92,17 +92,17 @@
               </button>
             </div>
 
-            <div class="flex flex-col items-center gap-2 pt-2 border-t border-[var(--border-warm)]">
+            <div class="space-y-2.5 pt-2 border-t border-[var(--border-warm)]">
               <button
                 type="button"
-                class="text-xs font-bold text-[var(--ink-primary)] hover:underline cursor-pointer"
+                class="btn-tactile w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-[var(--ink-primary)] py-3 px-4 text-xs font-black text-[var(--bg-paper)] cursor-pointer"
                 @click="mode = 'login'"
               >
-                已經有帳號？直接登入
+                <span>已經有帳號？登入回到我的冒險</span>
               </button>
               <button
                 type="button"
-                class="text-[11px] font-medium text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer"
+                class="w-full py-1 text-[11px] font-medium text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer text-center"
                 @click="bypassAuthForDemo = true"
               >
                 先用本機示範模式逛逛

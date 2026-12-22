@@ -2253,9 +2253,22 @@ export function useWishcraftStore() {
     return { postcards: pc, sideQuests: sq, interactionCards: ic }
   })
 
-  const annualRecap = computed(() => {
-    const year = (space.value.seasonStartDate || getRecentDate(0)).slice(0, 4)
+  const availableRecapYears = computed<string[]>(() => {
+    const years = new Set<string>()
+    const currentStartYear = (space.value.seasonStartDate || getRecentDate(0)).slice(0, 4)
+    if (currentStartYear) years.add(currentStartYear)
+    for (const s of seasonHistory.value) {
+      if (s.startDate) years.add(s.startDate.slice(0, 4))
+      if (s.endDate) years.add(s.endDate.slice(0, 4))
+    }
+    return [...years].sort((a, b) => b.localeCompare(a))
+  })
+
+  function getAnnualRecapForYear(year: string) {
     const pastInYear = seasonHistory.value.filter(s => s.startDate.startsWith(year) || s.endDate.startsWith(year))
+    const currentInYear =
+      (space.value.seasonStartDate || '').startsWith(year) ||
+      (space.value.seasonEndDate || '').startsWith(year)
 
     const summarizePlayer = (slot: 'A' | 'B') => {
       const current = makePlayerSnapshot(travelers.value[slot])
@@ -2265,7 +2278,7 @@ export function useWishcraftStore() {
           .reverse()
           .map(s => s.players[slot])
           .filter((p): p is SeasonPlayerSnapshot => Boolean(p)),
-        current
+        ...(currentInYear ? [current] : [])
       ]
       const totalUnlockedStages = snapshots.reduce((acc, s) => acc + s.unlockedStages, 0)
       const allSameNumericUnit =
@@ -2281,8 +2294,8 @@ export function useWishcraftStore() {
           mode: 'numeric' as const,
           name: current.name,
           color: current.color,
-          headline: `${sign}${delta} ${current.unit}`,
-          detail: `${firstStart} → ${latestEnd} ${current.unit}（共解鎖 ${totalUnlockedStages} 站）`,
+          headline: `${sign}${delta} ${snapshots[0].unit}`,
+          detail: `${firstStart} → ${latestEnd} ${snapshots[0].unit}（共解鎖 ${totalUnlockedStages} 站）`,
           seasonsCount: snapshots.length
         }
       }
@@ -2291,8 +2304,8 @@ export function useWishcraftStore() {
         mode: 'multi' as const,
         name: current.name,
         color: current.color,
-        headline: `走過 ${snapshots.length} 季目標`,
-        detail: `${titles.join(' · ')}（共解鎖 ${totalUnlockedStages} 站）`,
+        headline: snapshots.length > 0 ? `走過 ${snapshots.length} 季目標` : '尚無該年度賽季紀錄',
+        detail: snapshots.length > 0 ? `${titles.join(' · ')}（共解鎖 ${totalUnlockedStages} 站）` : '—',
         seasonsCount: snapshots.length
       }
     }
@@ -2308,7 +2321,7 @@ export function useWishcraftStore() {
 
     return {
       year,
-      totalSeasons: pastInYear.length + 1,
+      totalSeasons: pastInYear.length + (currentInYear ? 1 : 0),
       playerA: summarizePlayer('A'),
       playerB: summarizePlayer('B'),
       totalPostcards,
@@ -2316,7 +2329,11 @@ export function useWishcraftStore() {
       totalInteractionCards,
       totalFulfilledWishes
     }
-  })
+  }
+
+  const annualRecap = computed(() =>
+    getAnnualRecapForYear(availableRecapYears.value[0] || getRecentDate(0).slice(0, 4))
+  )
 
   function extendCurrentSeason(extraDays = 14) {
     const base =
@@ -2554,6 +2571,8 @@ export function useWishcraftStore() {
     isSeasonExpired,
     shouldShowSeasonSettlement,
     currentSeasonStats,
+    availableRecapYears,
+    getAnnualRecapForYear,
     annualRecap,
     extendCurrentSeason,
     dismissSeasonReminder,
