@@ -333,7 +333,7 @@
     <AuthGateModal />
 
     <!-- 初次登入 4 步驟引導（名稱、頭像、目標、微習慣、邀請碼） -->
-    <OnboardingWizard v-if="canShowGameHud" @space-created="isInviteSheetOpen = true" />
+    <OnboardingWizard v-if="appScreen === 'onboarding'" @space-created="isInviteSheetOpen = true" />
 
     <!-- 側邊可拖曳「今日支線」懸浮圓球 -->
     <FloatingSideQuestOrb v-if="canShowGameHud" />
@@ -409,8 +409,9 @@ import { useWishcraftStore } from '~/composables/useWishcraftStore'
 import { useSupabaseSync } from '~/composables/useSupabaseSync'
 
 const {
+  appScreen,
+  markClientReady,
   activeTab,
-  hasCompletedOnboarding,
   space,
   seasonDaysRemaining,
   me,
@@ -423,13 +424,10 @@ const {
   toggleTheme
 } = useWishcraftStore()
 
-const { authUser, authLoading, bypassAuthForDemo, isConfigured, partnerUserId, partnerStatus } = useSupabaseSync()
-const isClientReady = ref(false)
-onMounted(() => { isClientReady.value = true })
+const { authUser, partnerUserId, partnerStatus } = useSupabaseSync()
+onMounted(() => { markClientReady() })
 const isWaitingForPartner = computed(() => Boolean(authUser.value && !partnerUserId.value))
-const canShowGameHud = computed(
-  () => isClientReady.value && (!isConfigured || (!authLoading.value && (Boolean(authUser.value) || bypassAuthForDemo.value)))
-)
+const canShowGameHud = computed(() => appScreen.value === 'ready')
 
 async function copyInviteLink() {
   if (!import.meta.client || !space.value.inviteCode) {
@@ -478,12 +476,8 @@ function closePrivatePanels() {
   isInviteSheetOpen.value = false
 }
 
-watch(canShowGameHud, visible => {
-  if (!visible) closePrivatePanels()
-}, { flush: 'sync' })
-
-watch(hasCompletedOnboarding, completed => {
-  if (!completed) closePrivatePanels()
+watch(appScreen, screen => {
+  if (screen !== 'ready') closePrivatePanels()
 }, { flush: 'sync' })
 
 watch(() => authUser.value?.id, (userId, previousUserId) => {

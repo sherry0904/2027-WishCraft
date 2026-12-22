@@ -8,9 +8,9 @@
       v-if="showBackdrop"
       class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#121621]/74 backdrop-blur-md p-4"
     >
-      <!-- 檢查登入狀態中：維持同一個霧化背景，避免畫面先清楚再閃模糊 -->
+      <!-- 檢查登入狀態或前端掛載中：維持同一個霧化背景，避免畫面先清楚再閃模糊 -->
       <div
-        v-if="authLoading"
+        v-if="appScreen === 'loading'"
         class="m-auto flex flex-col items-center gap-3 text-[#f8f3e8]/85"
       >
         <div class="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/12 border border-white/15 animate-pulse">
@@ -265,9 +265,7 @@ import { useSupabaseSync } from '~/composables/useSupabaseSync'
 import { useWishcraftStore } from '~/composables/useWishcraftStore'
 
 const {
-  isConfigured,
   authUser,
-  authLoading,
   bypassAuthForDemo,
   isPasswordRecovery,
   pendingInviteCode,
@@ -277,7 +275,7 @@ const {
   sendPasswordResetEmail,
   updateUserPassword
 } = useSupabaseSync()
-const { showToast } = useWishcraftStore()
+const { appScreen, showToast } = useWishcraftStore()
 
 const mode = ref<'welcome' | 'create' | 'join' | 'login' | 'forgot'>('welcome')
 const inviteCode = ref('')
@@ -316,12 +314,10 @@ onMounted(() => {
 })
 
 const showBackdrop = computed(
-  () => isConfigured && (authLoading.value || isPasswordRecovery.value || (!authUser.value && !bypassAuthForDemo.value))
+  () => appScreen.value === 'loading' || appScreen.value === 'auth'
 )
 
-const shouldShow = computed(
-  () => isPasswordRecovery.value || (showBackdrop.value && !authLoading.value)
-)
+const shouldShow = computed(() => appScreen.value === 'auth')
 
 const canSubmit = computed(() => {
   if (!email.value.trim() || password.value.length < 6) return false

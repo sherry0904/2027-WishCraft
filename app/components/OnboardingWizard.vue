@@ -515,16 +515,10 @@ const emit = defineEmits<{
   (e: 'spaceCreated'): void
 }>()
 
-const { hasCompletedOnboarding, space, me, completeOnboarding, joinPartnerSpace, showToast } = useWishcraftStore()
-const { isConfigured, authUser, authLoading, bypassAuthForDemo, pendingInviteCode, pendingAdventureMode, signOut } = useSupabaseSync()
+const { appScreen, space, me, completeOnboarding, joinPartnerSpace, showToast } = useWishcraftStore()
+const { authUser, pendingInviteCode, pendingAdventureMode, signOut } = useSupabaseSync()
 
-const shouldShowOnboarding = computed(() => {
-  if (hasCompletedOnboarding.value) return false
-  if (isConfigured && (authLoading.value || (!authUser.value && !bypassAuthForDemo.value))) {
-    return false
-  }
-  return true
-})
+const shouldShowOnboarding = computed(() => appScreen.value === 'onboarding')
 
 const step = ref(1)
 const isFinishing = ref(false)

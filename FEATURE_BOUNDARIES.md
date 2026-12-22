@@ -46,6 +46,7 @@
 - 日期函式：`addDaysToDate`、`getDaysBetween`、`getSmartSeasonEndDate` 移至 `app/utils/seasonDate.ts`，保留既有規則。搬移前後於三個時區比對 756 個結果一致，build 通過；使用者回報日期操作看起來沒有問題。跨日更新與時區疑慮仍待另案驗證。
 - 目標進度百分比計算移至 `app/utils/goalProgress.ts`；階段狀態更新與同步仍由既有流程處理。比對 126 個案例，進度、階段狀態與回傳值一致；本機示範模式實測數值變更與階段標記、取消正常，雲端同步尚待驗證。
 - 上述 756 和 126 個搬移前後比對為當次臨時執行的驗證，並未新增至專案測試套件；若後續繼續調整這些規則，應視修改範圍建立可重複執行的測試。
+- 畫面狀態機收斂：新增 `app/utils/appScreen.ts`（`resolveAppScreen`）與可重複測試 `tests/appScreen.test.mjs`（6 項通過），將 `index.vue`、`AuthGateModal.vue`、`OnboardingWizard.vue`、`JourneyMapCanvas.vue` 收斂為單一互斥狀態 `loading | auth | onboarding | ready`；store 模組初始改用空白中性狀態 `createBlankState()`，僅於無 Supabase 設定或明確進入示範模式時才載入示範資料與本機快取。
 
 ## 邀請與引導流程修正（進行中）
 

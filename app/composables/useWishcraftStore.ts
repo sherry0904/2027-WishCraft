@@ -6,6 +6,7 @@ import { DAILY_CHALLENGES_365 } from '~/data/dailyChallenges'
 import { useSupabaseSync } from '~/composables/useSupabaseSync'
 import { addDaysToDate, getDaysBetween, getSmartSeasonEndDate } from '~/utils/seasonDate'
 import { calculateGoalProgress } from '~/utils/goalProgress'
+import { resolveAppScreen, type AppScreen } from '~/utils/appScreen'
 import type {
   BiomeStation,
   DailyChallengeRecord,
@@ -363,6 +364,88 @@ function createInitialState() {
   }
 }
 
+function createBlankState() {
+  const today = getRecentDate(0)
+  const { record: freshQ, pickedIndex: qIdx } = createTodayQuestion(today, [], [])
+  const { record: freshC, pickedIndex: cIdx } = createTodayChallenge(today, [], [])
+  const blankStages = (): StageMilestone[] => [
+    { index: 1, title: '晨露森林站', targetLabel: '階段 1', targetValue: 0, rewardTitle: '給自己一個小慶祝', unlocked: false, celebrated: false },
+    { index: 2, title: '溪畔木橋站', targetLabel: '階段 2', targetValue: 0, rewardTitle: '一起吃一頓喜歡的料理', unlocked: false, celebrated: false },
+    { index: 3, title: '微風山谷站', targetLabel: '階段 3', targetValue: 0, rewardTitle: '安排半天放空小旅行', unlocked: false, celebrated: false },
+    { index: 4, title: '星光營火站', targetLabel: '階段 4', targetValue: 0, rewardTitle: '挑一份犒賞自己的小禮物', unlocked: false, celebrated: false },
+    { index: 5, title: '雲海山頂站', targetLabel: '階段 5', targetValue: 0, rewardTitle: '實現本季慶功心願', unlocked: false, celebrated: false }
+  ]
+
+  return {
+    space: {
+      name: '我們的新旅程',
+      inviteCode: '',
+      sharedWish: '一起去一趟不趕行程的小旅行',
+      seasonNumber: 1,
+      seasonStartDate: today,
+      seasonEndDate: getSmartSeasonEndDate(today, 90)
+    } as SpaceInfo,
+    seasonHistory: [] as SeasonRecord[],
+    travelers: {
+      A: {
+        id: 'A',
+        name: '',
+        avatarEmoji: '',
+        avatarImage: '/images/avatar-a.jpg',
+        color: '#d96b43',
+        softColor: '#d96b4324',
+        goalTitle: '',
+        goalType: 'weight_loss',
+        startValue: 68,
+        targetValue: 58,
+        currentValue: 68,
+        unit: 'kg',
+        mapProgress: 0,
+        stepPoints: 0,
+        starlight: 0,
+        rechargeUsedThisWeek: 0,
+        weeklyRechargeQuota: 2,
+        isRechargingToday: false,
+        stages: blankStages(),
+        habits: [],
+        metricLogs: []
+      },
+      B: {
+        id: 'B',
+        name: '旅伴',
+        avatarEmoji: '',
+        avatarImage: '/images/avatar-b.jpg',
+        color: '#4a8db7',
+        softColor: '#4a8db724',
+        goalTitle: '等待旅伴加入後設定',
+        goalType: 'numeric_up',
+        startValue: 0,
+        targetValue: 100,
+        currentValue: 0,
+        unit: '%',
+        mapProgress: 0,
+        stepPoints: 0,
+        starlight: 0,
+        rechargeUsedThisWeek: 0,
+        weeklyRechargeQuota: 2,
+        isRechargingToday: false,
+        stages: blankStages(),
+        habits: [],
+        metricLogs: []
+      }
+    } as Record<'A' | 'B', TravelerProfile>,
+    postcards: [] as PostcardItem[],
+    todayQuestion: freshQ,
+    todayChallenge: freshC,
+    seenQuestionIndices: [qIdx],
+    seenChallengeIndices: [cIdx],
+    hasOpenedTodayOrb: false,
+    savedQuestions: [] as DailyQuestionRecord[],
+    savedChallenges: [] as DailyChallengeRecord[],
+    wishPool: [] as WishPoolItem[]
+  }
+}
+
 const STORAGE_KEY = 'wishcraft_2027_state_v5'
 
 const activeTab = ref<'map' | 'postcards' | 'journey' | 'settings'>('map')
@@ -371,9 +454,11 @@ const theme = ref<'day' | 'night'>('day')
 const mapStyle = ref<'fresh' | 'storybook'>('fresh')
 const toastMessage = ref<string>('')
 const initialized = ref(false)
+const isClientReady = ref(false)
 const hasCompletedOnboarding = ref<boolean>(false)
 
-const initData = createInitialState()
+// 預設使用空白中性狀態，徹底避免示範假資料在 SSR 或雲端登入前洩漏進畫面
+const initData = createBlankState()
 const space = ref<SpaceInfo>(initData.space)
 const seasonHistory = ref<SeasonRecord[]>(initData.seasonHistory)
 const dismissedSeasonReminderFor = ref<string>('')
@@ -862,6 +947,44 @@ export function useWishcraftStore() {
     }
   }
 
+  function applyStateSnapshot(snap: ReturnType<typeof createInitialState>, completedOnboarding: boolean) {
+    activePlayerId.value = 'A'
+    space.value = snap.space
+    seasonHistory.value = snap.seasonHistory
+    travelers.value = snap.travelers
+    postcards.value = snap.postcards
+    todayQuestion.value = snap.todayQuestion
+    todayChallenge.value = snap.todayChallenge
+    seenQuestionIndices.value = snap.seenQuestionIndices
+    seenChallengeIndices.value = snap.seenChallengeIndices
+    hasOpenedTodayOrb.value = snap.hasOpenedTodayOrb
+    savedQuestions.value = snap.savedQuestions
+    savedChallenges.value = snap.savedChallenges
+    wishPool.value = snap.wishPool
+    hasCompletedOnboarding.value = completedOnboarding
+  }
+
+  function enterDemoMode() {
+    applyStateSnapshot(createInitialState(), true)
+    restoreLocalState()
+  }
+
+  function markClientReady() {
+    isClientReady.value = true
+  }
+
+  const appScreen = computed<AppScreen>(() =>
+    resolveAppScreen({
+      isClientReady: isClientReady.value,
+      isConfigured: sync.isConfigured,
+      authLoading: sync.authLoading.value,
+      isAuthenticated: Boolean(sync.authUser.value),
+      bypassAuthForDemo: sync.bypassAuthForDemo.value,
+      isPasswordRecovery: sync.isPasswordRecovery.value,
+      hasCompletedOnboarding: hasCompletedOnboarding.value
+    })
+  )
+
   if (import.meta.client && !initialized.value) {
     initialized.value = true
     watch(
@@ -874,9 +997,16 @@ export function useWishcraftStore() {
       { flush: 'sync' }
     )
     sync.initAuth(hydrateFromSupabase)
-    restoreLocalState()
+    // 僅在無 Supabase 設定時自動進入示範模式；雲端模式一律維持空白直到明確登入或點選示範模式
+    if (!sync.isConfigured) {
+      enterDemoMode()
+    }
     watch(sync.bypassAuthForDemo, enabled => {
-      if (enabled && !sync.authUser.value) restoreLocalState()
+      if (enabled && !sync.authUser.value) {
+        enterDemoMode()
+      } else if (!enabled && !sync.authUser.value) {
+        resetToBlankCloudState()
+      }
     })
 
     document.documentElement.setAttribute('data-theme', theme.value)
@@ -2409,6 +2539,9 @@ export function useWishcraftStore() {
   }
 
   return {
+    appScreen,
+    isClientReady,
+    markClientReady,
     activeTab,
     activePlayerId,
     theme,

@@ -115,9 +115,9 @@
         </div>
       </button>
 
-      <!-- 旅伴角色立牌（旅伴加入後才顯示在地圖上） -->
+      <!-- 旅伴角色立牌（僅 ready 狀態且旅伴已加入時顯示在地圖上） -->
       <button
-        v-if="!isWaitingForPartner"
+        v-if="appScreen === 'ready' && !isWaitingForPartner"
         type="button"
         class="absolute z-25 -translate-x-1/2 -translate-y-1/2 cursor-pointer focus:outline-none transition-all duration-700"
         :style="{ left: `${partnerCoord.left}%`, top: `${partnerCoord.top}%` }"
@@ -137,8 +137,9 @@
         </div>
       </button>
 
-      <!-- 我的角色立牌（平滑慢走沿路前進，絕對定位提示不造成抖動） -->
+      <!-- 我的角色立牌（僅 ready 狀態顯示，平滑慢走沿路前進） -->
       <button
+        v-if="appScreen === 'ready'"
         type="button"
         class="absolute z-25 -translate-x-1/2 -translate-y-1/2 cursor-pointer focus:outline-none"
         :style="{ left: `${meCoord.left}%`, top: `${meCoord.top}%` }"
@@ -285,7 +286,7 @@ defineEmits<{
   (e: 'openPassport'): void
 }>()
 
-const { me, partner, theme, mapStyle, hasCompletedOnboarding, toggleStageManual } = useWishcraftStore()
+const { appScreen, me, partner, theme, mapStyle, hasCompletedOnboarding, toggleStageManual } = useWishcraftStore()
 const { authUser, partnerUserId } = useSupabaseSync()
 const isWaitingForPartner = computed(() => Boolean(authUser.value && !partnerUserId.value))
 

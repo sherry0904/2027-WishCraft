@@ -5,8 +5,9 @@
    - 已於 `codex/invite-onboarding-safety` 完成資料庫遷移與 RLS（[20261221_trip_lifecycle.sql](./supabase/migrations/20261221_trip_lifecycle.sql)）、前端原子 RPC 對接、離開／保留位置／持邀請碼歸位／主動封存、啟程選擇頁與重整過場修正，並於測試 Supabase 完成雙人實測。
    - 後續擴大公開前再補齊：隔離環境強制並發測試、Storage 照片私有化與存取權限檢查。
 
-2. **畫面狀態機收斂（排程整理）**
-   - 將 `AuthGateModal.vue`、`OnboardingWizard.vue`、`app/pages/index.vue` 分散的顯示布林值收斂為單一 `appScreen` 狀態（`loading | auth | onboarding | ready`），並分離示範假資料與雲端初始空白狀態，徹底消除過場耦合。
+2. **畫面狀態機收斂（已完成）**
+   - 已抽離純函數 [app/utils/appScreen.ts](./app/utils/appScreen.ts) 與單元測試 [tests/appScreen.test.mjs](./tests/appScreen.test.mjs)，將 `index.vue`、`AuthGateModal.vue`、`OnboardingWizard.vue` 與 `JourneyMapCanvas.vue` 收斂為單一 `appScreen`（`loading | auth | onboarding | ready`）。
+   - 徹底分離示範假資料與雲端初始空白狀態（`createBlankState()`），未明確進入示範模式前絕不載入假資料。
 
 3. **賽季日期與年度回顧整理（排程整理）**
    - 統一日期快選與 store 的時區基準（UTC vs 本地）、處理 90 天與 12/31 按鈕重疊顯示、補上年度總回顧的年份切換檢視。
