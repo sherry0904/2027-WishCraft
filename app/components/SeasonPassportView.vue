@@ -39,7 +39,7 @@
             進行中 · 第 {{ space.seasonNumber }} 季
           </span>
           <span class="font-display text-xs font-bold text-[var(--terracotta)]">
-            {{ seasonDaysRemaining > 0 ? `剩 ${seasonDaysRemaining} 天` : '已抵達結算日' }}
+            {{ seasonDaysUntilStart > 0 ? `距啟程還有 ${seasonDaysUntilStart} 天` : seasonDaysRemaining > 0 ? `剩 ${seasonDaysRemaining} 天` : '已抵達結算日' }}
           </span>
         </div>
 
@@ -445,6 +445,7 @@ import type { GoalType } from '~/types/wishcraft'
 const {
   space,
   seasonHistory,
+  seasonDaysUntilStart,
   seasonDaysRemaining,
   availableRecapYears,
   getAnnualRecapForYear,

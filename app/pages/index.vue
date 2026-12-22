@@ -134,7 +134,7 @@
             :class="isCoopCampfireLit ? 'bg-[#f6d365] animate-pulse-soft' : 'bg-white/40'"
           />
           <span class="truncate max-w-[230px]">
-            第 {{ space.seasonNumber }} 季 · {{ space.name }} · {{ seasonDaysRemaining > 0 ? `剩 ${seasonDaysRemaining} 天` : '可結算' }}
+            第 {{ space.seasonNumber }} 季 · {{ space.name }} · {{ seasonDaysUntilStart > 0 ? `距啟程 ${seasonDaysUntilStart} 天` : seasonDaysRemaining > 0 ? `剩 ${seasonDaysRemaining} 天` : '可結算' }}
           </span>
         </button>
       </div>
@@ -413,6 +413,7 @@ const {
   markClientReady,
   activeTab,
   space,
+  seasonDaysUntilStart,
   seasonDaysRemaining,
   me,
   partner,

@@ -203,176 +203,17 @@
               </div>
             </template>
 
-            <!-- Step 2: 明確目標與目標類型 -->
+            <!-- Step 2: 設定這趟冒險（名稱、慶功心願、起訖區間；或輸入邀請碼加入） -->
             <template v-else-if="step === 2">
               <div>
-                <h2 class="text-lg font-black text-[var(--ink-primary)]">訂下你的階段目標</h2>
-                <p class="text-xs text-[var(--ink-secondary)] mt-1">
-                  把目標拆成地圖上的 5 個站點，每抵達一站就離終點更近一步。
-                </p>
-              </div>
-
-              <div class="grid grid-cols-3 gap-2">
-                <button
-                  v-for="gt in goalTypes"
-                  :key="gt.key"
-                  type="button"
-                  class="rounded-xl p-2.5 text-left border cursor-pointer transition-colors"
-                  :class="
-                    form.goalType === gt.key
-                      ? 'bg-[var(--ink-primary)] text-[var(--bg-paper)] border-[var(--ink-primary)]'
-                      : 'bg-[var(--bg-paper-soft)] text-[var(--ink-secondary)] border-[var(--border-warm)]'
-                  "
-                  @click="selectGoalType(gt.key)"
-                >
-                  <div class="text-xs font-bold">{{ gt.label }}</div>
-                  <div class="text-[10px] opacity-75 mt-0.5">{{ gt.hint }}</div>
-                </button>
-              </div>
-
-              <div class="space-y-3">
-                <div>
-                  <label class="block text-xs font-bold text-[var(--ink-secondary)] mb-1">目標名稱</label>
-                  <input
-                    v-model="form.goalTitle"
-                    type="text"
-                    placeholder="例如：健康減重 10 公斤、累積慢跑 300 公里"
-                    class="w-full rounded-xl bg-[var(--bg-paper-soft)] border border-[var(--border-strong)] px-3.5 py-2.5 text-xs font-bold text-[var(--ink-primary)]"
-                  />
-                </div>
-
-                <div v-if="form.goalType !== 'milestone_only'" class="grid grid-cols-3 gap-2">
-                  <div>
-                    <label class="block text-[11px] font-bold text-[var(--ink-secondary)] mb-1">目前起點</label>
-                    <input
-                      v-model.number="form.startValue"
-                      type="number"
-                      step="0.1"
-                      class="w-full rounded-xl bg-[var(--bg-paper-soft)] border border-[var(--border-strong)] px-2.5 py-2 text-xs font-display font-bold"
-                    />
-                  </div>
-                  <div>
-                    <label class="block text-[11px] font-bold text-[var(--ink-secondary)] mb-1">終點目標</label>
-                    <input
-                      v-model.number="form.targetValue"
-                      type="number"
-                      step="0.1"
-                      class="w-full rounded-xl bg-[var(--bg-paper-soft)] border border-[var(--border-strong)] px-2.5 py-2 text-xs font-display font-bold"
-                    />
-                  </div>
-                  <div>
-                    <label class="block text-[11px] font-bold text-[var(--ink-secondary)] mb-1">單位</label>
-                    <input
-                      v-model="form.unit"
-                      type="text"
-                      class="w-full rounded-xl bg-[var(--bg-paper-soft)] border border-[var(--border-strong)] px-2.5 py-2 text-xs font-bold"
-                    />
-                  </div>
-                </div>
-
-                <div v-if="form.goalType === 'milestone_only'" class="space-y-2">
-                  <label class="block text-[11px] font-bold text-[var(--ink-secondary)]">
-                    填寫你的 5 個階段站點（會直接顯示在地圖上）
-                  </label>
-                  <div v-for="(_, idx) in form.customMilestoneTitles" :key="idx" class="flex items-center gap-2">
-                    <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--bg-paper-soft)] font-display text-[11px] font-bold text-[var(--ink-secondary)]">
-                      {{ idx + 1 }}
-                    </span>
-                    <input
-                      v-model="form.customMilestoneTitles[idx]"
-                      type="text"
-                      :placeholder="`第 ${idx + 1} 站達成條件`"
-                      class="flex-1 rounded-xl bg-[var(--bg-paper-soft)] border border-[var(--border-warm)] px-3 py-1.5 text-xs text-[var(--ink-primary)]"
-                    />
-                  </div>
-                </div>
-
-                <div v-else class="rounded-xl bg-[var(--bg-paper-soft)] p-3 text-[11px] text-[var(--ink-secondary)]">
-                  系統將自動切分 5 個階段站點，每站推進約
-                  <b class="text-[var(--ink-primary)]">
-                    {{ Math.abs(Math.round(((form.targetValue - form.startValue) / 5) * 10) / 10) }} {{ form.unit }}
-                  </b>
-                  ，之後隨時可在設定後台微調每站獎勵。
-                </div>
-              </div>
-            </template>
-
-            <!-- Step 3: 挑選預設微習慣＋自訂新增 -->
-            <template v-else-if="step === 3">
-              <div>
-                <div class="flex items-center justify-between gap-2">
-                  <h2 class="text-lg font-black text-[var(--ink-primary)]">挑選或自訂日常微習慣</h2>
-                  <button
-                    v-if="form.selectedHabits.length > 0"
-                    type="button"
-                    class="shrink-0 rounded-full bg-[var(--bg-paper-soft)] border border-[var(--border-strong)] px-2.5 py-1 text-[11px] font-bold text-[var(--ink-secondary)] hover:text-[var(--terracotta)] cursor-pointer"
-                    @click="form.selectedHabits = []"
-                  >
-                    一鍵全不選（已選 {{ form.selectedHabits.length }}）
-                  </button>
-                  <span v-else class="shrink-0 text-[11px] font-bold text-[var(--ink-muted)]">目前 0 項</span>
-                </div>
-                <p class="text-xs text-[var(--ink-secondary)] mt-1">
-                  可自由勾選或自訂（也能全不選）。每次微習慣打卡 +1 互動積分，滿 10 點就能換一張真心話或輕鬆大冒險送給對方！
-                </p>
-              </div>
-
-              <!-- 自訂微習慣輸入列 -->
-              <div class="flex gap-1.5 rounded-2xl bg-[var(--bg-paper-soft)] p-2.5 border border-[var(--border-warm)]">
-                <input
-                  v-model="customHabitInput"
-                  type="text"
-                  placeholder="自訂微習慣（例如：晚餐後不碰零食）"
-                  class="flex-1 min-w-[160px] rounded-xl bg-[var(--bg-paper)] border border-[var(--border-warm)] px-3 py-2 text-xs text-[var(--ink-primary)]"
-                  @keydown.enter.prevent="addCustomHabit"
-                />
-                <button
-                  type="button"
-                  class="rounded-xl bg-[var(--ink-primary)] px-3.5 py-2 text-xs font-bold text-[var(--bg-paper)] cursor-pointer"
-                  @click="addCustomHabit"
-                >
-                  加入
-                </button>
-              </div>
-
-              <div class="space-y-2">
-                <button
-                  v-for="item in allHabitChoices"
-                  :key="item.title"
-                  type="button"
-                  class="w-full flex items-center justify-between rounded-2xl px-3.5 py-2.5 text-left border cursor-pointer transition-colors"
-                  :class="
-                    isHabitPicked(item.title)
-                      ? 'bg-[var(--sage-soft)] border-[var(--sage)] text-[var(--ink-primary)]'
-                      : 'bg-[var(--bg-paper-soft)] border-[var(--border-warm)] text-[var(--ink-secondary)]'
-                  "
-                  @click="toggleHabitPreset(item)"
-                >
-                  <div class="pr-2">
-                    <div class="text-xs font-bold">{{ item.title }}</div>
-                    <div class="text-[11px] opacity-75 mt-0.5">{{ item.subtitle }}</div>
-                  </div>
-                  <span
-                    class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border"
-                    :class="isHabitPicked(item.title) ? 'bg-[var(--sage)] border-[var(--sage)] text-white' : 'border-[var(--border-strong)]'"
-                  >
-                    <Check v-if="isHabitPicked(item.title)" class="h-3.5 w-3.5" />
-                  </span>
-                </button>
-              </div>
-            </template>
-
-            <!-- Step 4: 冒險名稱、共同終點心願與旅伴配對 -->
-            <template v-else>
-              <div>
                 <h2 class="text-lg font-black text-[var(--ink-primary)]">
-                  {{ pendingAdventureMode === 'join' ? '確認邀請碼並加入旅途' : '為你們的冒險取個名字' }}
+                  {{ pendingAdventureMode === 'join' ? '輸入邀請碼加入夥伴的冒險' : '設定這趟冒險與旅程區間' }}
                 </h2>
                 <p class="text-xs text-[var(--ink-secondary)] mt-1">
                   {{
                     pendingAdventureMode === 'join'
-                      ? '點下完成後就會自動配對進對方的地圖空間，並肩開始這趟冒險。'
-                      : '建立完就能直接出發；把邀請連結傳給對方，對方一加入就會同步出現在地圖上。'
+                      ? '先填入對方給你的 6 碼邀請碼，下一步再設定你自己的目標。'
+                      : '先決定這趟冒險要走幾天、從哪天開始，下一步更好抓適合的目標難度。'
                   }}
                 </p>
               </div>
@@ -482,6 +323,170 @@
                   placeholder="例如：WC2027"
                   class="w-full rounded-xl bg-[var(--bg-paper-soft)] border border-[var(--border-strong)] px-3.5 py-2.5 text-center font-display text-base font-bold uppercase tracking-[0.25em]"
                 />
+              </div>
+            </template>
+
+            <!-- Step 3: 明確目標與目標類型（參考剛選好的旅程天數訂定適合目標） -->
+            <template v-else-if="step === 3">
+              <div>
+                <h2 class="text-lg font-black text-[var(--ink-primary)]">訂下你的本季目標</h2>
+                <p class="text-xs text-[var(--ink-secondary)] mt-1">
+                  <template v-if="pendingAdventureMode !== 'join' && onboardingSeasonDays > 0">
+                    本季共 <b class="text-[var(--ink-primary)]">{{ onboardingSeasonDays }} 天</b>（{{ form.seasonStartDate }} ～ {{ form.seasonEndDate }}），訂一個這段期間舒服做得到的目標吧。
+                  </template>
+                  <template v-else>
+                    把目標拆成地圖上的 5 個站點，每抵達一站就離終點更近一步。
+                  </template>
+                </p>
+              </div>
+
+              <div class="grid grid-cols-3 gap-2">
+                <button
+                  v-for="gt in goalTypes"
+                  :key="gt.key"
+                  type="button"
+                  class="rounded-xl p-2.5 text-left border cursor-pointer transition-colors"
+                  :class="
+                    form.goalType === gt.key
+                      ? 'bg-[var(--ink-primary)] text-[var(--bg-paper)] border-[var(--ink-primary)]'
+                      : 'bg-[var(--bg-paper-soft)] text-[var(--ink-secondary)] border-[var(--border-warm)]'
+                  "
+                  @click="selectGoalType(gt.key)"
+                >
+                  <div class="text-xs font-bold">{{ gt.label }}</div>
+                  <div class="text-[10px] opacity-75 mt-0.5">{{ gt.hint }}</div>
+                </button>
+              </div>
+
+              <div class="space-y-3">
+                <div>
+                  <label class="block text-xs font-bold text-[var(--ink-secondary)] mb-1">目標名稱</label>
+                  <input
+                    v-model="form.goalTitle"
+                    type="text"
+                    placeholder="例如：健康減重 3 公斤、累積慢跑 80 公里"
+                    class="w-full rounded-xl bg-[var(--bg-paper-soft)] border border-[var(--border-strong)] px-3.5 py-2.5 text-xs font-bold text-[var(--ink-primary)]"
+                  />
+                </div>
+
+                <div v-if="form.goalType !== 'milestone_only'" class="grid grid-cols-3 gap-2">
+                  <div>
+                    <label class="block text-[11px] font-bold text-[var(--ink-secondary)] mb-1">目前起點</label>
+                    <input
+                      v-model.number="form.startValue"
+                      type="number"
+                      step="0.1"
+                      class="w-full rounded-xl bg-[var(--bg-paper-soft)] border border-[var(--border-strong)] px-2.5 py-2 text-xs font-display font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-bold text-[var(--ink-secondary)] mb-1">本季目標</label>
+                    <input
+                      v-model.number="form.targetValue"
+                      type="number"
+                      step="0.1"
+                      class="w-full rounded-xl bg-[var(--bg-paper-soft)] border border-[var(--border-strong)] px-2.5 py-2 text-xs font-display font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-bold text-[var(--ink-secondary)] mb-1">單位</label>
+                    <input
+                      v-model="form.unit"
+                      type="text"
+                      class="w-full rounded-xl bg-[var(--bg-paper-soft)] border border-[var(--border-strong)] px-2.5 py-2 text-xs font-bold"
+                    />
+                  </div>
+                </div>
+
+                <div v-if="form.goalType === 'milestone_only'" class="space-y-2">
+                  <label class="block text-[11px] font-bold text-[var(--ink-secondary)]">
+                    填寫你的 5 個階段站點（會直接顯示在地圖上）
+                  </label>
+                  <div v-for="(_, idx) in form.customMilestoneTitles" :key="idx" class="flex items-center gap-2">
+                    <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--bg-paper-soft)] font-display text-[11px] font-bold text-[var(--ink-secondary)]">
+                      {{ idx + 1 }}
+                    </span>
+                    <input
+                      v-model="form.customMilestoneTitles[idx]"
+                      type="text"
+                      :placeholder="`第 ${idx + 1} 站達成條件`"
+                      class="flex-1 rounded-xl bg-[var(--bg-paper-soft)] border border-[var(--border-warm)] px-3 py-1.5 text-xs text-[var(--ink-primary)]"
+                    />
+                  </div>
+                </div>
+
+                <div v-else class="rounded-xl bg-[var(--bg-paper-soft)] p-3 text-[11px] text-[var(--ink-secondary)]">
+                  系統將自動切分 5 個階段站點，每站推進約
+                  <b class="text-[var(--ink-primary)]">
+                    {{ Math.abs(Math.round(((form.targetValue - form.startValue) / 5) * 10) / 10) }} {{ form.unit }}
+                  </b>
+                  ，之後隨時可在設定後台微調每站獎勵。
+                </div>
+              </div>
+            </template>
+
+            <!-- Step 4: 選填微習慣（預設 0 項不預先勾選） -->
+            <template v-else>
+              <div>
+                <div class="flex items-center justify-between gap-2">
+                  <h2 class="text-lg font-black text-[var(--ink-primary)]">日常微習慣（選填）</h2>
+                  <button
+                    v-if="form.selectedHabits.length > 0"
+                    type="button"
+                    class="shrink-0 rounded-full bg-[var(--bg-paper-soft)] border border-[var(--border-strong)] px-2.5 py-1 text-[11px] font-bold text-[var(--ink-secondary)] hover:text-[var(--terracotta)] cursor-pointer"
+                    @click="form.selectedHabits = []"
+                  >
+                    一鍵清空（已選 {{ form.selectedHabits.length }}）
+                  </button>
+                  <span v-else class="shrink-0 text-[11px] font-bold text-[var(--ink-muted)]">目前 0 項（可直接啟程）</span>
+                </div>
+                <p class="text-xs text-[var(--ink-secondary)] mt-1">
+                  預設不勾選，可依需要自由勾選或自訂。每次打卡 +1 互動積分，滿 10 點就能換一張真心話或輕鬆大冒險送給對方！
+                </p>
+              </div>
+
+              <!-- 自訂微習慣輸入列 -->
+              <div class="flex gap-1.5 rounded-2xl bg-[var(--bg-paper-soft)] p-2.5 border border-[var(--border-warm)]">
+                <input
+                  v-model="customHabitInput"
+                  type="text"
+                  placeholder="自訂微習慣（例如：晚餐後不碰零食）"
+                  class="flex-1 min-w-[160px] rounded-xl bg-[var(--bg-paper)] border border-[var(--border-warm)] px-3 py-2 text-xs text-[var(--ink-primary)]"
+                  @keydown.enter.prevent="addCustomHabit"
+                />
+                <button
+                  type="button"
+                  class="rounded-xl bg-[var(--ink-primary)] px-3.5 py-2 text-xs font-bold text-[var(--bg-paper)] cursor-pointer"
+                  @click="addCustomHabit"
+                >
+                  加入
+                </button>
+              </div>
+
+              <div class="space-y-2">
+                <button
+                  v-for="item in allHabitChoices"
+                  :key="item.title"
+                  type="button"
+                  class="w-full flex items-center justify-between rounded-2xl px-3.5 py-2.5 text-left border cursor-pointer transition-colors"
+                  :class="
+                    isHabitPicked(item.title)
+                      ? 'bg-[var(--sage-soft)] border-[var(--sage)] text-[var(--ink-primary)]'
+                      : 'bg-[var(--bg-paper-soft)] border-[var(--border-warm)] text-[var(--ink-secondary)]'
+                  "
+                  @click="toggleHabitPreset(item)"
+                >
+                  <div class="pr-2">
+                    <div class="text-xs font-bold">{{ item.title }}</div>
+                    <div class="text-[11px] opacity-75 mt-0.5">{{ item.subtitle }}</div>
+                  </div>
+                  <span
+                    class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border"
+                    :class="isHabitPicked(item.title) ? 'bg-[var(--sage)] border-[var(--sage)] text-white' : 'border-[var(--border-strong)]'"
+                  >
+                    <Check v-if="isHabitPicked(item.title)" class="h-3.5 w-3.5" />
+                  </span>
+                </button>
               </div>
               <p v-if="finishError" role="alert" class="text-xs font-bold text-[#a13f35]">{{ finishError }}</p>
             </template>
@@ -608,7 +613,7 @@ const form = reactive({
   sharedWish: '',
   seasonStartDate: getLocalToday(),
   seasonEndDate: getSmartSeasonEndDate(getLocalToday(), 90),
-  selectedHabits: habitPresets.slice(0, 4)
+  selectedHabits: [] as { title: string; subtitle: string; tier: 'core' | 'bonus' }[]
 })
 
 const seasonDurationPresets = computed(() => buildSeasonDurationPresets(form.seasonStartDate || getLocalToday()))
@@ -633,6 +638,7 @@ watch(
     finishError.value = ''
     isFinishing.value = false
     partnerCodeInput.value = pendingInviteCode.value || ''
+    form.selectedHabits = []
     if (authUser.value) {
       form.name = me.value.name || ''
       form.avatarImage = me.value.avatarImage || '/images/avatar-a.jpg'
@@ -697,6 +703,16 @@ function handleNextStep() {
   if (step.value === 1 && !form.name.trim()) {
     showToast('請先輸入你的暱稱喔')
     return
+  }
+  if (step.value === 2) {
+    if (pendingAdventureMode.value === 'join' && !(partnerCodeInput.value || pendingInviteCode.value).trim()) {
+      showToast('請先輸入旅伴的 6 碼邀請碼')
+      return
+    }
+    if (pendingAdventureMode.value !== 'join' && onboardingSeasonDays.value <= 0) {
+      showToast('結束日期需晚於開始日期')
+      return
+    }
   }
   step.value++
 }

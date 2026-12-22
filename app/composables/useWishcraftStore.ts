@@ -2211,6 +2211,11 @@ export function useWishcraftStore() {
   }
 
   // ============ 賽季制、旅程護照與年度總回顧 ============
+  const seasonDaysUntilStart = computed(() => {
+    const today = getRecentDate(0)
+    return Math.max(0, getDaysBetween(today, space.value.seasonStartDate || today))
+  })
+
   const seasonDaysRemaining = computed(() => {
     const today = getRecentDate(0)
     return Math.max(0, getDaysBetween(today, space.value.seasonEndDate || today))
@@ -2576,6 +2581,7 @@ export function useWishcraftStore() {
     hasCompletedOnboarding,
     space,
     seasonHistory,
+    seasonDaysUntilStart,
     seasonDaysRemaining,
     isSeasonExpired,
     shouldShowSeasonSettlement,
