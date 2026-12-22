@@ -174,7 +174,7 @@
                 </div>
               </div>
 
-              <div class="space-y-3">
+              <div class="space-y-3 pb-4">
                 <div>
                   <label class="block text-xs font-bold text-[var(--ink-secondary)] mb-1">你的暱稱</label>
                   <input
@@ -496,8 +496,16 @@
                   </span>
                 </button>
               </div>
-              <p v-if="finishError" role="alert" class="text-xs font-bold text-[#a13f35]">{{ finishError }}</p>
             </template>
+          </div>
+
+          <!-- 步驟驗證／送出錯誤行內提示（永遠顯示於底部操作列上方，不被彈窗遮擋） -->
+          <div
+            v-if="step > 0 && (stepError || finishError)"
+            role="alert"
+            class="px-5 py-2 bg-[#fae8df] border-t border-[#d96b43]/30 text-xs font-bold text-[#a13f35]"
+          >
+            {{ stepError || finishError }}
           </div>
 
           <!-- 底部上一步 / 下一步 -->
@@ -507,7 +515,7 @@
               type="button"
               :disabled="isFinishing"
               class="rounded-2xl bg-[var(--bg-paper-soft)] px-4 py-2.5 text-xs font-bold text-[var(--ink-secondary)] cursor-pointer disabled:opacity-50"
-              @click="step = step > 1 ? step - 1 : 0; finishError = ''"
+              @click="step = step > 1 ? step - 1 : 0; stepError = ''; finishError = ''"
             >
               {{ step > 1 ? '上一步' : '返回選擇' }}
             </button>
@@ -557,6 +565,7 @@ const shouldShowOnboarding = computed(() => appScreen.value === 'onboarding')
 
 const step = ref(1)
 const isFinishing = ref(false)
+const stepError = ref('')
 const finishError = ref('')
 const partnerCodeInput = ref(pendingInviteCode.value || '')
 
@@ -680,6 +689,7 @@ watch(
   shouldShowOnboarding,
   visible => {
     if (!visible) return
+    stepError.value = ''
     finishError.value = ''
     isFinishing.value = false
     partnerCodeInput.value = pendingInviteCode.value || ''
@@ -775,25 +785,33 @@ function validateGoalStep(): string | null {
   return null
 }
 
+watch(
+  () => [form.name, form.seasonStartDate, form.seasonEndDate, form.goalTitle, form.goalType, form.startValue, form.targetValue, partnerCodeInput.value],
+  () => {
+    if (stepError.value) stepError.value = ''
+  }
+)
+
 function handleNextStep() {
+  stepError.value = ''
   if (step.value === 1 && !form.name.trim()) {
-    showToast('請先輸入你的暱稱喔')
+    stepError.value = '請先輸入你的暱稱喔'
     return
   }
   if (step.value === 2) {
     if (pendingAdventureMode.value === 'join' && !(partnerCodeInput.value || pendingInviteCode.value).trim()) {
-      showToast('請先輸入旅伴的 6 碼邀請碼')
+      stepError.value = '請先輸入旅伴的 6 碼邀請碼'
       return
     }
     if (pendingAdventureMode.value !== 'join' && !onboardingSeasonDateCheck.value.valid) {
-      showToast(onboardingSeasonDateCheck.value.error)
+      stepError.value = onboardingSeasonDateCheck.value.error
       return
     }
   }
   if (step.value === 3) {
     const goalErr = validateGoalStep()
     if (goalErr) {
-      showToast(goalErr)
+      stepError.value = goalErr
       return
     }
   }

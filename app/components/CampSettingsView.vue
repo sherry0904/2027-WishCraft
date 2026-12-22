@@ -469,6 +469,67 @@
           @change="updateSpaceMeta({ sharedWish: space.sharedWish })"
         />
 
+        <!-- 低調收納：手滑設錯日期時可修正本季起訖區間 -->
+        <div class="rounded-2xl bg-[var(--bg-paper-soft)] border border-[var(--border-warm)] p-3">
+          <button
+            type="button"
+            class="w-full flex items-center justify-between gap-2 text-left cursor-pointer"
+            @click="toggleSeasonDateEditor"
+          >
+            <div>
+              <div class="text-xs font-bold text-[var(--ink-primary)]">修正本季起訖日期</div>
+              <div class="text-[11px] text-[var(--ink-muted)] font-display mt-0.5">
+                目前：{{ space.seasonStartDate }} ～ {{ space.seasonEndDate }}
+              </div>
+            </div>
+            <ChevronDown
+              class="h-4 w-4 text-[var(--ink-muted)] transition-transform"
+              :class="showSeasonDateEditor ? 'rotate-180' : ''"
+            />
+          </button>
+
+          <div v-if="showSeasonDateEditor" class="mt-3 pt-3 border-t border-[var(--border-warm)] space-y-2.5">
+            <p class="text-[11px] text-[var(--ink-secondary)] leading-relaxed">
+              手滑設錯或雙方討論好想微調時使用；修改後會同步通知旅伴（平常建議用「延長 14 天」維持賽季節奏）。
+            </p>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[10px] text-[var(--ink-muted)] mb-1">開始日期</label>
+                <input
+                  v-model="editSeasonStart"
+                  type="date"
+                  class="w-full rounded-xl bg-[var(--bg-paper)] border border-[var(--border-strong)] px-2.5 py-2 text-xs font-display text-[var(--ink-primary)]"
+                />
+              </div>
+              <div>
+                <label class="block text-[10px] text-[var(--ink-muted)] mb-1">結束日期</label>
+                <input
+                  v-model="editSeasonEnd"
+                  type="date"
+                  :min="editSeasonStart"
+                  class="w-full rounded-xl bg-[var(--bg-paper)] border border-[var(--border-strong)] px-2.5 py-2 text-xs font-display text-[var(--ink-primary)]"
+                />
+              </div>
+            </div>
+            <div class="flex items-center justify-between gap-2">
+              <span v-if="editSeasonDateCheck.valid" class="text-[11px] text-[var(--ink-secondary)] font-display">
+                共 {{ editSeasonDateCheck.days }} 天
+              </span>
+              <span v-else class="text-[11px] font-bold text-[var(--terracotta)]">
+                {{ editSeasonDateCheck.error }}
+              </span>
+              <button
+                type="button"
+                :disabled="!editSeasonDateCheck.valid"
+                class="btn-tactile shrink-0 rounded-xl bg-[var(--ink-primary)] px-3.5 py-1.5 text-xs font-bold text-[var(--bg-paper)] cursor-pointer disabled:opacity-40"
+                @click="saveSeasonDates"
+              >
+                儲存區間
+              </button>
+            </div>
+          </div>
+        </div>
+
         <div class="flex flex-wrap items-center gap-4 pt-2 border-t border-[var(--border-warm)]">
           <button
             type="button"
@@ -506,6 +567,7 @@ import { ArrowLeftRight, Award, Bell, Camera, Check, ChevronDown, Copy, LogIn, R
 import { useSupabaseSync } from '~/composables/useSupabaseSync'
 import { useWebPush } from '~/composables/useWebPush'
 import { useWishcraftStore } from '~/composables/useWishcraftStore'
+import { validateSeasonDateRange } from '~/utils/seasonDate'
 import { compressImageToWebP } from '~/utils/imageCompress'
 import type { GoalType, StageMilestone } from '~/types/wishcraft'
 
@@ -514,6 +576,9 @@ const { isSubscribed, enablePush } = useWebPush()
 const joinCodeInput = ref('')
 const pendingLifecycleAction = ref<null | 'leave' | 'archive'>(null)
 const lifecycleBusy = ref(false)
+const showSeasonDateEditor = ref(false)
+const editSeasonStart = ref('')
+const editSeasonEnd = ref('')
 const {
   space,
   me,
@@ -528,6 +593,7 @@ const {
   updateTravelerAdmin,
   updateMyProfile,
   updateSpaceMeta,
+  updateCurrentSeasonDates,
   previewStageCelebration,
   reopenOnboarding
 } = useWishcraftStore()
@@ -681,6 +747,25 @@ async function handleEnablePush() {
   const uid = authUser.value?.id || 'local-demo-user'
   const res = await enablePush(uid)
   showToast(res.message)
+}
+
+const editSeasonDateCheck = computed(() => validateSeasonDateRange(editSeasonStart.value, editSeasonEnd.value))
+
+function toggleSeasonDateEditor() {
+  showSeasonDateEditor.value = !showSeasonDateEditor.value
+  if (showSeasonDateEditor.value) {
+    editSeasonStart.value = space.value.seasonStartDate
+    editSeasonEnd.value = space.value.seasonEndDate
+  }
+}
+
+function saveSeasonDates() {
+  const res = updateCurrentSeasonDates(editSeasonStart.value, editSeasonEnd.value)
+  if (res.ok) {
+    showSeasonDateEditor.value = false
+  } else if (res.error) {
+    showToast(res.error)
+  }
 }
 
 async function handleSignOut() {

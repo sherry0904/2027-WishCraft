@@ -4,7 +4,7 @@ import type { User } from '@supabase/supabase-js'
 import { DAILY_QUESTIONS_365 } from '~/data/dailyQuestions'
 import { DAILY_CHALLENGES_365 } from '~/data/dailyChallenges'
 import { useSupabaseSync } from '~/composables/useSupabaseSync'
-import { addDaysToDate, getDaysBetween, getLocalToday, getSmartSeasonEndDate } from '~/utils/seasonDate'
+import { addDaysToDate, getDaysBetween, getLocalToday, getSmartSeasonEndDate, validateSeasonDateRange } from '~/utils/seasonDate'
 import { calculateMovingAverage } from '~/utils/movingAverage'
 import { calculateGoalProgress } from '~/utils/goalProgress'
 import { resolveAppScreen, type AppScreen } from '~/utils/appScreen'
@@ -1991,6 +1991,31 @@ export function useWishcraftStore() {
     }
   }
 
+  function updateCurrentSeasonDates(startDate: string, endDate: string): { ok: boolean; error?: string } {
+    const check = validateSeasonDateRange(startDate, endDate)
+    if (!check.valid) {
+      return { ok: false, error: check.error }
+    }
+    space.value.seasonStartDate = startDate
+    space.value.seasonEndDate = endDate
+    if (sync.client && sync.authUser.value && sync.currentSpaceId.value) {
+      sync.client
+        .from('spaces')
+        .update({
+          season_start_date: startDate,
+          season_end_date: endDate
+        })
+        .eq('id', sync.currentSpaceId.value)
+        .then(() => {})
+    }
+    notifyPartnerBg(
+      '本季旅程區間已調整',
+      `${me.value.name} 將本季日期更新為 ${startDate} ～ ${endDate}（共 ${check.days} 天）`
+    )
+    showToast(`已更新本季區間：${startDate} ～ ${endDate}（共 ${check.days} 天）`)
+    return { ok: true }
+  }
+
   function updateSpaceMeta(payload: { name?: string; sharedWish?: string; mapStyle?: 'fresh' | 'storybook' }) {
     if (payload.name !== undefined && payload.name.trim()) {
       space.value.name = payload.name.trim()
@@ -2657,6 +2682,7 @@ export function useWishcraftStore() {
     updateTravelerAdmin,
     updateMyProfile,
     updateSpaceMeta,
+    updateCurrentSeasonDates,
     completeOnboarding,
     reopenOnboarding,
     joinPartnerSpace,
