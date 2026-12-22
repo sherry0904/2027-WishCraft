@@ -38,3 +38,10 @@ test('addDaysToDate and getDaysBetween are consistent across leap year boundary'
   assert.equal(addDaysToDate('2028-02-28', 2), '2028-03-01')
   assert.equal(getDaysBetween('2028-02-28', '2028-03-01'), 2)
 })
+
+test('buildSeasonDurationPresets adapts to a custom future start date', () => {
+  const presets = buildSeasonDurationPresets('2027-01-01')
+  assert.equal(presets.find(p => p.label === '30 天短衝')?.date, '2027-01-31')
+  assert.equal(presets.find(p => p.label === '90 天一季')?.date, '2027-04-01')
+  assert.equal(presets.find(p => p.label.startsWith('到年底'))?.date, '2027-12-31')
+})

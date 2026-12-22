@@ -151,7 +151,7 @@
           </div>
 
           <div>
-            <label class="block text-[11px] font-bold text-[var(--ink-secondary)] mb-1.5">本季結束日期（可快選或自由指定）</label>
+            <label class="block text-[11px] font-bold text-[var(--ink-secondary)] mb-1.5">本季旅程區間（可快選天數或自訂起訖）</label>
             <div class="flex flex-wrap gap-1.5 mb-2">
               <button
                 v-for="preset in durationPresets"
@@ -168,11 +168,33 @@
                 {{ preset.label }}
               </button>
             </div>
-            <input
-              v-model="nextForm.nextEndDate"
-              type="date"
-              class="w-full rounded-xl bg-[var(--bg-paper-soft)] border border-[var(--border-warm)] px-3 py-2 text-xs font-display text-[var(--ink-primary)]"
-            />
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[10px] text-[var(--ink-muted)] mb-1">開始日期</label>
+                <input
+                  v-model="nextForm.nextStartDate"
+                  type="date"
+                  class="w-full rounded-xl bg-[var(--bg-paper-soft)] border border-[var(--border-warm)] px-2.5 py-2 text-xs font-display text-[var(--ink-primary)]"
+                />
+              </div>
+              <div>
+                <label class="block text-[10px] text-[var(--ink-muted)] mb-1">結束日期</label>
+                <input
+                  v-model="nextForm.nextEndDate"
+                  type="date"
+                  :min="nextForm.nextStartDate"
+                  class="w-full rounded-xl bg-[var(--bg-paper-soft)] border border-[var(--border-warm)] px-2.5 py-2 text-xs font-display text-[var(--ink-primary)]"
+                />
+              </div>
+            </div>
+            <div class="mt-1.5 text-[11px] text-[var(--ink-secondary)] font-display">
+              <span v-if="nextSeasonDays > 0">
+                區間：{{ nextForm.nextStartDate }} ～ {{ nextForm.nextEndDate }}（共 {{ nextSeasonDays }} 天）
+              </span>
+              <span v-else class="text-[var(--terracotta)] font-bold">
+                結束日期需晚於開始日期
+              </span>
+            </div>
           </div>
 
           <div class="pt-2 border-t border-[var(--border-warm)] space-y-2.5">
@@ -416,7 +438,7 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { Compass, Sparkles } from 'lucide-vue-next'
 import { useWishcraftStore } from '~/composables/useWishcraftStore'
-import { buildSeasonDurationPresets, getLocalToday, getSmartSeasonEndDate } from '~/utils/seasonDate'
+import { buildSeasonDurationPresets, getDaysBetween, getLocalToday, getSmartSeasonEndDate } from '~/utils/seasonDate'
 import { useSupabaseSync } from '~/composables/useSupabaseSync'
 import type { GoalType } from '~/types/wishcraft'
 
@@ -457,12 +479,10 @@ const goalTypes: { key: GoalType; label: string }[] = [
   { key: 'milestone_only', label: '階段事件' }
 ]
 
-const todayLocal = computed(() => getLocalToday())
-const durationPresets = computed(() => buildSeasonDurationPresets(todayLocal.value))
-
 const nextForm = reactive({
   nextName: '',
   nextSharedWish: '',
+  nextStartDate: getLocalToday(),
   nextEndDate: getSmartSeasonEndDate(getLocalToday(), 90),
   goalType: me.value.goalType as GoalType,
   goalTitle: me.value.goalTitle,
@@ -472,11 +492,30 @@ const nextForm = reactive({
   customMilestoneTitles: ['啟動準備', '完成初稿', '做出第一個成品', '細節打磨', '正式發表']
 })
 
+const durationPresets = computed(() => buildSeasonDurationPresets(nextForm.nextStartDate || getLocalToday()))
+const nextSeasonDays = computed(() =>
+  nextForm.nextStartDate && nextForm.nextEndDate
+    ? getDaysBetween(nextForm.nextStartDate, nextForm.nextEndDate)
+    : 0
+)
+
+watch(
+  () => nextForm.nextStartDate,
+  (nextStart, prevStart) => {
+    if (!nextStart || !prevStart || nextStart === prevStart) return
+    const prevSpan = nextForm.nextEndDate ? getDaysBetween(prevStart, nextForm.nextEndDate) : 90
+    const safeSpan = prevSpan > 0 ? prevSpan : 90
+    nextForm.nextEndDate = getSmartSeasonEndDate(nextStart, safeSpan)
+  }
+)
+
 function openNextSeasonForm() {
   const nextNum = space.value.seasonNumber + 1
+  const today = getLocalToday()
   nextForm.nextName = `第 ${nextNum} 季旅途`
   nextForm.nextSharedWish = space.value.sharedWish
-  nextForm.nextEndDate = getSmartSeasonEndDate(getLocalToday(), 90)
+  nextForm.nextStartDate = today
+  nextForm.nextEndDate = getSmartSeasonEndDate(today, 90)
   nextForm.goalType = me.value.goalType
   nextForm.goalTitle = me.value.goalTitle
   nextForm.startValue = me.value.currentValue
@@ -486,9 +525,11 @@ function openNextSeasonForm() {
 }
 
 function confirmStartNextSeason() {
+  if (nextSeasonDays.value <= 0) return
   settleAndStartNextSeason({
     nextName: nextForm.nextName,
     nextSharedWish: nextForm.nextSharedWish,
+    nextStartDate: nextForm.nextStartDate,
     nextEndDate: nextForm.nextEndDate,
     goalTitle: nextForm.goalTitle,
     goalType: nextForm.goalType,

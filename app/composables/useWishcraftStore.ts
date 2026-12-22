@@ -2102,6 +2102,7 @@ export function useWishcraftStore() {
     customMilestoneTitles?: string[]
     partnerInviteCode?: string
     sharedWish: string
+    seasonStartDate?: string
     seasonEndDate?: string
     selectedHabits: { title: string; subtitle: string; tier: 'core' | 'bonus' }[]
   }): Promise<{ ok: boolean; error?: string }> {
@@ -2165,10 +2166,13 @@ export function useWishcraftStore() {
       if (payload.sharedWish.trim()) {
         space.value.sharedWish = payload.sharedWish.trim()
       }
-      const todayStart = getRecentDate(0)
+      const startStr = payload.seasonStartDate || getRecentDate(0)
       space.value.seasonNumber = space.value.seasonNumber || 1
-      space.value.seasonStartDate = todayStart
-      space.value.seasonEndDate = payload.seasonEndDate || getSmartSeasonEndDate(todayStart, 90)
+      space.value.seasonStartDate = startStr
+      space.value.seasonEndDate =
+        payload.seasonEndDate && payload.seasonEndDate > startStr
+          ? payload.seasonEndDate
+          : getSmartSeasonEndDate(startStr, 90)
       recomputeMapProgress(t)
 
       // 雲端保存完成後才結束引導，失敗時保留表單供重試。
@@ -2356,6 +2360,7 @@ export function useWishcraftStore() {
   function settleAndStartNextSeason(payload: {
     nextName: string
     nextSharedWish: string
+    nextStartDate?: string
     nextEndDate: string
     goalTitle: string
     goalType: GoalType
@@ -2387,11 +2392,15 @@ export function useWishcraftStore() {
 
     // 2. 開啟下一季（明信片、支線、互動卡、許願池、微習慣積分、體重歷史全部永久保留！）
     const nextNumber = space.value.seasonNumber + 1
+    const nextStart = payload.nextStartDate || today
     space.value.seasonNumber = nextNumber
     space.value.name = payload.nextName.trim() || `第 ${nextNumber} 季旅途`
     space.value.sharedWish = payload.nextSharedWish.trim() || space.value.sharedWish
-    space.value.seasonStartDate = today
-    space.value.seasonEndDate = payload.nextEndDate || getSmartSeasonEndDate(today, 90)
+    space.value.seasonStartDate = nextStart
+    space.value.seasonEndDate =
+      payload.nextEndDate && payload.nextEndDate > nextStart
+        ? payload.nextEndDate
+        : getSmartSeasonEndDate(nextStart, 90)
     dismissedSeasonReminderFor.value = ''
 
     // 3. 更新我的新一季目標與 5 站（保留歷史體重明細與微習慣積分）

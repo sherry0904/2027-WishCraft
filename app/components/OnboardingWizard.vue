@@ -426,7 +426,7 @@
                 </div>
 
                 <div>
-                  <label class="block text-xs font-bold text-[var(--ink-secondary)] mb-1.5">第一季結束日期（可快選或自由指定）</label>
+                  <label class="block text-xs font-bold text-[var(--ink-secondary)] mb-1.5">第一季旅程區間（可快選天數或自訂起訖）</label>
                   <div class="flex flex-wrap gap-1.5 mb-2">
                     <button
                       v-for="preset in seasonDurationPresets"
@@ -443,11 +443,33 @@
                       {{ preset.label }}
                     </button>
                   </div>
-                  <input
-                    v-model="form.seasonEndDate"
-                    type="date"
-                    class="w-full rounded-xl bg-[var(--bg-paper-soft)] border border-[var(--border-strong)] px-3.5 py-2 text-xs font-display text-[var(--ink-primary)]"
-                  />
+                  <div class="grid grid-cols-2 gap-2">
+                    <div>
+                      <label class="block text-[10px] text-[var(--ink-muted)] mb-1">開始日期</label>
+                      <input
+                        v-model="form.seasonStartDate"
+                        type="date"
+                        class="w-full rounded-xl bg-[var(--bg-paper-soft)] border border-[var(--border-strong)] px-2.5 py-2 text-xs font-display text-[var(--ink-primary)]"
+                      />
+                    </div>
+                    <div>
+                      <label class="block text-[10px] text-[var(--ink-muted)] mb-1">結束日期</label>
+                      <input
+                        v-model="form.seasonEndDate"
+                        type="date"
+                        :min="form.seasonStartDate"
+                        class="w-full rounded-xl bg-[var(--bg-paper-soft)] border border-[var(--border-strong)] px-2.5 py-2 text-xs font-display text-[var(--ink-primary)]"
+                      />
+                    </div>
+                  </div>
+                  <div class="mt-1.5 text-[11px] text-[var(--ink-secondary)] font-display">
+                    <span v-if="onboardingSeasonDays > 0">
+                      區間：{{ form.seasonStartDate }} ～ {{ form.seasonEndDate }}（共 {{ onboardingSeasonDays }} 天）
+                    </span>
+                    <span v-else class="text-[var(--terracotta)] font-bold">
+                      結束日期需晚於開始日期
+                    </span>
+                  </div>
                 </div>
               </div>
 
@@ -506,7 +528,7 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { Camera, Check, Copy } from 'lucide-vue-next'
 import { useWishcraftStore } from '~/composables/useWishcraftStore'
-import { buildSeasonDurationPresets, getLocalToday, getSmartSeasonEndDate } from '~/utils/seasonDate'
+import { buildSeasonDurationPresets, getDaysBetween, getLocalToday, getSmartSeasonEndDate } from '~/utils/seasonDate'
 import { useSupabaseSync } from '~/composables/useSupabaseSync'
 import { compressImageToWebP } from '~/utils/imageCompress'
 import type { GoalType } from '~/types/wishcraft'
@@ -572,9 +594,6 @@ function addCustomHabit() {
   customHabitInput.value = ''
 }
 
-const todayLocal = computed(() => getLocalToday())
-const seasonDurationPresets = computed(() => buildSeasonDurationPresets(todayLocal.value))
-
 const form = reactive({
   spaceName: '',
   name: '',
@@ -587,9 +606,25 @@ const form = reactive({
   unit: 'kg',
   customMilestoneTitles: ['啟動準備', '完成初稿', '做出第一個成品', '細節打磨', '正式發表'],
   sharedWish: '',
+  seasonStartDate: getLocalToday(),
   seasonEndDate: getSmartSeasonEndDate(getLocalToday(), 90),
   selectedHabits: habitPresets.slice(0, 4)
 })
+
+const seasonDurationPresets = computed(() => buildSeasonDurationPresets(form.seasonStartDate || getLocalToday()))
+const onboardingSeasonDays = computed(() =>
+  form.seasonStartDate && form.seasonEndDate ? getDaysBetween(form.seasonStartDate, form.seasonEndDate) : 0
+)
+
+watch(
+  () => form.seasonStartDate,
+  (nextStart, prevStart) => {
+    if (!nextStart || !prevStart || nextStart === prevStart) return
+    const prevSpan = form.seasonEndDate ? getDaysBetween(prevStart, form.seasonEndDate) : 90
+    const safeSpan = prevSpan > 0 ? prevSpan : 90
+    form.seasonEndDate = getSmartSeasonEndDate(nextStart, safeSpan)
+  }
+)
 
 watch(
   shouldShowOnboarding,
@@ -726,6 +761,10 @@ async function finish() {
     finishError.value = '請先輸入旅伴的邀請碼'
     return
   }
+  if (pendingAdventureMode.value !== 'join' && onboardingSeasonDays.value <= 0) {
+    finishError.value = '結束日期需晚於開始日期'
+    return
+  }
   isFinishing.value = true
   const isCreator = Boolean(authUser.value && pendingAdventureMode.value !== 'join')
   try {
@@ -742,6 +781,7 @@ async function finish() {
       customMilestoneTitles: form.customMilestoneTitles,
       partnerInviteCode: pendingAdventureMode.value === 'join' ? partnerCodeInput.value || pendingInviteCode.value : undefined,
       sharedWish: form.sharedWish,
+      seasonStartDate: form.seasonStartDate,
       seasonEndDate: form.seasonEndDate,
       selectedHabits: form.selectedHabits
     })
