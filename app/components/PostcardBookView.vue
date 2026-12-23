@@ -111,10 +111,10 @@
         >
           <span>{{ tab.label }}</span>
           <span
-            v-if="tab.key === 'coupons' && pendingCouponCount > 0"
+            v-if="tab.key === 'coupons' && pendingCouponAlertCount > 0"
             class="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--terracotta)] px-1 text-[9px] font-black text-white"
           >
-            {{ pendingCouponCount }}
+            {{ pendingCouponAlertCount }}
           </span>
         </button>
       </div>
@@ -741,11 +741,13 @@ const {
   completedChallenges,
   wishPool,
   postcardAlertCount,
+  pendingCouponAlertCount,
   waitingForMeSideQuestCount,
   pendingInteractionCardCount,
   pendingWishResponseCount,
   markPostcardRead,
   markAllRegularPostcardsRead,
+  markPendingCouponAlertsSeen,
   requestCouponRedeem,
   fulfillCouponRedeem,
   verifyCouponRedeem,
@@ -763,11 +765,13 @@ const albumTab = ref<'postcards' | 'campfire' | 'cards' | 'wishes'>('postcards')
 watch(albumTab, (_next, prev) => {
   if (prev === 'postcards') {
     markAllRegularPostcardsRead()
+    if (filter.value === 'coupons') markPendingCouponAlertsSeen()
   }
 })
 onBeforeUnmount(() => {
   if (albumTab.value === 'postcards') {
     markAllRegularPostcardsRead()
+    if (filter.value === 'coupons') markPendingCouponAlertsSeen()
   }
 })
 const newWishTitle = ref('')
@@ -789,6 +793,11 @@ function submitNewWish() {
   newWishNote.value = ''
 }
 const filter = ref<'all' | 'inbox' | 'sent' | 'coupons'>('all')
+watch(filter, (_next, prev) => {
+  if (prev === 'coupons') {
+    markPendingCouponAlertsSeen()
+  }
+})
 const filterTabs = [
   { key: 'all' as const, label: '全部' },
   { key: 'inbox' as const, label: '我收到的' },
@@ -798,16 +807,6 @@ const filterTabs = [
 
 const pendingReplyMap = reactive<Record<string, string>>({})
 const pendingPhotoMap = reactive<Record<string, string>>({})
-
-const pendingCouponCount = computed(
-  () =>
-    regularPostcards.value.filter(
-      p =>
-        Boolean(p.couponTitle) &&
-        ((p.fromId === activePlayerId.value && p.couponStatus === 'requested') ||
-          (p.toId === activePlayerId.value && p.couponStatus === 'fulfilled'))
-    ).length
-)
 
 const filteredPostcards = computed(() => {
   if (filter.value === 'inbox') return regularPostcards.value.filter(p => p.toId === activePlayerId.value)

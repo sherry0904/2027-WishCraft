@@ -464,6 +464,16 @@ const space = ref<SpaceInfo>(initData.space)
 const seasonHistory = ref<SeasonRecord[]>(initData.seasonHistory)
 const dismissedSeasonReminderFor = ref<string>('')
 const shouldOpenInviteModal = ref(false)
+const SEEN_COUPON_ALERTS_KEY = 'wishcraft_seen_coupon_alerts_v1'
+const seenCouponAlertKeys = ref<string[]>([])
+if (import.meta.client) {
+  try {
+    const saved = localStorage.getItem(SEEN_COUPON_ALERTS_KEY)
+    if (saved) seenCouponAlertKeys.value = JSON.parse(saved)
+  } catch {
+    seenCouponAlertKeys.value = []
+  }
+}
 const travelers = ref<Record<'A' | 'B', TravelerProfile>>(initData.travelers)
 const postcards = ref<PostcardItem[]>(initData.postcards)
 const todayQuestion = ref<DailyQuestionRecord>(initData.todayQuestion)
@@ -1143,12 +1153,25 @@ export function useWishcraftStore() {
     interactionCards.value.filter(c => c.toId === activePlayerId.value && !c.replied).length
   )
 
+  const isPendingCouponForMe = (p: PostcardItem) =>
+    Boolean(p.couponTitle) &&
+    ((p.fromId === activePlayerId.value && p.couponStatus === 'requested') ||
+      (p.toId === activePlayerId.value && p.couponStatus === 'fulfilled'))
+
+  const couponAlertKey = (p: PostcardItem) => `${p.id}:${p.couponStatus || ''}`
+
+  const pendingCouponAlertCount = computed(
+    () =>
+      regularPostcards.value.filter(
+        p => isPendingCouponForMe(p) && !seenCouponAlertKeys.value.includes(couponAlertKey(p))
+      ).length
+  )
+
   const postcardAlertCount = computed(() =>
     regularPostcards.value.filter(
       p =>
         (p.toId === activePlayerId.value && !p.read) ||
-        (p.fromId === activePlayerId.value && p.couponStatus === 'requested') ||
-        (p.toId === activePlayerId.value && p.couponStatus === 'fulfilled')
+        (isPendingCouponForMe(p) && !seenCouponAlertKeys.value.includes(couponAlertKey(p)))
     ).length
   )
 
@@ -1682,6 +1705,28 @@ export function useWishcraftStore() {
         .update({ read_at: new Date().toISOString() })
         .in('id', unreadIds)
         .then(() => {})
+    }
+  }
+
+  function markPendingCouponAlertsSeen() {
+    const keysToAdd: string[] = []
+    for (const card of regularPostcards.value) {
+      if (isPendingCouponForMe(card)) {
+        const key = couponAlertKey(card)
+        if (!seenCouponAlertKeys.value.includes(key)) {
+          keysToAdd.push(key)
+        }
+      }
+    }
+    if (keysToAdd.length > 0) {
+      seenCouponAlertKeys.value = [...seenCouponAlertKeys.value, ...keysToAdd].slice(-200)
+      if (import.meta.client) {
+        try {
+          localStorage.setItem(SEEN_COUPON_ALERTS_KEY, JSON.stringify(seenCouponAlertKeys.value))
+        } catch {
+          // ignore storage quota errors
+        }
+      }
     }
   }
 
@@ -2667,6 +2712,7 @@ export function useWishcraftStore() {
     completedChallenges,
     wishPool,
     postcardAlertCount,
+    pendingCouponAlertCount,
     waitingForMeSideQuestCount,
     pendingInteractionCardCount,
     pendingWishResponseCount,
@@ -2692,6 +2738,7 @@ export function useWishcraftStore() {
     addTestInteractionPoints,
     markPostcardRead,
     markAllRegularPostcardsRead,
+    markPendingCouponAlertsSeen,
     shouldOpenInviteModal,
     requestCouponRedeem,
     fulfillCouponRedeem,
