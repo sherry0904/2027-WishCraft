@@ -69,6 +69,9 @@ const isClosingByDrag = ref(false)
 const dragOffsetY = ref(0)
 
 let startY = 0
+let startTime = 0
+let capturedTarget: HTMLElement | null = null
+let capturedPointerId: number | null = null
 let cleanupListeners: (() => void) | null = null
 let dragCloseTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -83,6 +86,15 @@ const panelStyle = computed(() => {
 })
 
 function detachListeners() {
+  if (capturedTarget && capturedPointerId !== null) {
+    try {
+      capturedTarget.releasePointerCapture(capturedPointerId)
+    } catch {
+      // ignore if already released
+    }
+  }
+  capturedTarget = null
+  capturedPointerId = null
   if (cleanupListeners) {
     cleanupListeners()
     cleanupListeners = null
@@ -119,8 +131,20 @@ onBeforeUnmount(() => {
 function onHeaderPointerDown(e: PointerEvent) {
   if ((e.button !== 0 && e.pointerType === 'mouse') || isClosingByDrag.value) return
   startY = e.clientY
+  startTime = performance.now()
   isDragging.value = true
   dragOffsetY.value = 0
+
+  const target = e.currentTarget as HTMLElement | null
+  if (target?.setPointerCapture) {
+    try {
+      target.setPointerCapture(e.pointerId)
+      capturedTarget = target
+      capturedPointerId = e.pointerId
+    } catch {
+      // ignore if pointer capture is unsupported
+    }
+  }
 
   const onMove = (ev: PointerEvent) => {
     if (!isDragging.value) return
@@ -138,21 +162,23 @@ function onHeaderPointerDown(e: PointerEvent) {
 
   const onUp = (ev: PointerEvent) => {
     const dy = ev.clientY - startY
+    const elapsed = Math.max(1, performance.now() - startTime)
+    const velocity = dy / elapsed // px/ms
     const panelHeight = panelRef.value?.offsetHeight || Math.round(window.innerHeight * 0.75)
-    const halfHeight = panelHeight * 0.5
 
     detachListeners()
     isDragging.value = false
 
-    // 往上拉超過 50px → 展開至接近頂部（97dvh）
-    if (!isExpanded.value && dy < -50) {
+    // 往上拉超過 45px → 展開至接近頂部（97dvh）
+    if (!isExpanded.value && dy < -45) {
       dragOffsetY.value = 0
       isExpanded.value = true
       return
     }
 
-    // 往下拉超過整個抽屜的一半 → 從目前位置完整滑出螢幕底部，絕不半途淡出或回彈
-    if (dy >= halfHeight) {
+    // 往下拉：慢拉超過抽屜 40%，或單手快速往下甩（> 110px 且速度夠快）→ 平滑滑出底部收合
+    const shouldClose = dy >= panelHeight * 0.4 || (dy > 110 && velocity > 0.65)
+    if (shouldClose) {
       isClosingByDrag.value = true
       dragCloseTimer = setTimeout(() => {
         emit('close')
@@ -160,9 +186,9 @@ function onHeaderPointerDown(e: PointerEvent) {
       return
     }
 
-    // 若目前在接近頂部展開狀態，往下拉 80px～一半之間 → 先縮回預設高度（75dvh）
+    // 若目前在接近頂部展開狀態，往下拉超過 75px → 先縮回預設高度（75dvh）
     dragOffsetY.value = 0
-    if (isExpanded.value && dy > 80) {
+    if (isExpanded.value && dy > 75) {
       isExpanded.value = false
     }
   }
