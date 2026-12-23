@@ -102,7 +102,7 @@
               </span>
             </div>
             <div class="text-[11px] text-[var(--ink-secondary)] mt-0.5">
-              每勾選 1 個微習慣 +1 點，滿 10 點可換一張真心話或大冒險（共 365 題不重複）
+              每勾選 1 個微習慣 +1 點，滿 10 點可換一張真心話或大冒險送給旅伴
             </div>
           </div>
           <button

@@ -22,9 +22,10 @@ test('pickDailyPostcardPrompts is stable within the same day and differs across 
   assert.notDeepEqual(day1AFirst, day2A)
 })
 
-test('TRUTH_CARDS + DARE_CARDS total 365 unique cards with unique ids and prompts', () => {
+test('TRUTH_CARDS and DARE_CARDS each provide 365 unique cards with unique ids and prompts', () => {
+  assert.equal(TRUTH_CARDS.length, 365)
+  assert.equal(DARE_CARDS.length, 365)
   const all = [...TRUTH_CARDS, ...DARE_CARDS]
-  assert.equal(all.length, 365)
-  assert.equal(new Set(all.map(c => c.id)).size, 365)
-  assert.equal(new Set(all.map(c => c.prompt)).size, 365)
+  assert.equal(new Set(all.map(c => c.id)).size, 730)
+  assert.equal(new Set(all.map(c => c.prompt)).size, 730)
 })
