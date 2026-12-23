@@ -29,10 +29,10 @@
             v-for="preset in quickMessages"
             :key="preset"
             type="button"
-            class="rounded-full bg-[var(--bg-paper-soft)] px-2.5 py-1 text-[11px] font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer border border-[var(--border-warm)]"
+            class="rounded-full bg-[var(--bg-paper-soft)] px-3 py-1.5 text-[11px] font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer border border-[var(--border-warm)] text-left"
             @click="message = preset"
           >
-            {{ preset.slice(0, 14) }}…
+            {{ preset.length > 18 ? `${preset.slice(0, 18)}…` : preset }}
           </button>
         </div>
 
@@ -71,20 +71,26 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import { Send, Ticket, X } from 'lucide-vue-next'
 import { useWishcraftStore } from '~/composables/useWishcraftStore'
+import { pickRandomPostcardPrompts } from '~/data/postcardPrompts'
 
-defineProps<{ open: boolean }>()
+const props = defineProps<{ open: boolean }>()
 const emit = defineEmits<{ (e: 'close'): void }>()
 
-const { partner, sendPostcard } = useWishcraftStore()
+const { me, partner, sendPostcard } = useWishcraftStore()
 
-const quickMessages = [
-  '最近辛苦了，慢慢走沒關係，我在前面的營地等你。',
-  '這週狀態很棒，不委屈自己又能穩穩前進！',
-  '週末一起去吃頓舒服的好料慶祝一下吧。'
-]
+const quickMessages = ref<string[]>(pickRandomPostcardPrompts(3, me.value.id))
+
+watch(
+  () => props.open,
+  isOpen => {
+    if (isOpen) {
+      quickMessages.value = pickRandomPostcardPrompts(3, `${me.value.id}-${Date.now()}`)
+    }
+  }
+)
 
 const message = ref('')
 const couponTitle = ref('')

@@ -147,15 +147,20 @@
                     未讀
                   </span>
                 </div>
-                <div class="text-[11px] font-bold mt-0.5" :style="{ color: getStationBorderColor(card.stationIndex) }">
-                  {{ card.postmarkLabel || card.stationName }} · 寄出 {{ card.createdAt }}
+                <div class="text-[11px] font-bold mt-0.5 flex flex-wrap items-center gap-x-1" :style="{ color: getStationBorderColor(card.stationIndex) }">
+                  <span>{{ card.postmarkLabel || card.stationName }}</span>
+                  <span class="whitespace-nowrap">· 寄出 {{ card.createdAt }}</span>
                 </div>
               </div>
             </div>
 
-            <div class="stamp-perforated flex h-11 w-11 flex-col items-center justify-center rounded-lg shrink-0 text-[var(--ink-secondary)]">
-              <span class="font-display text-xs font-bold">0{{ card.stationIndex }}</span>
-              <span class="text-[8px] font-display text-[var(--ink-muted)]">2027</span>
+            <div class="stamp-perforated flex h-11 min-w-11 px-1.5 flex-col items-center justify-center rounded-lg shrink-0 text-[var(--ink-secondary)]">
+              <span class="text-[10px] font-black leading-tight whitespace-nowrap">
+                {{ card.stationIndex === 0 ? '起點' : `第 ${card.stationIndex} 站` }}
+              </span>
+              <span class="text-[8.5px] font-display text-[var(--ink-muted)] mt-0.5">
+                {{ (card.createdAt || '').slice(0, 4) || new Date().getFullYear() }}
+              </span>
             </div>
           </div>
 

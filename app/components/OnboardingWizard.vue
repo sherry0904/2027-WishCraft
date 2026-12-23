@@ -218,33 +218,6 @@
                 </p>
               </div>
 
-              <div v-if="authUser" class="grid grid-cols-2 gap-1.5 rounded-2xl bg-[var(--bg-paper-soft)] p-1 border border-[var(--border-warm)]">
-                <button
-                  type="button"
-                  class="rounded-xl py-2 text-xs font-bold cursor-pointer transition-colors"
-                  :class="
-                    pendingAdventureMode !== 'join'
-                      ? 'bg-[var(--ink-primary)] text-[var(--bg-paper)]'
-                      : 'text-[var(--ink-secondary)]'
-                  "
-                  @click="pendingAdventureMode = 'create'; finishError = ''"
-                >
-                  開啟新冒險
-                </button>
-                <button
-                  type="button"
-                  class="rounded-xl py-2 text-xs font-bold cursor-pointer transition-colors"
-                  :class="
-                    pendingAdventureMode === 'join'
-                      ? 'bg-[var(--ink-primary)] text-[var(--bg-paper)]'
-                      : 'text-[var(--ink-secondary)]'
-                  "
-                  @click="pendingAdventureMode = 'join'; finishError = ''"
-                >
-                  輸入邀請碼加入
-                </button>
-              </div>
-
               <div v-if="pendingAdventureMode !== 'join'" class="space-y-3">
                 <div>
                   <label class="block text-xs font-bold text-[var(--ink-secondary)] mb-1">這趟雙人冒險的名稱</label>
@@ -314,25 +287,77 @@
                 </div>
               </div>
 
-              <div v-if="pendingAdventureMode === 'join'">
-                <label class="block text-xs font-bold text-[var(--ink-secondary)] mb-1">對方給你的 6 碼邀請碼</label>
-                <input
-                  v-model="partnerCodeInput"
-                  type="text"
-                  maxlength="8"
-                  placeholder="例如：WC2027"
-                  class="w-full rounded-xl bg-[var(--bg-paper-soft)] border border-[var(--border-strong)] px-3.5 py-2.5 text-center font-display text-base font-bold uppercase tracking-[0.25em]"
-                />
+              <div v-if="pendingAdventureMode === 'join'" class="space-y-3">
+                <div>
+                  <label class="block text-xs font-bold text-[var(--ink-secondary)] mb-1">對方給你的 6 碼邀請碼</label>
+                  <input
+                    v-model="partnerCodeInput"
+                    type="text"
+                    maxlength="8"
+                    placeholder="例如：WC2027"
+                    class="w-full rounded-xl bg-[var(--bg-paper-soft)] border border-[var(--border-strong)] px-3.5 py-2.5 text-center font-display text-base font-bold uppercase tracking-[0.25em]"
+                  />
+                </div>
+
+                <div
+                  v-if="invitePreview"
+                  class="rounded-2xl bg-[var(--sage-soft)] border border-[var(--sage)]/35 p-3.5 space-y-1 text-xs"
+                >
+                  <div class="font-black text-[var(--ink-primary)]">
+                    {{ invitePreview.creatorName }} 邀請你加入「{{ invitePreview.name }}」
+                  </div>
+                  <div v-if="invitePreview.seasonStartDate && invitePreview.seasonEndDate" class="text-[11px] text-[var(--ink-secondary)] font-display">
+                    本季區間：{{ invitePreview.seasonStartDate }} ～ {{ invitePreview.seasonEndDate }}（共 {{ invitePreviewDays }} 天）
+                  </div>
+                  <div v-if="invitePreview.sharedWish" class="text-[11px] text-[var(--ink-secondary)]">
+                    兩人慶功心願：{{ invitePreview.sharedWish }}
+                  </div>
+                  <div v-if="invitePreview.isFull" class="text-[11px] font-bold text-[var(--terracotta)] pt-0.5">
+                    這趟冒險目前已滿 2 人，請確認邀請碼是否正確。
+                  </div>
+                </div>
+              </div>
+
+              <div v-if="authUser" class="pt-1 text-center">
+                <button
+                  type="button"
+                  class="text-[11px] font-bold text-[var(--ink-muted)] hover:text-[var(--ink-primary)] underline underline-offset-2 cursor-pointer"
+                  @click="pendingAdventureMode = pendingAdventureMode === 'join' ? 'create' : 'join'; stepError = ''; finishError = ''"
+                >
+                  {{ pendingAdventureMode === 'join' ? '沒有邀請碼？改成自己開啟新冒險' : '其實有收到旅伴邀請碼？改用邀請碼加入' }}
+                </button>
               </div>
             </template>
 
             <!-- Step 3: 明確目標與目標類型（不預填範例，中性提示，隨時可修改） -->
             <template v-else-if="step === 3">
+              <!-- 被邀請加入時：先清楚展示即將加入的冒險名稱、區間天數與慶功心願 -->
+              <div
+                v-if="pendingAdventureMode === 'join' && invitePreview"
+                class="rounded-2xl bg-[var(--sage-soft)] border border-[var(--sage)]/35 p-3.5 space-y-1"
+              >
+                <div class="text-[10px] font-bold text-[var(--sage)]">
+                  即將加入 {{ invitePreview.creatorName }} 的雙人冒險
+                </div>
+                <div class="text-sm font-black text-[var(--ink-primary)]">
+                  {{ invitePreview.name }}
+                </div>
+                <div v-if="invitePreview.seasonStartDate && invitePreview.seasonEndDate" class="text-[11px] text-[var(--ink-secondary)] font-display">
+                  第 {{ invitePreview.seasonNumber }} 季區間：{{ invitePreview.seasonStartDate }} ～ {{ invitePreview.seasonEndDate }}（共 {{ invitePreviewDays }} 天）
+                </div>
+                <div v-if="invitePreview.sharedWish" class="text-[11px] text-[var(--ink-secondary)]">
+                  共同慶功心願：{{ invitePreview.sharedWish }}
+                </div>
+              </div>
+
               <div>
                 <h2 class="text-lg font-black text-[var(--ink-primary)]">訂下你的本季目標</h2>
                 <p class="text-xs text-[var(--ink-secondary)] mt-1">
                   <template v-if="pendingAdventureMode !== 'join' && onboardingSeasonDateCheck.valid">
                     本季共 <b class="text-[var(--ink-primary)]">{{ onboardingSeasonDateCheck.days }} 天</b>（{{ form.seasonStartDate }} ～ {{ form.seasonEndDate }}），挑一種紀錄方式，訂下這段期間想推進的方向（之後隨時可在設定微調）。
+                  </template>
+                  <template v-else-if="pendingAdventureMode === 'join' && invitePreview && invitePreviewDays > 0">
+                    這趟冒險共 <b class="text-[var(--ink-primary)]">{{ invitePreviewDays }} 天</b>，挑一種紀錄方式，訂一個這段期間舒服做得到的目標吧（之後隨時可在設定微調）。
                   </template>
                   <template v-else>
                     挑一種最適合你的紀錄方式，把想完成的事拆成地圖上的 5 個站點（之後隨時可在設定微調）。
@@ -568,6 +593,54 @@ const isFinishing = ref(false)
 const stepError = ref('')
 const finishError = ref('')
 const partnerCodeInput = ref(pendingInviteCode.value || '')
+
+interface InviteSpacePreview {
+  name: string
+  sharedWish: string
+  seasonNumber: number
+  seasonStartDate: string
+  seasonEndDate: string
+  creatorName: string
+  isFull: boolean
+}
+
+const invitePreview = ref<InviteSpacePreview | null>(null)
+const invitePreviewDays = computed(() =>
+  invitePreview.value?.seasonStartDate && invitePreview.value?.seasonEndDate
+    ? Math.max(0, getDaysBetween(invitePreview.value.seasonStartDate, invitePreview.value.seasonEndDate))
+    : 0
+)
+
+let previewReqSeq = 0
+async function loadInvitePreview(rawCode: string) {
+  const code = rawCode.trim().toUpperCase()
+  if (code.length < 4) {
+    invitePreview.value = null
+    return
+  }
+  const reqId = ++previewReqSeq
+  try {
+    const res = await $fetch<{ ok: boolean; preview?: InviteSpacePreview }>('/api/space/preview', {
+      query: { code }
+    })
+    if (reqId !== previewReqSeq) return
+    invitePreview.value = res.ok && res.preview ? res.preview : null
+  } catch {
+    if (reqId === previewReqSeq) invitePreview.value = null
+  }
+}
+
+watch(
+  [() => pendingAdventureMode.value, partnerCodeInput, pendingInviteCode],
+  ([mode, inputCode, pendingCode]) => {
+    if (mode !== 'join') {
+      invitePreview.value = null
+      return
+    }
+    loadInvitePreview(inputCode || pendingCode || '')
+  },
+  { immediate: true }
+)
 
 const avatarPresets = [
   { label: '預設插畫 A', src: '/images/avatar-a.jpg' },
