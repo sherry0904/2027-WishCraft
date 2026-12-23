@@ -71,25 +71,20 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import { Send, Ticket, X } from 'lucide-vue-next'
 import { useWishcraftStore } from '~/composables/useWishcraftStore'
-import { pickRandomPostcardPrompts } from '~/data/postcardPrompts'
+import { pickDailyPostcardPrompts } from '~/data/postcardPrompts'
+import { getLocalToday } from '~/utils/seasonDate'
 
-const props = defineProps<{ open: boolean }>()
+defineProps<{ open: boolean }>()
 const emit = defineEmits<{ (e: 'close'): void }>()
 
-const { me, partner, sendPostcard } = useWishcraftStore()
+const { me, partner, todayQuestion, sendPostcard } = useWishcraftStore()
 
-const quickMessages = ref<string[]>(pickRandomPostcardPrompts(3, me.value.id))
-
-watch(
-  () => props.open,
-  isOpen => {
-    if (isOpen) {
-      quickMessages.value = pickRandomPostcardPrompts(3, `${me.value.id}-${Date.now()}`)
-    }
-  }
+// 每天固定給每位玩家 3 句專屬靈感（隔天自動更新，且雙方看到的預設語不同）
+const quickMessages = computed(() =>
+  pickDailyPostcardPrompts(todayQuestion.value.date || getLocalToday(), me.value.id, 3)
 )
 
 const message = ref('')

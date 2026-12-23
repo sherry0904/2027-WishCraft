@@ -428,28 +428,32 @@ export const POSTCARD_PROMPTS_365: string[] = [
 ]
 
 /**
- * 依玩家身分與隨機亂數挑選 count 句不重複的明信片靈感（讓雙方每次看到的預設語不同、自然有溫度）。
+ * 依「當日日期＋玩家身分」穩定挑選今日專屬的 count 句明信片靈感：
+ * - 同一天內重開視窗維持相同 3 句（不一直亂跳），隔天自動換新 3 句；
+ * - 雙方在同一天因 playerId 不同，看到的 3 句靈感也會不同。
  */
-export function pickRandomPostcardPrompts(count = 3, seedSalt = ''): string[] {
+export function pickDailyPostcardPrompts(dateStr: string, playerId = 'A', count = 3): string[] {
   const total = POSTCARD_PROMPTS_365.length
   if (total <= count) return [...POSTCARD_PROMPTS_365]
 
-  // 先用玩家 salt 偏移起點，再搭配隨機抽樣確保雙方看到的組合不同
-  let saltOffset = 0
-  for (let i = 0; i < seedSalt.length; i++) {
-    saltOffset = (saltOffset * 31 + seedSalt.charCodeAt(i)) % total
+  const key = `${dateStr}::${playerId}`
+  let hash = 2166136261
+  for (let i = 0; i < key.length; i++) {
+    hash ^= key.charCodeAt(i)
+    hash = Math.imul(hash, 16777619)
   }
 
   const pickedIndices = new Set<number>()
   const result: string[] = []
-  let guard = 0
-  while (result.length < count && guard < 100) {
-    guard++
-    const idx = (Math.floor(Math.random() * total) + saltOffset) % total
-    if (!pickedIndices.has(idx)) {
-      pickedIndices.add(idx)
-      result.push(POSTCARD_PROMPTS_365[idx])
+  let step = 0
+  while (result.length < count && step < total) {
+    // 混合不同質數步長，避免相鄰日期或相鄰玩家抽到同一組
+    const mixed = Math.abs(Math.imul(hash + step * 2654435761, 1597334677)) % total
+    if (!pickedIndices.has(mixed)) {
+      pickedIndices.add(mixed)
+      result.push(POSTCARD_PROMPTS_365[mixed])
     }
+    step++
   }
   return result
 }
