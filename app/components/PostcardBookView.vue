@@ -146,6 +146,18 @@
                   >
                     未讀
                   </span>
+                  <span
+                    v-if="card.fromId === activePlayerId && card.couponStatus === 'requested'"
+                    class="rounded-full bg-[var(--amber)] px-2 py-0.5 text-[9px] font-bold text-white"
+                  >
+                    對方召喚兌現
+                  </span>
+                  <span
+                    v-else-if="card.toId === activePlayerId && card.couponStatus === 'fulfilled'"
+                    class="rounded-full bg-[var(--sage)] px-2 py-0.5 text-[9px] font-bold text-white"
+                  >
+                    待驗收蓋章
+                  </span>
                 </div>
                 <div class="text-[11px] font-bold mt-0.5 flex flex-wrap items-center gap-x-1" :style="{ color: getStationBorderColor(card.stationIndex) }">
                   <span>{{ card.postmarkLabel || card.stationName }}</span>
@@ -775,9 +787,21 @@ const pendingReplyMap = reactive<Record<string, string>>({})
 const pendingPhotoMap = reactive<Record<string, string>>({})
 
 const filteredPostcards = computed(() => {
-  if (filter.value === 'inbox') return regularPostcards.value.filter(p => p.toId === activePlayerId.value)
-  if (filter.value === 'sent') return regularPostcards.value.filter(p => p.fromId === activePlayerId.value)
-  return regularPostcards.value
+  const base =
+    filter.value === 'inbox'
+      ? regularPostcards.value.filter(p => p.toId === activePlayerId.value)
+      : filter.value === 'sent'
+        ? regularPostcards.value.filter(p => p.fromId === activePlayerId.value)
+        : regularPostcards.value
+
+  // 將待自己處理的小券（對方召喚兌現／待自己驗收蓋章）與未讀明信片自動置頂，避免被舊卡片擠到最下面忽略
+  const priority = (p: (typeof base)[number]) => {
+    if (p.fromId === activePlayerId.value && p.couponStatus === 'requested') return 0
+    if (p.toId === activePlayerId.value && p.couponStatus === 'fulfilled') return 1
+    if (p.toId === activePlayerId.value && !p.read) return 2
+    return 3
+  }
+  return [...base].sort((a, b) => priority(a) - priority(b))
 })
 
 function getStationBorderColor(stationIndex: number) {

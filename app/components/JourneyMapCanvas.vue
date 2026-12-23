@@ -38,43 +38,6 @@
       <!-- 輕量 Canvas 2D 環境氛圍粒子（白天微風光點／夜晚營火火星） -->
       <AmbientParticles :theme="theme" />
 
-      <!-- 清晰發光石板路線疊層 -->
-      <svg
-        viewBox="0 0 100 100"
-        preserveAspectRatio="none"
-        class="pointer-events-none absolute inset-0 z-10 h-full w-full"
-      >
-        <defs>
-          <linearGradient id="goldenWalkedFull" x1="0%" y1="100%" x2="0%" y2="0%">
-            <stop offset="0%" stop-color="#f6d365" />
-            <stop offset="100%" stop-color="#f08a62" />
-          </linearGradient>
-        </defs>
-
-        <path
-          :d="ROUTE_SVG_PATH"
-          fill="none"
-          stroke="rgba(255, 248, 232, 0.82)"
-          stroke-width="0.65"
-          stroke-dasharray="1.3 1.3"
-          stroke-linecap="round"
-        />
-
-        <path
-          v-if="maxProgress > 0.5"
-          :d="ROUTE_SVG_PATH"
-          fill="none"
-          stroke="url(#goldenWalkedFull)"
-          stroke-width="1.35"
-          stroke-linecap="round"
-          pathLength="100"
-          stroke-dasharray="100"
-          :stroke-dashoffset="100 - maxProgress"
-          opacity="0.92"
-          style="transition: stroke-dashoffset 0.8s cubic-bezier(0.22, 1, 0.36, 1)"
-        />
-      </svg>
-
       <!-- 6 個極簡數字站點木牌（含階段目標短字，點擊看雙方詳情） -->
       <button
         v-for="pin in MAP_PINS"
@@ -412,14 +375,14 @@ const MAP_PINS = computed(() =>
       ]
 )
 
-// 沿實繪米黃色道路精準取樣 16 個彎道節點，讓白虛線、金線與頭像都精準踩在畫中道路正中央
+// 沿實繪米黃色道路取樣節點，起點維持在底部行動列上方（top <= 78%）避免小螢幕頭像被截切
 const TRAIL_WAYPOINTS = computed(() =>
   mapStyle.value === 'fresh'
     ? [
-        { left: 62, top: 86 }, // 0% 帳篷前小徑起點
-        { left: 70, top: 81 }, // 右下花叢彎
-        { left: 64, top: 76 }, // 路牌上方折向左
-        { left: 42, top: 71 }, // 下方左彎
+        { left: 54, top: 76 }, // 0% 帳篷旁起點（避開底部操作列）
+        { left: 66, top: 74 }, // 右下花叢彎
+        { left: 60, top: 71 }, // 路牌上方折向左
+        { left: 42, top: 70 }, // 下方左彎
         { left: 39, top: 66 }, // 橋前入口
         { left: 43, top: 63 }, // 跨過小木橋
         { left: 64, top: 58 }, // 溪畔右側大彎
@@ -434,8 +397,8 @@ const TRAIL_WAYPOINTS = computed(() =>
         { left: 56, top: 18 }  // 100% 雪頂終點
       ]
     : [
-        { left: 43, top: 81 },
-        { left: 62, top: 75 },
+        { left: 48, top: 76 },
+        { left: 63, top: 73 },
         { left: 64, top: 68 },
         { left: 45, top: 60 },
         { left: 37, top: 53 },
@@ -448,31 +411,6 @@ const TRAIL_WAYPOINTS = computed(() =>
       ]
 )
 
-// 以 Catmull-Rom 轉三次貝茲平滑貼合 TRAIL_WAYPOINTS，避免 S 彎反折
-const ROUTE_SVG_PATH = computed(() => {
-  const pts = TRAIL_WAYPOINTS.value
-  if (pts.length < 2) return ''
-  let d = `M ${pts[0].left} ${pts[0].top}`
-  for (let i = 0; i < pts.length - 1; i++) {
-    const p0 = pts[Math.max(0, i - 1)]
-    const p1 = pts[i]
-    const p2 = pts[i + 1]
-    const p3 = pts[Math.min(pts.length - 1, i + 2)]
-    const cp1x = p1.left + (p2.left - p0.left) / 6
-    const cp1y = p1.top + (p2.top - p0.top) / 6
-    const cp2x = p2.left - (p3.left - p1.left) / 6
-    const cp2y = p2.top - (p3.top - p1.top) / 6
-    d += ` C ${cp1x.toFixed(2)} ${cp1y.toFixed(2)}, ${cp2x.toFixed(2)} ${cp2y.toFixed(2)}, ${p2.left} ${p2.top}`
-  }
-  return d
-})
-
-const maxProgress = computed(() =>
-  isWaitingForPartner.value
-    ? displayMeProgress.value
-    : Math.max(displayMeProgress.value, displayPartnerProgress.value)
-)
-
 function interpolateOnTrail(progress: number, lateralShift: number, verticalShift = 0): { left: number; top: number } {
   const waypoints = TRAIL_WAYPOINTS.value
   const clamped = Math.max(0, Math.min(100, progress))
@@ -483,7 +421,7 @@ function interpolateOnTrail(progress: number, lateralShift: number, verticalShif
   const p1 = waypoints[idx + 1]
   return {
     left: Math.max(14, Math.min(86, p0.left + (p1.left - p0.left) * t + lateralShift)),
-    top: Math.max(15, Math.min(88, p0.top + (p1.top - p0.top) * t + verticalShift))
+    top: Math.max(15, Math.min(78, p0.top + (p1.top - p0.top) * t + verticalShift))
   }
 }
 
