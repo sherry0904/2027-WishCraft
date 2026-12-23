@@ -86,6 +86,19 @@
             </button>
           </div>
         </div>
+        <div class="mt-2 pt-2 border-t border-[var(--border-warm)] flex items-center justify-between gap-2 text-[11px]">
+          <template v-if="nextStageInfo">
+            <span class="text-[var(--ink-secondary)] truncate">
+              下一站：<b class="text-[var(--ink-primary)]">第 {{ nextStageInfo.index }} 站 · {{ nextStageInfo.title }}</b>（目標 {{ nextStageInfo.targetValue }} {{ me.unit }}）
+            </span>
+            <span class="shrink-0 font-display font-bold text-[var(--sage)]">
+              還差 {{ nextStageInfo.remaining }} {{ me.unit }}
+            </span>
+          </template>
+          <span v-else class="font-bold text-[var(--sage)]">
+            🎉 本季 5 個階段已全部抵達！
+          </span>
+        </div>
       </div>
 
       <!-- 微習慣互動積分條（滿 10 點換一張真心話或輕鬆大冒險送給旅伴） -->
@@ -393,6 +406,18 @@ const { me, partner, interactionCards, toggleHabit, activateRechargeDay, logMetr
 const myRedeemedCardCount = computed(
   () => interactionCards.value.filter(c => c.fromId === me.value.id).length
 )
+
+const nextStageInfo = computed(() => {
+  const next = me.value.stages.find(st => !st.unlocked)
+  if (!next) return null
+  const remaining = Math.max(0, Math.round(Math.abs(next.targetValue - me.value.currentValue) * 10) / 10)
+  return {
+    index: next.index,
+    title: next.title,
+    targetValue: next.targetValue,
+    remaining
+  }
+})
 const { authUser, partnerUserId } = useSupabaseSync()
 const isWaitingForPartner = computed(() => Boolean(authUser.value && !partnerUserId.value))
 

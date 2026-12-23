@@ -1,21 +1,23 @@
 <template>
   <div class="relative h-[100dvh] w-full overflow-hidden bg-[#191f2e]">
-    <!-- 全域輕提示 -->
-    <Transition
-      enter-active-class="transition duration-300 ease-out"
-      enter-from-class="opacity-0 -translate-y-4"
-      enter-to-class="opacity-100 translate-y-0"
-      leave-active-class="transition duration-200 ease-in"
-      leave-from-class="opacity-100 translate-y-0"
-      leave-to-class="opacity-0 -translate-y-3"
-    >
-      <div
-        v-if="toastMessage"
-        class="fixed top-20 left-1/2 -translate-x-1/2 z-50 w-[88%] max-w-sm rounded-2xl bg-[#181a20]/92 backdrop-blur-md text-[#f8f3e8] px-4 py-2.5 text-xs font-bold shadow-xl text-center border border-white/15"
+    <!-- 全域輕提示（Teleport 至 body 且層級高於所有底部抽屜與彈窗，確保點擊記錄時一定看得到回饋） -->
+    <Teleport to="body">
+      <Transition
+        enter-active-class="transition duration-300 ease-out"
+        enter-from-class="opacity-0 -translate-y-4"
+        enter-to-class="opacity-100 translate-y-0"
+        leave-active-class="transition duration-200 ease-in"
+        leave-from-class="opacity-100 translate-y-0"
+        leave-to-class="opacity-0 -translate-y-3"
       >
-        {{ toastMessage }}
-      </div>
-    </Transition>
+        <div
+          v-if="toastMessage"
+          class="pointer-events-none fixed top-6 left-1/2 -translate-x-1/2 z-[100] w-[88%] max-w-sm rounded-2xl bg-[#181a20]/95 backdrop-blur-md text-[#f8f3e8] px-4 py-2.5 text-xs font-bold shadow-xl text-center border border-white/18"
+        >
+          {{ toastMessage }}
+        </div>
+      </Transition>
+    </Teleport>
 
     <!-- 100% 滿版沉浸冒險地圖（關閉抽屜後才沿路播放角色移動動畫） -->
     <JourneyMapCanvas
