@@ -13,12 +13,13 @@
         class="fixed inset-0 z-50 flex items-end justify-center bg-[#121621]/55 backdrop-blur-[4px]"
         @click.self="$emit('close')"
       >
-        <!-- 與滿版地圖 HUD 統一的霧面紙感玻璃抽屜（支援頂部橫槓往上拉高展開、往下拉收合，內部內容區獨立捲動不打架） -->
+        <!-- 與滿版地圖 HUD 統一的霧面紙感玻璃抽屜（預設最高 75dvh，往上拉可展開至接近滿版 97dvh，往下拉超過一半才收合） -->
         <div
+          ref="panelRef"
           class="sheet-panel w-full max-w-lg rounded-t-[30px] bg-[var(--bg-paper)]/94 backdrop-blur-2xl border-t border-white/40 shadow-[0_-20px_56px_rgba(10,14,24,0.42)] flex flex-col"
           :class="[
-            isExpanded ? 'h-[94dvh] max-h-[94dvh]' : 'max-h-[82dvh]',
-            isDragging ? '' : 'transition-[max-height,height,transform] duration-250 ease-out'
+            isExpanded ? 'h-[97dvh] max-h-[97dvh] rounded-t-[20px]' : 'max-h-[75dvh]',
+            isDragging ? '' : 'transition-[max-height,height,transform,border-radius] duration-250 ease-out'
           ]"
           :style="panelStyle"
         >
@@ -68,12 +69,12 @@ const emit = defineEmits<{
   (e: 'close'): void
 }>()
 
+const panelRef = ref<HTMLElement | null>(null)
 const isExpanded = ref(false)
 const isDragging = ref(false)
 const dragOffsetY = ref(0)
 
 let startY = 0
-let startTime = 0
 let cleanupListeners: (() => void) | null = null
 
 const panelStyle = computed(() => {
@@ -111,7 +112,6 @@ onBeforeUnmount(() => {
 function onHeaderPointerDown(e: PointerEvent) {
   if (e.button !== 0 && e.pointerType === 'mouse') return
   startY = e.clientY
-  startTime = performance.now()
   isDragging.value = true
   dragOffsetY.value = 0
 
@@ -121,38 +121,36 @@ function onHeaderPointerDown(e: PointerEvent) {
     if (dy >= 0) {
       // 往下拉：1:1 跟手下移
       dragOffsetY.value = dy
+    } else if (!isExpanded.value) {
+      // 往上拉：帶輕微跟手阻尼，提示可拉高至接近滿版
+      dragOffsetY.value = Math.max(-44, dy * 0.35)
     } else {
-      // 往上拉：帶輕微阻尼回饋，提示可以拉高展開
-      dragOffsetY.value = Math.max(-28, dy * 0.25)
+      dragOffsetY.value = 0
     }
   }
 
   const onUp = (ev: PointerEvent) => {
     const dy = ev.clientY - startY
-    const elapsed = Math.max(1, performance.now() - startTime)
-    const velocity = dy / elapsed // px/ms
+    const panelHeight = panelRef.value?.offsetHeight || Math.round(window.innerHeight * 0.75)
+    const halfHeight = panelHeight * 0.5
 
     resetGestureState()
 
-    // 往上拉超過門檻 → 拉高至 94dvh 看更多內容
-    if (dy < -36 || velocity < -0.45) {
+    // 往上拉超過 50px → 展開至接近頂部（97dvh）
+    if (!isExpanded.value && dy < -50) {
       isExpanded.value = true
       return
     }
 
-    // 往下拉：若目前為加高狀態，小幅下拉先縮回預設高度，大幅或快速下拉直接關閉
-    if (isExpanded.value) {
-      if (dy > 130 || velocity > 0.75) {
-        emit('close')
-      } else if (dy > 45 || velocity > 0.35) {
-        isExpanded.value = false
-      }
+    // 往下拉超過整個抽屜的一半 → 收合關閉
+    if (dy >= halfHeight) {
+      emit('close')
       return
     }
 
-    // 預設高度下：往下拉超過 75px 或快速下滑即收合關閉
-    if (dy > 75 || velocity > 0.5) {
-      emit('close')
+    // 若目前在接近頂部展開狀態，往下拉 80px～一半之間 → 先縮回預設高度（75dvh）
+    if (isExpanded.value && dy > 80) {
+      isExpanded.value = false
     }
   }
 
