@@ -96,12 +96,12 @@
 
     <!-- 分頁 1：明信片與核銷券 -->
     <template v-if="albumTab === 'postcards'">
-      <div class="flex items-center gap-2 px-1">
+      <div class="flex items-center gap-1.5 px-0.5 overflow-x-auto no-scrollbar">
         <button
           v-for="tab in filterTabs"
           :key="tab.key"
           type="button"
-          class="rounded-full px-3.5 py-1.5 text-xs font-bold cursor-pointer transition-colors"
+          class="inline-flex items-center gap-1 shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-bold cursor-pointer transition-colors"
           :class="
             filter === tab.key
               ? 'bg-[var(--ink-primary)] text-[var(--bg-paper)]'
@@ -109,55 +109,26 @@
           "
           @click="filter = tab.key"
         >
-          {{ tab.label }}
+          <span>{{ tab.label }}</span>
+          <span
+            v-if="tab.key === 'coupons' && pendingCouponCount > 0"
+            class="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--terracotta)] px-1 text-[9px] font-black text-white"
+          >
+            {{ pendingCouponCount }}
+          </span>
         </button>
       </div>
 
-      <!-- 有待處理小券時於頂部顯示輕量提醒條，不打亂下方明信片由新到舊的時間順序 -->
-      <div v-if="pendingCouponCards.length > 0" class="space-y-2">
-        <div
-          v-for="couponCard in pendingCouponCards"
-          :key="`pending-coupon-${couponCard.id}`"
-          class="rounded-2xl border border-[var(--amber)]/50 bg-[var(--amber-soft)] px-3.5 py-2.5 flex items-center justify-between gap-2.5"
-        >
-          <div class="flex items-start gap-2 min-w-0">
-            <Ticket class="h-4 w-4 text-[var(--amber)] shrink-0 mt-0.5" />
-            <div class="min-w-0">
-              <div class="text-[11px] font-black text-[var(--ink-primary)] truncate">
-                {{
-                  couponCard.couponStatus === 'requested'
-                    ? `${travelers[couponCard.toId].name} 正在召喚兌現：${couponCard.couponTitle}`
-                    : `${travelers[couponCard.fromId].name} 已兌現：${couponCard.couponTitle}`
-                }}
-              </div>
-              <div class="text-[10px] text-[var(--ink-secondary)] mt-0.5">
-                {{ couponCard.couponStatus === 'requested' ? '完成後按下即可通知對方驗收' : '點右側按鈕蓋上已實現紀念章' }}
-              </div>
-            </div>
-          </div>
-          <button
-            v-if="couponCard.couponStatus === 'requested'"
-            type="button"
-            class="btn-tactile shrink-0 whitespace-nowrap rounded-xl bg-[var(--sage)] px-3 py-1.5 text-[11px] font-bold text-white cursor-pointer"
-            @click="fulfillCouponRedeem(couponCard.id)"
-          >
-            我已兌現
-          </button>
-          <button
-            v-else
-            type="button"
-            class="btn-tactile shrink-0 whitespace-nowrap rounded-xl bg-[var(--sage)] px-3 py-1.5 text-[11px] font-bold text-white cursor-pointer"
-            @click="verifyCouponRedeem(couponCard.id)"
-          >
-            驗收蓋章
-          </button>
-        </div>
-      </div>
-
       <div v-if="filteredPostcards.length === 0" class="atlas-card rounded-3xl p-8 text-center">
-        <div class="text-sm font-bold text-[var(--ink-primary)]">信箱目前沒有明信片</div>
+        <div class="text-sm font-bold text-[var(--ink-primary)]">
+          {{ filter === 'coupons' ? '目前還沒有附帶現實小券的明信片' : '信箱目前沒有明信片' }}
+        </div>
         <p class="text-xs text-[var(--ink-secondary)] mt-1">
-          在不同站點寄出的明信片，會自動蓋上該站專屬郵戳與邊框色。
+          {{
+            filter === 'coupons'
+              ? '寄明信片時順手填寫「附贈一張現實小券」，就會收錄在這裡方便查詢與蓋章紀念。'
+              : '在不同站點寄出的明信片，會自動蓋上該站專屬郵戳與邊框色。'
+          }}
         </p>
       </div>
 
@@ -817,28 +788,40 @@ function submitNewWish() {
   newWishTitle.value = ''
   newWishNote.value = ''
 }
-const filter = ref<'all' | 'inbox' | 'sent'>('all')
+const filter = ref<'all' | 'inbox' | 'sent' | 'coupons'>('all')
 const filterTabs = [
   { key: 'all' as const, label: '全部' },
   { key: 'inbox' as const, label: '我收到的' },
-  { key: 'sent' as const, label: '我寄出的' }
+  { key: 'sent' as const, label: '我寄出的' },
+  { key: 'coupons' as const, label: '小券' }
 ]
 
 const pendingReplyMap = reactive<Record<string, string>>({})
 const pendingPhotoMap = reactive<Record<string, string>>({})
 
-const pendingCouponCards = computed(() =>
-  regularPostcards.value.filter(
-    p =>
-      Boolean(p.couponTitle) &&
-      ((p.fromId === activePlayerId.value && p.couponStatus === 'requested') ||
-        (p.toId === activePlayerId.value && p.couponStatus === 'fulfilled'))
-  )
+const pendingCouponCount = computed(
+  () =>
+    regularPostcards.value.filter(
+      p =>
+        Boolean(p.couponTitle) &&
+        ((p.fromId === activePlayerId.value && p.couponStatus === 'requested') ||
+          (p.toId === activePlayerId.value && p.couponStatus === 'fulfilled'))
+    ).length
 )
 
 const filteredPostcards = computed(() => {
   if (filter.value === 'inbox') return regularPostcards.value.filter(p => p.toId === activePlayerId.value)
   if (filter.value === 'sent') return regularPostcards.value.filter(p => p.fromId === activePlayerId.value)
+  if (filter.value === 'coupons') {
+    const withCoupons = regularPostcards.value.filter(p => Boolean(p.couponTitle))
+    const rank = (p: (typeof withCoupons)[number]) => {
+      if (p.fromId === activePlayerId.value && p.couponStatus === 'requested') return 0
+      if (p.toId === activePlayerId.value && p.couponStatus === 'fulfilled') return 1
+      if (p.couponStatus !== 'verified') return 2
+      return 3
+    }
+    return [...withCoupons].sort((a, b) => rank(a) - rank(b))
+  }
   return regularPostcards.value
 })
 
