@@ -1,19 +1,12 @@
 <template>
   <Teleport to="body">
-    <Transition
-      enter-active-class="transition duration-300 ease-out"
-      enter-from-class="opacity-0"
-      enter-to-class="opacity-100"
-      leave-active-class="transition duration-200 ease-in"
-      leave-from-class="opacity-100"
-      leave-to-class="opacity-0"
-    >
+    <Transition name="sheet-backdrop">
       <div
         v-if="open"
         class="fixed inset-0 z-50 flex items-end justify-center bg-[#121621]/55 backdrop-blur-[4px]"
         @click.self="$emit('close')"
       >
-        <!-- 與滿版地圖 HUD 統一的霧面紙感玻璃抽屜（預設最高 75dvh，往上拉可展開至接近滿版 97dvh，往下拉超過一半才收合） -->
+        <!-- 與滿版地圖 HUD 統一的霧面紙感玻璃抽屜（預設最高 75dvh，往上拉可展開至接近滿版 97dvh，往下拉超過一半才平滑滑到底部收合） -->
         <div
           ref="panelRef"
           class="sheet-panel w-full max-w-lg rounded-t-[30px] bg-[var(--bg-paper)]/94 backdrop-blur-2xl border-t border-white/40 shadow-[0_-20px_56px_rgba(10,14,24,0.42)] flex flex-col"
@@ -72,24 +65,38 @@ const emit = defineEmits<{
 const panelRef = ref<HTMLElement | null>(null)
 const isExpanded = ref(false)
 const isDragging = ref(false)
+const isClosingByDrag = ref(false)
 const dragOffsetY = ref(0)
 
 let startY = 0
 let cleanupListeners: (() => void) | null = null
+let dragCloseTimer: ReturnType<typeof setTimeout> | null = null
 
 const panelStyle = computed(() => {
+  if (isClosingByDrag.value) {
+    return { transform: 'translateY(100%)' }
+  }
   if (!dragOffsetY.value) return undefined
   return {
     transform: `translateY(${dragOffsetY.value}px)`
   }
 })
 
-function resetGestureState() {
-  isDragging.value = false
-  dragOffsetY.value = 0
+function detachListeners() {
   if (cleanupListeners) {
     cleanupListeners()
     cleanupListeners = null
+  }
+}
+
+function resetGestureState() {
+  isDragging.value = false
+  isClosingByDrag.value = false
+  dragOffsetY.value = 0
+  detachListeners()
+  if (dragCloseTimer) {
+    clearTimeout(dragCloseTimer)
+    dragCloseTimer = null
   }
 }
 
@@ -110,7 +117,7 @@ onBeforeUnmount(() => {
 })
 
 function onHeaderPointerDown(e: PointerEvent) {
-  if (e.button !== 0 && e.pointerType === 'mouse') return
+  if ((e.button !== 0 && e.pointerType === 'mouse') || isClosingByDrag.value) return
   startY = e.clientY
   isDragging.value = true
   dragOffsetY.value = 0
@@ -119,7 +126,7 @@ function onHeaderPointerDown(e: PointerEvent) {
     if (!isDragging.value) return
     const dy = ev.clientY - startY
     if (dy >= 0) {
-      // 往下拉：1:1 跟手下移
+      // 往下拉：1:1 跟手下移，保持 100% 不透明不提前淡出
       dragOffsetY.value = dy
     } else if (!isExpanded.value) {
       // 往上拉：帶輕微跟手阻尼，提示可拉高至接近滿版
@@ -134,21 +141,27 @@ function onHeaderPointerDown(e: PointerEvent) {
     const panelHeight = panelRef.value?.offsetHeight || Math.round(window.innerHeight * 0.75)
     const halfHeight = panelHeight * 0.5
 
-    resetGestureState()
+    detachListeners()
+    isDragging.value = false
 
     // 往上拉超過 50px → 展開至接近頂部（97dvh）
     if (!isExpanded.value && dy < -50) {
+      dragOffsetY.value = 0
       isExpanded.value = true
       return
     }
 
-    // 往下拉超過整個抽屜的一半 → 收合關閉
+    // 往下拉超過整個抽屜的一半 → 從目前位置完整滑出螢幕底部，絕不半途淡出或回彈
     if (dy >= halfHeight) {
-      emit('close')
+      isClosingByDrag.value = true
+      dragCloseTimer = setTimeout(() => {
+        emit('close')
+      }, 220)
       return
     }
 
     // 若目前在接近頂部展開狀態，往下拉 80px～一半之間 → 先縮回預設高度（75dvh）
+    dragOffsetY.value = 0
     if (isExpanded.value && dy > 80) {
       isExpanded.value = false
     }
@@ -166,18 +179,27 @@ function onHeaderPointerDown(e: PointerEvent) {
 </script>
 
 <style scoped>
-@keyframes sheetSlideUp {
-  0% {
-    transform: translateY(34px);
-    opacity: 0.7;
-  }
-  100% {
-    transform: translateY(0);
-    opacity: 1;
-  }
+.sheet-backdrop-enter-active,
+.sheet-backdrop-leave-active {
+  transition: background-color 0.24s ease, backdrop-filter 0.24s ease;
 }
 
-.sheet-panel {
-  animation: sheetSlideUp 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+.sheet-backdrop-enter-from,
+.sheet-backdrop-leave-to {
+  background-color: rgba(18, 22, 33, 0);
+  backdrop-filter: blur(0px);
+}
+
+.sheet-backdrop-enter-active .sheet-panel {
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sheet-backdrop-leave-active .sheet-panel {
+  transition: transform 0.24s cubic-bezier(0.32, 0, 0.67, 0);
+}
+
+.sheet-backdrop-enter-from .sheet-panel,
+.sheet-backdrop-leave-to .sheet-panel {
+  transform: translateY(100%);
 }
 </style>
