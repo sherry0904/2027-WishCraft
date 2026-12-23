@@ -121,20 +121,32 @@
         </div>
       </div>
 
-      <!-- 頂部中下方：賽季名稱與剩餘天數膠囊（點擊打開旅程護照與年度總回顧） -->
+      <!-- 頂部中下方：今日日期 ＋ 冒險名稱 ＋ 醒目倒數徽章（點擊打開旅程護照與年度總回顧） -->
       <div class="mt-2 flex justify-center">
         <button
           type="button"
-          class="pointer-events-auto inline-flex items-center gap-1.5 rounded-full bg-[#181b24]/70 backdrop-blur-md border border-white/18 px-3.5 py-1 text-[10px] font-bold text-[#f8f3e8]/95 cursor-pointer transition-transform active:scale-95"
+          class="pointer-events-auto inline-flex items-center gap-2 rounded-full bg-[#181b24]/82 backdrop-blur-md border border-white/22 pl-3 pr-1.5 py-1 text-[11px] font-bold text-[#f8f3e8] shadow-lg cursor-pointer transition-transform active:scale-95 max-w-full"
           @click="activeSheet = 'season'"
           title="打開旅程護照與年度總回顧"
         >
           <span
-            class="h-1.5 w-1.5 rounded-full"
-            :class="isCoopCampfireLit ? 'bg-[#f6d365] animate-pulse-soft' : 'bg-white/40'"
+            class="h-1.5 w-1.5 shrink-0 rounded-full"
+            :class="isCoopCampfireLit ? 'bg-[#f6d365] animate-pulse-soft' : 'bg-white/45'"
           />
-          <span class="truncate max-w-[230px]">
-            第 {{ space.seasonNumber }} 季 · {{ space.name }} · {{ seasonDaysUntilStart > 0 ? `距啟程 ${seasonDaysUntilStart} 天` : seasonDaysRemaining > 0 ? `剩 ${seasonDaysRemaining} 天` : '可結算' }}
+          <span class="font-display shrink-0 text-white/95">{{ todayShortLabel }}</span>
+          <span class="text-white/35 shrink-0">·</span>
+          <span class="truncate max-w-[116px] text-white/85">{{ space.name }}</span>
+          <span
+            class="shrink-0 whitespace-nowrap rounded-full px-2.5 py-0.5 font-display text-[11px] font-black shadow-xs"
+            :class="
+              seasonDaysUntilStart > 0
+                ? 'bg-[#89c7eb] text-[#112333]'
+                : seasonDaysRemaining > 0
+                  ? 'bg-[#f6d365] text-[#261c0a]'
+                  : 'bg-[var(--terracotta)] text-white'
+            "
+          >
+            {{ seasonDaysUntilStart > 0 ? `距啟程 ${seasonDaysUntilStart} 天` : seasonDaysRemaining > 0 ? `倒數 ${seasonDaysRemaining} 天` : '本季可結算' }}
           </span>
         </button>
       </div>
@@ -198,7 +210,7 @@
       v-if="canShowGameHud"
       :open="activeSheet === 'passport'"
       :title="`${me.name} 的今日小腳步`"
-      :subtitle="`目前 ${me.currentValue} ${me.unit} · 目標 ${me.targetValue} ${me.unit}`"
+      :subtitle="`${todayShortLabel} · 目前 ${me.currentValue} ${me.unit} · 目標 ${me.targetValue} ${me.unit}`"
       @close="activeSheet = null"
     >
       <DailyPassportDrawer />
@@ -413,6 +425,7 @@ const {
   markClientReady,
   activeTab,
   space,
+  currentLocalDate,
   seasonDaysUntilStart,
   seasonDaysRemaining,
   me,
@@ -430,6 +443,14 @@ const { authUser, partnerUserId, partnerStatus } = useSupabaseSync()
 onMounted(() => { markClientReady() })
 const isWaitingForPartner = computed(() => Boolean(authUser.value && !partnerUserId.value))
 const canShowGameHud = computed(() => appScreen.value === 'ready')
+
+const WEEKDAYS_ZH = ['週日', '週一', '週二', '週三', '週四', '週五', '週六']
+const todayShortLabel = computed(() => {
+  const [y, m, d] = (currentLocalDate.value || '').split('-').map(Number)
+  if (!y || !m || !d) return ''
+  const weekday = WEEKDAYS_ZH[new Date(y, m - 1, d).getDay()] || ''
+  return `${m}/${d} ${weekday}`
+})
 
 async function copyInviteLink() {
   if (!import.meta.client || !space.value.inviteCode) {

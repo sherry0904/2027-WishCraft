@@ -2687,6 +2687,7 @@ export function useWishcraftStore() {
     hasCompletedOnboarding,
     space,
     seasonHistory,
+    currentLocalDate,
     seasonDaysUntilStart,
     seasonDaysRemaining,
     isSeasonExpired,
