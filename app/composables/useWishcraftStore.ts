@@ -1306,11 +1306,15 @@ export function useWishcraftStore() {
     syncMyStagesToSupabase(me.value)
     if (shouldNotifyPartner) {
       const biome = BIOME_STATIONS[st.index]
-      showToast(`已向 ${partner.value.name} 報喜：抵達【${biome?.name || st.title}】`)
-      notifyPartnerBg(
-        `${me.value.name} 已抵達【${biome?.name || st.title}】`,
-        `完成第 ${st.index} 階段目標（${st.targetLabel}），一起為這段累積留念。`
-      )
+      const stationLabel = biome?.name || st.title
+      sendPostcard({
+        message: `我已經順利抵達【${stationLabel}】囉！完成第 ${st.index} 階段目標（${st.targetLabel}），一起繼續往前走！`,
+        stampEmoji: biome?.emoji || '',
+        theme: 'sage',
+        stationIndexOverride: st.index,
+        customToast: `已向 ${partner.value.name} 報喜並寄出【第 ${st.index} 站】紀念明信片！`,
+        customPushTitle: `${me.value.name} 已抵達【${stationLabel}】！`
+      })
     }
   }
 
@@ -1627,10 +1631,16 @@ export function useWishcraftStore() {
     stampEmoji: string
     theme: PostcardItem['theme']
     couponTitle?: string
+    stationIndexOverride?: number
+    customToast?: string
+    customPushTitle?: string
   }) {
     const sender = me.value
     const receiver = partner.value
-    const stationIdx = getStationIndexFromProgress(sender.mapProgress)
+    const stationIdx =
+      typeof payload.stationIndexOverride === 'number'
+        ? payload.stationIndexOverride
+        : getStationIndexFromProgress(sender.mapProgress)
     const station = BIOME_STATIONS[stationIdx] || BIOME_STATIONS[0]
 
     const card: PostcardItem = {
@@ -1652,8 +1662,11 @@ export function useWishcraftStore() {
     postcards.value.unshift(card)
 
     fireWarmConfetti()
-    showToast(`已蓋上【${station.postmarkLabel}】寄給 ${receiver.name}！`)
-    notifyPartnerBg(`${sender.name} 從【${station.name}】寄了一張明信片給你！`, card.message.slice(0, 60))
+    showToast(payload.customToast || `已蓋上【${station.postmarkLabel}】寄給 ${receiver.name}！`)
+    notifyPartnerBg(
+      payload.customPushTitle || `${sender.name} 從【${station.name}】寄了一張明信片給你！`,
+      card.message.slice(0, 60)
+    )
 
     if (sync.client && sync.authUser.value && sync.currentSpaceId.value) {
       const toUid = sync.partnerUserId.value || sync.authUser.value.id
