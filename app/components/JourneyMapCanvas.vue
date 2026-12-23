@@ -429,18 +429,30 @@ const isTravelersClose = computed(
   () => !isWaitingForPartner.value && Math.abs(displayMeProgress.value - displayPartnerProgress.value) < 12
 )
 
+// 進度較高的人永遠在上方（視覺靠前），避免「自己 3% 卻被往後排在對方 0% 後面」的錯覺
+const closeVerticalShift = computed(() => {
+  if (!isTravelersClose.value) return { me: 0, partner: 0 }
+  if (displayMeProgress.value > displayPartnerProgress.value + 0.1) {
+    return { me: -2.2, partner: 2.2 }
+  }
+  if (displayPartnerProgress.value > displayMeProgress.value + 0.1) {
+    return { me: 2.2, partner: -2.2 }
+  }
+  return { me: 0, partner: 0 }
+})
+
 const meCoord = computed(() =>
   interpolateOnTrail(
     displayMeProgress.value,
     isWaitingForPartner.value ? 0 : isTravelersClose.value ? -8.5 : -3.5,
-    isTravelersClose.value ? 2.4 : 0
+    closeVerticalShift.value.me
   )
 )
 const partnerCoord = computed(() =>
   interpolateOnTrail(
     displayPartnerProgress.value,
     isTravelersClose.value ? 8.5 : 4,
-    isTravelersClose.value ? -2.4 : 0
+    closeVerticalShift.value.partner
   )
 )
 

@@ -210,7 +210,11 @@
       v-if="canShowGameHud"
       :open="activeSheet === 'passport'"
       :title="`${me.name} 的今日小腳步`"
-      :subtitle="`${todayShortLabel} · 目前 ${me.currentValue} ${me.unit} · 目標 ${me.targetValue} ${me.unit}`"
+      :subtitle="
+        me.goalType === 'milestone_only'
+          ? `${todayShortLabel} · ${me.goalTitle}`
+          : `${todayShortLabel} · ${me.goalTitle}（${me.currentValue} → ${me.targetValue} ${me.unit}）`
+      "
       @close="activeSheet = null"
     >
       <DailyPassportDrawer />
@@ -221,7 +225,7 @@
       v-if="canShowGameHud"
       :open="activeSheet === 'partner'"
       :title="`${partner.name} 的冒險進度`"
-      :subtitle="partnerStatus === 'left' ? '旅伴已離開 · 原位置與紀錄已保留' : partner.goalTitle"
+      :subtitle="partnerStatus === 'left' ? '旅伴已離開 · 原位置與紀錄已保留' : `本季目標：${partner.goalTitle}`"
       @close="activeSheet = null"
     >
       <div class="space-y-4">
