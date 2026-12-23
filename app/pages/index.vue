@@ -24,6 +24,7 @@
       @open-cheer="isPostcardModalOpen = true"
       @open-partner="activeSheet = 'partner'"
       @open-passport="activeSheet = 'passport'"
+      @walking-change="isMapWalking = $event"
     />
     <div v-else class="fixed inset-0 bg-[#1c2334]" aria-hidden="true" />
 
@@ -354,8 +355,8 @@
     <!-- 側邊可拖曳「今日支線」懸浮圓球 -->
     <FloatingSideQuestOrb v-if="canShowGameHud" />
 
-    <!-- 階段抵達藏書票紀念卡 -->
-    <StageKeepsakeModal v-if="canShowGameHud" />
+    <!-- 階段抵達藏書票紀念卡（等抽屜關閉、角色沿路走到站點後再盛大登場） -->
+    <StageKeepsakeModal v-if="canShowGameHud" :ready="activeSheet === null && !isMapWalking" />
 
     <!-- 賽季到期溫柔結算卡 -->
     <SeasonSettlementModal v-if="canShowGameHud" @open-passport="activeSheet = 'season'" />
@@ -494,6 +495,7 @@ function handleOpenPostcard() {
 
 type SheetKey = null | 'passport' | 'partner' | 'postcards' | 'journey' | 'season' | 'settings'
 const activeSheet = ref<SheetKey>(null)
+const isMapWalking = ref(false)
 const isPostcardModalOpen = ref(false)
 const isInviteSheetOpen = ref(false)
 

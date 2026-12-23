@@ -243,10 +243,11 @@ const props = defineProps<{
   sheetOpen?: boolean
 }>()
 
-defineEmits<{
+const emit = defineEmits<{
   (e: 'openCheer'): void
   (e: 'openPartner'): void
   (e: 'openPassport'): void
+  (e: 'walkingChange', walking: boolean): void
 }>()
 
 const { appScreen, me, partner, theme, mapStyle, hasCompletedOnboarding, toggleStageManual } = useWishcraftStore()
@@ -259,6 +260,7 @@ const selectedStation = ref<BiomeStation | null>(null)
 const displayMeProgress = ref(me.value.mapProgress)
 const displayPartnerProgress = ref(partner.value.mapProgress)
 const isWalking = ref(false)
+watch(isWalking, val => emit('walkingChange', val))
 const walkDelta = ref(0)
 let walkRaf = 0
 let deltaTimer: ReturnType<typeof setTimeout> | null = null
