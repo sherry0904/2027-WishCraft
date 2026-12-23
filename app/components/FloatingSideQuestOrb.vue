@@ -12,7 +12,7 @@
         aria-label="開啟今日營火支線"
       >
         <span
-          v-if="!hasOpenedTodayOrb"
+          v-if="showOrbAttentionDot"
           class="pointer-events-none absolute -inset-1.5 rounded-full border-2 border-[#f6d365] animate-ping opacity-60"
         />
 
@@ -26,7 +26,7 @@
           {{ waitingForMeSideQuestCount }}
         </span>
         <span
-          v-else-if="!hasOpenedTodayOrb"
+          v-else-if="showOrbAttentionDot"
           class="absolute -right-0.5 -top-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-[#2d2a26] border-2 border-[#fcf9f2] text-[9px] font-black text-white"
         >
           !
@@ -284,8 +284,9 @@ let originX = 0
 let originY = 0
 
 onMounted(() => {
-  pos.x = Math.max(16, window.innerWidth - 72)
-  pos.y = Math.max(120, Math.min(window.innerHeight - 170, Math.round(window.innerHeight * 0.62)))
+  pos.x = Math.max(16, window.innerWidth - 70)
+  // 放在右下角松樹區、避開第 1 站木牌並貼近底部操作列上方
+  pos.y = Math.max(120, window.innerHeight - 146)
 })
 
 function onPointerDown(e: PointerEvent) {
@@ -326,6 +327,9 @@ const partnerTodayAnswer = computed(() => todayQuestion.value.answers[partner.va
 const hasAcceptedChallenge = computed(() => todayChallenge.value.acceptedBy.includes(activePlayerId.value))
 const myChallengeSubmission = computed(() => todayChallenge.value.submissions[activePlayerId.value])
 const partnerChallengeSubmission = computed(() => todayChallenge.value.submissions[partner.value.id])
+const showOrbAttentionDot = computed(
+  () => !hasOpenedTodayOrb.value && !myTodayAnswer.value && !myChallengeSubmission.value
+)
 
 function submitQuestion() {
   if (!draftAnswer.value.trim()) return

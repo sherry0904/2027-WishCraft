@@ -395,55 +395,69 @@ watch(
 const MAP_PINS = computed(() =>
   mapStyle.value === 'fresh'
     ? [
-        { index: 0, left: 23, top: 72, accent: '#4f8a6e' },
+        { index: 0, left: 23, top: 74, accent: '#4f8a6e' },
         { index: 1, left: 77, top: 68, accent: '#5b9a72' },
-        { index: 2, left: 22, top: 54, accent: '#4a8db7' },
-        { index: 3, left: 78, top: 44, accent: '#d96b43' },
-        { index: 4, left: 26, top: 34, accent: '#e59a24' },
-        { index: 5, left: 64, top: 25, accent: '#8d6cab' }
+        { index: 2, left: 21, top: 53, accent: '#4a8db7' },
+        { index: 3, left: 79, top: 41, accent: '#d96b43' },
+        { index: 4, left: 25, top: 30, accent: '#e59a24' },
+        { index: 5, left: 64, top: 20, accent: '#8d6cab' }
       ]
     : [
-        { index: 0, left: 23, top: 72, accent: '#4f8a6e' },
+        { index: 0, left: 23, top: 74, accent: '#4f8a6e' },
         { index: 1, left: 72, top: 68, accent: '#5b9a72' },
-        { index: 2, left: 22, top: 54, accent: '#4a8db7' },
-        { index: 3, left: 79, top: 43, accent: '#d96b43' },
-        { index: 4, left: 23, top: 33, accent: '#e59a24' },
-        { index: 5, left: 58, top: 25, accent: '#8d6cab' }
+        { index: 2, left: 22, top: 53, accent: '#4a8db7' },
+        { index: 3, left: 79, top: 41, accent: '#d96b43' },
+        { index: 4, left: 23, top: 31, accent: '#e59a24' },
+        { index: 5, left: 58, top: 21, accent: '#8d6cab' }
       ]
 )
 
-// 6 個主節點嚴格對應 0%、20%、40%、60%、80%、100%，確保頭像永遠精準踩在石板虛線上且不擋起點與底部工具列
+// 沿實繪石板道路精準取樣 11 個節點（偶數點 0/2/4/6/8/10 對應 0%/20%/40%/60%/80%/100%），確保虛線與頭像都貼齊畫中道路
 const TRAIL_WAYPOINTS = computed(() =>
   mapStyle.value === 'fresh'
     ? [
-        { left: 45, top: 72 },
-        { left: 67, top: 68 },
-        { left: 37, top: 55 },
-        { left: 66, top: 45 },
-        { left: 39, top: 35 },
-        { left: 62, top: 25 }
+        { left: 42, top: 82 }, // 0% 起點營地道路
+        { left: 63, top: 76 },
+        { left: 65, top: 69 }, // 20% 第 1 站彎道
+        { left: 45, top: 61 },
+        { left: 37, top: 53 }, // 40% 第 2 站木屋彎道
+        { left: 57, top: 47 },
+        { left: 66, top: 41 }, // 60% 第 3 站溫泉彎道
+        { left: 45, top: 36 },
+        { left: 38, top: 31 }, // 80% 第 4 站觀星台彎道
+        { left: 53, top: 24 },
+        { left: 58, top: 18 }  // 100% 第 5 站雪頂
       ]
     : [
-        { left: 44, top: 72 },
-        { left: 66, top: 68 },
-        { left: 37, top: 55 },
-        { left: 68, top: 44 },
-        { left: 37, top: 34 },
-        { left: 58, top: 25 }
+        { left: 43, top: 81 },
+        { left: 62, top: 75 },
+        { left: 64, top: 68 },
+        { left: 45, top: 60 },
+        { left: 37, top: 53 },
+        { left: 57, top: 47 },
+        { left: 67, top: 41 },
+        { left: 45, top: 36 },
+        { left: 37, top: 31 },
+        { left: 52, top: 25 },
+        { left: 57, top: 19 }
       ]
 )
 
-// 直接由 TRAIL_WAYPOINTS 產生平滑 SVG 路徑，杜絕頭像與道路脫節
+// 以 Catmull-Rom 轉三次貝茲平滑貼合 TRAIL_WAYPOINTS，避免 S 彎反折
 const ROUTE_SVG_PATH = computed(() => {
   const pts = TRAIL_WAYPOINTS.value
   if (pts.length < 2) return ''
   let d = `M ${pts[0].left} ${pts[0].top}`
-  for (let i = 1; i < pts.length; i++) {
-    const prev = pts[i - 1]
-    const curr = pts[i]
-    const midX = (prev.left + curr.left) / 2
-    const midY = (prev.top + curr.top) / 2
-    d += ` Q ${prev.left} ${midY} ${midX} ${midY} T ${curr.left} ${curr.top}`
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[Math.max(0, i - 1)]
+    const p1 = pts[i]
+    const p2 = pts[i + 1]
+    const p3 = pts[Math.min(pts.length - 1, i + 2)]
+    const cp1x = p1.left + (p2.left - p0.left) / 6
+    const cp1y = p1.top + (p2.top - p0.top) / 6
+    const cp2x = p2.left - (p3.left - p1.left) / 6
+    const cp2y = p2.top - (p3.top - p1.top) / 6
+    d += ` C ${cp1x.toFixed(2)} ${cp1y.toFixed(2)}, ${cp2x.toFixed(2)} ${cp2y.toFixed(2)}, ${p2.left} ${p2.top}`
   }
   return d
 })
@@ -454,7 +468,7 @@ const maxProgress = computed(() =>
     : Math.max(displayMeProgress.value, displayPartnerProgress.value)
 )
 
-function interpolateOnTrail(progress: number, lateralShift: number): { left: number; top: number } {
+function interpolateOnTrail(progress: number, lateralShift: number, verticalShift = 0): { left: number; top: number } {
   const waypoints = TRAIL_WAYPOINTS.value
   const clamped = Math.max(0, Math.min(100, progress))
   const scaled = (clamped / 100) * (waypoints.length - 1)
@@ -463,15 +477,29 @@ function interpolateOnTrail(progress: number, lateralShift: number): { left: num
   const p0 = waypoints[idx]
   const p1 = waypoints[idx + 1]
   return {
-    left: Math.max(15, Math.min(85, p0.left + (p1.left - p0.left) * t + lateralShift)),
-    top: Math.max(15, Math.min(90, p0.top + (p1.top - p0.top) * t))
+    left: Math.max(14, Math.min(86, p0.left + (p1.left - p0.left) * t + lateralShift)),
+    top: Math.max(15, Math.min(88, p0.top + (p1.top - p0.top) * t + verticalShift))
   }
 }
 
-const meCoord = computed(() =>
-  interpolateOnTrail(displayMeProgress.value, isWaitingForPartner.value ? 0 : -4)
+const isTravelersClose = computed(
+  () => !isWaitingForPartner.value && Math.abs(displayMeProgress.value - displayPartnerProgress.value) < 12
 )
-const partnerCoord = computed(() => interpolateOnTrail(displayPartnerProgress.value, 5))
+
+const meCoord = computed(() =>
+  interpolateOnTrail(
+    displayMeProgress.value,
+    isWaitingForPartner.value ? 0 : isTravelersClose.value ? -8.5 : -3.5,
+    isTravelersClose.value ? 2.4 : 0
+  )
+)
+const partnerCoord = computed(() =>
+  interpolateOnTrail(
+    displayPartnerProgress.value,
+    isTravelersClose.value ? 8.5 : 4,
+    isTravelersClose.value ? -2.4 : 0
+  )
+)
 
 function getStage(traveler: TravelerProfile, stageIndex: number) {
   return traveler.stages.find(s => s.index === stageIndex)

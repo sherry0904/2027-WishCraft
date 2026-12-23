@@ -268,7 +268,36 @@
           </span>
         </div>
 
-        <div class="rounded-2xl bg-[var(--bg-paper-soft)] p-3.5 border border-[var(--border-warm)] space-y-3 mb-3">
+        <!-- 已與旅伴配對時顯示溫暖同行狀態卡；僅等待旅伴、旅伴離開或示範模式時才顯示邀請碼與配對輸入 -->
+        <div
+          v-if="isPairedWithActivePartner"
+          class="rounded-2xl bg-[var(--sage-soft)] p-3.5 border border-[var(--sage)]/30 flex items-center justify-between gap-3 mb-3"
+        >
+          <div class="flex items-center gap-2.5 min-w-0">
+            <img
+              :src="partner.avatarImage"
+              :alt="partner.name"
+              class="h-10 w-10 rounded-full object-cover shrink-0 border-2"
+              :style="{ borderColor: partner.color }"
+            />
+            <div class="min-w-0">
+              <div class="text-xs font-black text-[var(--ink-primary)] truncate">
+                已與 {{ partner.name }} 並肩同行
+              </div>
+              <div class="text-[11px] text-[var(--ink-secondary)] truncate mt-0.5">
+                {{ space.name }} · 第 {{ space.seasonNumber }} 季
+              </div>
+            </div>
+          </div>
+          <span class="shrink-0 rounded-full bg-[var(--sage)] px-2.5 py-0.5 text-[10px] font-bold text-white">
+            已配對
+          </span>
+        </div>
+
+        <div
+          v-else
+          class="rounded-2xl bg-[var(--bg-paper-soft)] p-3.5 border border-[var(--border-warm)] space-y-3 mb-3"
+        >
           <div class="flex items-center justify-between gap-3">
             <div class="min-w-0">
               <div class="text-[11px] text-[var(--ink-muted)]">專屬 6 碼邀請碼</div>
@@ -300,8 +329,8 @@
           </button>
         </div>
 
-        <!-- 輸入對方邀請碼加入雙人空間 -->
-        <div v-if="authUser" class="flex items-stretch gap-2 mb-3">
+        <!-- 輸入對方邀請碼加入雙人空間（僅尚未配對且非旅伴離開保留狀態時顯示） -->
+        <div v-if="authUser && !isPairedWithActivePartner && partnerStatus !== 'left'" class="flex items-stretch gap-2 mb-3">
           <input
             v-model="joinCodeInput"
             type="text"
@@ -530,7 +559,8 @@
           </div>
         </div>
 
-        <div class="flex flex-wrap items-center gap-4 pt-2 border-t border-[var(--border-warm)]">
+        <!-- 僅本機示範模式顯示測試／體驗重設工具，正式雲端帳號隱藏 -->
+        <div v-if="!authUser" class="flex flex-wrap items-center gap-4 pt-2 border-t border-[var(--border-warm)]">
           <button
             type="button"
             class="inline-flex items-center gap-1 text-xs font-bold text-[var(--ink-primary)] hover:underline cursor-pointer"
@@ -582,6 +612,7 @@ const editSeasonEnd = ref('')
 const {
   space,
   me,
+  partner,
   mapStyle,
   travelers,
   showToast,
@@ -750,6 +781,7 @@ async function handleEnablePush() {
 }
 
 const editSeasonDateCheck = computed(() => validateSeasonDateRange(editSeasonStart.value, editSeasonEnd.value))
+const isPairedWithActivePartner = computed(() => Boolean(authUser.value && partnerStatus.value === 'active'))
 
 function toggleSeasonDateEditor() {
   showSeasonDateEditor.value = !showSeasonDateEditor.value

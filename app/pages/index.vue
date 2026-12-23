@@ -169,11 +169,11 @@
           <span>{{ meCoreTotal > 0 ? `今日打卡 · ${meCoreDone}/${meCoreTotal}` : '今日記錄' }}</span>
         </button>
 
-        <!-- 趨勢與週報 -->
+        <!-- 趨勢與紀錄 -->
         <button
           type="button"
           class="flex h-11 w-11 items-center justify-center rounded-full text-white/80 hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
-          aria-label="體重趨勢與週報"
+          aria-label="階段趨勢與每日紀錄"
           @click="activeSheet = 'journey'"
         >
           <TrendingUp class="h-5 w-5" :stroke-width="1.8" />
@@ -293,7 +293,7 @@
       subtitle="明信片、現實小券與雙方支線回憶"
       @close="activeSheet = null"
     >
-      <PostcardBookView @open-compose="activeSheet = null; isPostcardModalOpen = true" />
+      <PostcardBookView v-if="activeSheet === 'postcards'" @open-compose="activeSheet = null; isPostcardModalOpen = true" />
     </GameBottomSheet>
 
     <!-- 4. 體重趨勢與每日明細抽屜 -->
@@ -419,6 +419,7 @@ const {
   partner,
   theme,
   toastMessage,
+  shouldOpenInviteModal,
   unreadPostcardCount,
   isCoopCampfireLit,
   showToast,
@@ -486,6 +487,17 @@ watch(() => authUser.value?.id, (userId, previousUserId) => {
     closePrivatePanels()
   }
 }, { flush: 'sync' })
+
+watch(
+  [appScreen, shouldOpenInviteModal],
+  ([screen, openInvite]) => {
+    if (screen === 'ready' && openInvite) {
+      isInviteSheetOpen.value = true
+      shouldOpenInviteModal.value = false
+    }
+  },
+  { immediate: true }
+)
 
 // 若其他元件（如懸浮球、週報按鈕）切換 activeTab，自動同步打開對應抽屜
 watch(activeTab, tab => {

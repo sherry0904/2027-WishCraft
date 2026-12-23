@@ -678,6 +678,7 @@
             </div>
 
             <button
+              v-if="wish.authorId === activePlayerId"
               type="button"
               class="text-[10px] text-[var(--ink-muted)] hover:text-[var(--terracotta)] cursor-pointer"
               @click="removeWish(wish.id)"
@@ -692,7 +693,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { Bell, Camera, Check, CheckCircle2, Clock, Flame, Heart, Mail, PenLine, Sparkles, Ticket } from 'lucide-vue-next'
 import { BIOME_STATIONS, useWishcraftStore } from '~/composables/useWishcraftStore'
 import { compressImageToWebP } from '~/utils/imageCompress'
@@ -715,6 +716,7 @@ const {
   pendingInteractionCardCount,
   pendingWishResponseCount,
   markPostcardRead,
+  markAllRegularPostcardsRead,
   requestCouponRedeem,
   fulfillCouponRedeem,
   verifyCouponRedeem,
@@ -728,6 +730,17 @@ const {
 } = useWishcraftStore()
 
 const albumTab = ref<'postcards' | 'campfire' | 'cards' | 'wishes'>('postcards')
+// 停留在明信片頁時先保留「未讀」標籤方便辨認新訊息；切換頁籤或關閉紀念冊時自動標記已讀
+watch(albumTab, (_next, prev) => {
+  if (prev === 'postcards') {
+    markAllRegularPostcardsRead()
+  }
+})
+onBeforeUnmount(() => {
+  if (albumTab.value === 'postcards') {
+    markAllRegularPostcardsRead()
+  }
+})
 const newWishTitle = ref('')
 const newWishNote = ref('')
 const newWishScope = ref<'together' | 'personal'>('together')

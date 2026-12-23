@@ -51,7 +51,8 @@
       >
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--ink-secondary)]">
-            <Scale class="h-3.5 w-3.5" :stroke-width="2" />
+            <Scale v-if="me.goalType === 'weight_loss'" class="h-3.5 w-3.5" :stroke-width="2" />
+            <Target v-else class="h-3.5 w-3.5" :stroke-width="2" />
             <span>今日{{ me.goalType === 'weight_loss' ? '體重' : '進度' }}</span>
           </div>
           <div class="flex items-center gap-1.5">
@@ -381,6 +382,7 @@ import {
   Scale,
   Shuffle,
   Sparkles,
+  Target,
   X
 } from 'lucide-vue-next'
 import { DARE_CARDS, TRUTH_CARDS } from '~/data/truthOrDareCards'

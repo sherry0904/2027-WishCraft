@@ -463,6 +463,7 @@ const initData = createBlankState()
 const space = ref<SpaceInfo>(initData.space)
 const seasonHistory = ref<SeasonRecord[]>(initData.seasonHistory)
 const dismissedSeasonReminderFor = ref<string>('')
+const shouldOpenInviteModal = ref(false)
 const travelers = ref<Record<'A' | 'B', TravelerProfile>>(initData.travelers)
 const postcards = ref<PostcardItem[]>(initData.postcards)
 const todayQuestion = ref<DailyQuestionRecord>(initData.todayQuestion)
@@ -507,8 +508,8 @@ export function useWishcraftStore() {
     const today = getRecentDate(0)
     const { record: freshQ } = createTodayQuestion(today, [], [])
     const { record: freshC } = createTodayChallenge(today, [], [])
-    // 先以全新預設資料替換整個物件，不能沿用上一個帳號的站點、標題或獎勵。
-    travelers.value = createInitialState().travelers
+    // 先以全新中性空白預設替換整個物件，不能沿用上一個帳號或示範模式的站點、標題或獎勵。
+    travelers.value = createBlankState().travelers
 
     activeTab.value = 'map'
     activePlayerId.value = 'A'
@@ -1667,6 +1668,23 @@ export function useWishcraftStore() {
     }
   }
 
+  function markAllRegularPostcardsRead() {
+    const unreadIds: string[] = []
+    for (const card of postcards.value) {
+      if (!card.interactionCard && card.toId === activePlayerId.value && !card.read) {
+        card.read = true
+        if (isUuid(card.id)) unreadIds.push(card.id)
+      }
+    }
+    if (unreadIds.length > 0 && sync.client && sync.authUser.value) {
+      sync.client
+        .from('postcards')
+        .update({ read_at: new Date().toISOString() })
+        .in('id', unreadIds)
+        .then(() => {})
+    }
+  }
+
   function requestCouponRedeem(id: string) {
     const card = postcards.value.find(p => p.id === id)
     if (!card || !card.couponTitle) return
@@ -2121,6 +2139,8 @@ export function useWishcraftStore() {
   }
 
   function removeWish(wishId: string) {
+    const target = wishPool.value.find(w => w.id === wishId)
+    if (!target || target.authorId !== activePlayerId.value) return
     wishPool.value = wishPool.value.filter(w => w.id !== wishId)
     if (sync.client && sync.authUser.value && isUuid(wishId)) {
       sync.client.from('wish_pool').delete().eq('id', wishId).then(() => {})
@@ -2244,6 +2264,9 @@ export function useWishcraftStore() {
       }
     }
     hasCompletedOnboarding.value = true
+    if (sync.authUser.value && !payload?.partnerInviteCode) {
+      shouldOpenInviteModal.value = true
+    }
     showToast(`歡迎啟程，${me.value.name}！`)
     return { ok: true }
   }
@@ -2668,6 +2691,8 @@ export function useWishcraftStore() {
     replyInteractionCard,
     addTestInteractionPoints,
     markPostcardRead,
+    markAllRegularPostcardsRead,
+    shouldOpenInviteModal,
     requestCouponRedeem,
     fulfillCouponRedeem,
     verifyCouponRedeem,

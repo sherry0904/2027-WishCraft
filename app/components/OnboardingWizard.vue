@@ -794,9 +794,16 @@ watch(
 
 function handleNextStep() {
   stepError.value = ''
-  if (step.value === 1 && !form.name.trim()) {
-    stepError.value = '請先輸入你的暱稱喔'
-    return
+  if (step.value === 1) {
+    if (!form.name.trim()) {
+      stepError.value = '請先輸入你的暱稱喔'
+      return
+    }
+    // 旅伴若已在前一步填好邀請碼，直接跳到第 3 步設定自己的目標，少繞一圈
+    if (pendingAdventureMode.value === 'join' && (partnerCodeInput.value || pendingInviteCode.value).trim()) {
+      step.value = 3
+      return
+    }
   }
   if (step.value === 2) {
     if (pendingAdventureMode.value === 'join' && !(partnerCodeInput.value || pendingInviteCode.value).trim()) {
