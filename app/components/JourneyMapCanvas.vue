@@ -363,7 +363,7 @@ const MAP_PINS = computed(() =>
         { index: 2, left: 21, top: 53, accent: '#4a8db7' },
         { index: 3, left: 79, top: 41, accent: '#d96b43' },
         { index: 4, left: 25, top: 30, accent: '#e59a24' },
-        { index: 5, left: 64, top: 20, accent: '#8d6cab' }
+        { index: 5, left: 63, top: 24.5, accent: '#8d6cab' }
       ]
     : [
         { index: 0, left: 23, top: 74, accent: '#4f8a6e' },
@@ -371,7 +371,7 @@ const MAP_PINS = computed(() =>
         { index: 2, left: 22, top: 53, accent: '#4a8db7' },
         { index: 3, left: 79, top: 41, accent: '#d96b43' },
         { index: 4, left: 23, top: 31, accent: '#e59a24' },
-        { index: 5, left: 58, top: 21, accent: '#8d6cab' }
+        { index: 5, left: 58, top: 25, accent: '#8d6cab' }
       ]
 )
 

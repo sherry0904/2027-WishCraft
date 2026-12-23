@@ -28,7 +28,7 @@
     <div v-else class="fixed inset-0 bg-[#1c2334]" aria-hidden="true" />
 
     <!-- 頂部手遊浮動 HUD：雙人進度狀態條 ＋ 極簡工具鈕 -->
-    <header v-if="canShowGameHud" class="pointer-events-none fixed inset-x-0 top-0 z-30 mx-auto max-w-[540px] px-3 pt-3">
+    <header v-if="canShowGameHud" class="pointer-events-none fixed inset-x-0 top-0 z-30 mx-auto max-w-[540px] px-3 pt-2.5">
       <div class="flex items-start justify-between gap-2">
         <!-- 左上：我的狀態 HUD（點擊開啟今日打卡抽屜） -->
         <button
@@ -122,7 +122,7 @@
       </div>
 
       <!-- 頂部中下方：今日日期 ＋ 冒險名稱 ＋ 醒目倒數徽章（點擊打開旅程護照與年度總回顧） -->
-      <div class="mt-2 flex justify-center">
+      <div class="mt-1.5 flex justify-center">
         <button
           type="button"
           class="pointer-events-auto inline-flex items-center gap-2 rounded-full bg-[#181b24]/82 backdrop-blur-md border border-white/22 pl-3 pr-1.5 py-1 text-[11px] font-bold text-[#f8f3e8] shadow-lg cursor-pointer transition-transform active:scale-95 max-w-full"
