@@ -662,8 +662,16 @@
 
           <div class="flex items-center justify-between gap-2 pt-2 border-t border-[var(--border-warm)] text-[11px]">
             <div class="flex items-center gap-2">
+              <!-- 已實現的願望：不再顯示可點擊的回應按鈕或等待回應 -->
+              <template v-if="wish.fulfilled">
+                <span class="inline-flex items-center gap-1 rounded-full bg-[var(--sage-soft)] px-2.5 py-1 text-[11px] font-bold text-[var(--sage)]">
+                  <CheckCircle2 class="h-3 w-3" />
+                  <span>{{ wish.resonatedBy.length >= 2 ? '雙人共鳴 · 已圓夢' : '心願已圓夢' }}</span>
+                </span>
+              </template>
+
               <!-- 自己發出的願望：顯示狀態（不給自己按「我也想」） -->
-              <template v-if="wish.authorId === activePlayerId">
+              <template v-else-if="wish.authorId === activePlayerId">
                 <span
                   v-if="wish.resonatedBy.length >= 2"
                   class="inline-flex items-center gap-1 rounded-full bg-[var(--terracotta-soft)] px-2.5 py-1 text-[11px] font-bold text-[var(--terracotta)]"

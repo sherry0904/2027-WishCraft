@@ -2161,7 +2161,7 @@ export function useWishcraftStore() {
 
   function toggleWishResonate(wishId: string) {
     const item = wishPool.value.find(w => w.id === wishId)
-    if (!item || item.authorId === activePlayerId.value) return
+    if (!item || item.fulfilled || item.authorId === activePlayerId.value) return
     if (item.resonatedBy.includes(activePlayerId.value)) {
       item.resonatedBy = item.resonatedBy.filter(id => id !== activePlayerId.value)
     } else {
