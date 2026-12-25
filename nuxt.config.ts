@@ -15,6 +15,7 @@ export default defineNuxtConfig({
   runtimeConfig: {
     supabaseServiceKey: process.env.SUPABASE_SERVICE_ROLE_KEY || '',
     vapidPrivateKey: process.env.VAPID_PRIVATE_KEY || '',
+    cronSecret: process.env.CRON_SECRET || '',
     public: {
       supabaseUrl: process.env.NUXT_PUBLIC_SUPABASE_URL || '',
       supabaseAnonKey: process.env.NUXT_PUBLIC_SUPABASE_ANON_KEY || '',
