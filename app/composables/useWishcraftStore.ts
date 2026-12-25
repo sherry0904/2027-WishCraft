@@ -8,6 +8,7 @@ import { addDaysToDate, getDaysBetween, getLocalToday, getSmartSeasonEndDate, va
 import { calculateMovingAverage } from '~/utils/movingAverage'
 import { calculateGoalProgress } from '~/utils/goalProgress'
 import { resolveAppScreen, type AppScreen } from '~/utils/appScreen'
+import { extractPrivateMediaPath, toStoredMediaValue } from '~/utils/mediaPath'
 import type {
   BiomeStation,
   DailyChallengeRecord,
@@ -871,6 +872,71 @@ export function useWishcraftStore() {
       savedChallenges.value = mappedC.filter(c => c.date !== todayStr)
     }
 
+    // 批次將私有 Storage 路徑（含舊版 public URL）換成 12 小時限時 Signed URL 供畫面顯示
+    const mediaRawCandidates: Array<string | undefined | null> = [
+      travelers.value.A.avatarImage,
+      travelers.value.B.avatarImage
+    ]
+    for (const rec of seasonHistory.value) {
+      mediaRawCandidates.push(rec.players?.A?.avatarImage, rec.players?.B?.avatarImage)
+    }
+    for (const card of postcards.value) {
+      if (card.couponTitle?.startsWith(TD_REPLY_PREFIX)) {
+        try {
+          const parsed = JSON.parse(card.couponTitle.slice(TD_REPLY_PREFIX.length))
+          if (parsed?.photo) mediaRawCandidates.push(parsed.photo)
+        } catch {
+          // ignore malformed payload
+        }
+      }
+    }
+    for (const ch of [todayChallenge.value, ...savedChallenges.value]) {
+      mediaRawCandidates.push(ch.submissions.A?.photoDataUrl, ch.submissions.B?.photoDataUrl)
+    }
+
+    const signedMediaMap = await sync.resolveSignedMediaUrls(mediaRawCandidates)
+    if (!isCurrentSession()) return
+
+    const resolveDisplayUrl = (val?: string | null): string => {
+      if (!val) return ''
+      const path = extractPrivateMediaPath(val)
+      return path && signedMediaMap.has(path) ? signedMediaMap.get(path)! : val
+    }
+
+    if (travelers.value.A.avatarImage) {
+      travelers.value.A.avatarImage = resolveDisplayUrl(travelers.value.A.avatarImage)
+    }
+    if (travelers.value.B.avatarImage) {
+      travelers.value.B.avatarImage = resolveDisplayUrl(travelers.value.B.avatarImage)
+    }
+    for (const rec of seasonHistory.value) {
+      if (rec.players?.A?.avatarImage) rec.players.A.avatarImage = resolveDisplayUrl(rec.players.A.avatarImage)
+      if (rec.players?.B?.avatarImage) rec.players.B.avatarImage = resolveDisplayUrl(rec.players.B.avatarImage)
+    }
+    for (const card of postcards.value) {
+      if (card.couponTitle?.startsWith(TD_REPLY_PREFIX)) {
+        try {
+          const parsed = JSON.parse(card.couponTitle.slice(TD_REPLY_PREFIX.length))
+          if (parsed?.photo) {
+            const resolved = resolveDisplayUrl(parsed.photo)
+            if (resolved !== parsed.photo) {
+              card.couponTitle = `${TD_REPLY_PREFIX}${JSON.stringify({ ...parsed, photo: resolved })}`
+            }
+          }
+        } catch {
+          // ignore
+        }
+      }
+    }
+    for (const ch of [todayChallenge.value, ...savedChallenges.value]) {
+      if (ch.submissions.A?.photoDataUrl) {
+        ch.submissions.A.photoDataUrl = resolveDisplayUrl(ch.submissions.A.photoDataUrl)
+      }
+      if (ch.submissions.B?.photoDataUrl) {
+        ch.submissions.B.photoDataUrl = resolveDisplayUrl(ch.submissions.B.photoDataUrl)
+      }
+    }
+
     sync.isCloudSynced.value = true
     sync.subscribeSpaceRealtime(spaceId, () => {
       hydrateFromSupabase(user)
@@ -1499,22 +1565,30 @@ export function useWishcraftStore() {
     const cleanText = replyText.trim()
     if (!cleanText && !photoDataUrl) return
 
-    let finalPhoto = photoDataUrl || ''
-    if (finalPhoto.startsWith('data:') && sync.client && sync.authUser.value && sync.currentSpaceId.value) {
-      finalPhoto = await sync.uploadMediaToStorage(
-        finalPhoto,
+    let displayPhoto = photoDataUrl || ''
+    let storedPhoto = toStoredMediaValue(displayPhoto)
+    if (displayPhoto.startsWith('data:') && sync.client && sync.authUser.value && sync.currentSpaceId.value) {
+      const uploaded = await sync.uploadMediaToStorage(
+        displayPhoto,
         `cards/${sync.currentSpaceId.value}/${cardId}-${Date.now()}.webp`
       )
+      displayPhoto = uploaded.displayUrl
+      storedPhoto = uploaded.storageRef
     }
 
     const todayStr = getRecentDate(0)
-    const encoded = `${TD_REPLY_PREFIX}${JSON.stringify({
+    const encodedForDisplay = `${TD_REPLY_PREFIX}${JSON.stringify({
       text: cleanText || '已完成互動挑戰！',
-      photo: finalPhoto,
+      photo: displayPhoto,
+      at: todayStr
+    })}`
+    const encodedForDb = `${TD_REPLY_PREFIX}${JSON.stringify({
+      text: cleanText || '已完成互動挑戰！',
+      photo: storedPhoto,
       at: todayStr
     })}`
 
-    raw.couponTitle = encoded
+    raw.couponTitle = encodedForDisplay
     raw.couponStatus = 'verified'
     raw.couponVerifiedAt = todayStr
     raw.read = true
@@ -1531,7 +1605,7 @@ export function useWishcraftStore() {
       await sync.client
         .from('postcards')
         .update({
-          coupon_title: encoded,
+          coupon_title: encodedForDb,
           coupon_status: 'verified',
           coupon_verified_at: new Date().toISOString(),
           read_at: new Date().toISOString()
@@ -1822,19 +1896,25 @@ export function useWishcraftStore() {
     if (!sync.client || !sync.authUser.value || !sync.currentSpaceId.value) return
     const myUid = sync.authUser.value.id
     if (newPhotoDataUrl && newPhotoDataUrl.startsWith('data:')) {
-      const uploadedUrl = await sync.uploadMediaToStorage(
+      const uploaded = await sync.uploadMediaToStorage(
         newPhotoDataUrl,
         `challenges/${sync.currentSpaceId.value}/${target.date}-${myUid}.webp`
       )
       if (target.submissions[activePlayerId.value]) {
-        target.submissions[activePlayerId.value]!.photoDataUrl = uploadedUrl
+        target.submissions[activePlayerId.value]!.photoDataUrl = uploaded.displayUrl
       }
     }
     const acceptedDb = target.acceptedBy.map(slot => slotToUuid(slot)).filter((v): v is string => Boolean(v))
     const submissionsDb: Record<string, any> = {}
     for (const slot of ['A', 'B'] as const) {
       const uid = slotToUuid(slot)
-      if (uid && target.submissions[slot]) submissionsDb[uid] = target.submissions[slot]
+      const sub = target.submissions[slot]
+      if (uid && sub) {
+        submissionsDb[uid] = {
+          ...sub,
+          photoDataUrl: sub.photoDataUrl ? toStoredMediaValue(sub.photoDataUrl) : undefined
+        }
+      }
     }
     const promptIndex = Math.max(0, DAILY_CHALLENGES_365.indexOf(target.prompt))
     const { data } = await sync.client
@@ -2049,16 +2129,17 @@ export function useWishcraftStore() {
 
     if (sync.client && sync.authUser.value) {
       const uid = sync.authUser.value.id
-      let finalAvatar = t.avatarImage
-      if (finalAvatar.startsWith('data:')) {
-        finalAvatar = await sync.uploadMediaToStorage(finalAvatar, `avatars/${uid}/avatar.webp`)
-        t.avatarImage = finalAvatar
+      let storedAvatar = toStoredMediaValue(t.avatarImage)
+      if (t.avatarImage.startsWith('data:')) {
+        const uploaded = await sync.uploadMediaToStorage(t.avatarImage, `avatars/${uid}/avatar.webp`)
+        t.avatarImage = uploaded.displayUrl
+        storedAvatar = uploaded.storageRef
       }
       await sync.client
         .from('profiles')
         .update({
           display_name: t.name,
-          avatar_url: finalAvatar,
+          avatar_url: storedAvatar,
           accent_color: t.color,
           map_style: mapStyle.value,
           updated_at: new Date().toISOString()

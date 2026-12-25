@@ -3,7 +3,7 @@
 1. **旅程生命週期與資料庫約束（核心流程已完成實測）**
    - 完整設計、遷移與驗證紀錄見 [TRIP_LIFECYCLE_DESIGN.md](./TRIP_LIFECYCLE_DESIGN.md) 與 [FEATURE_BOUNDARIES.md](./FEATURE_BOUNDARIES.md)。
    - 已於 `codex/invite-onboarding-safety` 完成資料庫遷移與 RLS（[20261221_trip_lifecycle.sql](./supabase/migrations/20261221_trip_lifecycle.sql)）、前端原子 RPC 對接、離開／保留位置／持邀請碼歸位／主動封存、啟程選擇頁與重整過場修正，並於測試 Supabase 完成雙人實測。
-   - 後續擴大公開前再補齊：隔離環境強制並發測試、Storage 照片私有化與存取權限檢查。
+   - 後續擴大公開前再補齊：隔離環境強制並發測試。
 
 2. **畫面狀態機收斂（已完成）**
    - 已抽離純函數 [app/utils/appScreen.ts](./app/utils/appScreen.ts) 與單元測試 [tests/appScreen.test.mjs](./tests/appScreen.test.mjs)，將 `index.vue`、`AuthGateModal.vue`、`OnboardingWizard.vue` 與 `JourneyMapCanvas.vue` 收斂為單一 `appScreen`（`loading | auth | onboarding | ready`）。
@@ -28,7 +28,8 @@
      - 支線冊「挑戰進行中」補齊照片預覽、移除與格式錯誤提示；今日營火支線與支線冊同步補上「對方已完成／已收藏」解鎖提示；將 70 題純問答題由 `dailyChallenges.ts` 移至 `dailyQuestions.ts`（問答庫 435 題），並補上 70 題真實動手／拍照小挑戰（小挑戰庫 365 題）。
      - 旅途紀念冊（`PostcardBookView.vue` 與 `app/utils/albumList.ts`、`tests/albumList.test.mjs`）全面加入「預設顯示最新 10 筆＋查看更多」、明信片跨月動態月份下拉選單、支線冊依日期新到舊混排＋分類篩選、互動卡待回覆置頂＋分類篩選、許願池「已圓夢的心願」折疊區與照片 `loading="lazy"`。
      - 趨勢頁（`JourneyTrendView.vue`）移除 7 日平滑均線，改為附 Y 軸刻度與漸層面積的單一真實每日折線圖（摘要顯示 `目前最新`／`目前累積` 與 `較前次 +/-Δ`），並將「管理日常微習慣」移至「設定 → 我的目標」（`CampSettingsView.vue`）。
-   - **實體手機 PWA 推播與忘記密碼驗收**：待確認本地改動 push 部署至 Vercel 後，雙機加入主畫面實測推播並清理測試帳號即可正式啟用。
+     - 移除打卡頁與設定頁的「充電日」UI 與每週額度欄位；完成 Storage 媒體照片私有化（[20261226_private_media_bucket.sql](./supabase/migrations/20261226_private_media_bucket.sql) 將 `wishcraft-media` 改為私有 bucket 並以 RLS 限同空間活躍旅伴存取，前端以 [app/utils/mediaPath.ts](./app/utils/mediaPath.ts) 存 `storage://` 路徑並批次換取 12 小時限時 Signed URL，補上 `tests/mediaPath.test.mjs`）。
+   - **實體手機 PWA 推播與忘記密碼驗收**：請先至 Supabase SQL Editor 執行 `supabase/migrations/20261226_private_media_bucket.sql`，待本地改動 push 部署至 Vercel 後，雙機加入主畫面實測推播與照片載入並清理測試帳號即可正式啟用。
 
 6. **未來公開分享給多組朋友時的選配升級**
    - 如未來有大量註冊／忘記密碼寄信需求（超過 Supabase 內建免費每小時 2 封），可在 Supabase 串接 Resend 免費 SMTP（每月 3,000 封免費）。

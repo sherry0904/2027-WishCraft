@@ -169,17 +169,6 @@
             <input v-model="adminForm.unit" type="text" class="w-full rounded-xl bg-[var(--bg-paper)] border border-[var(--border-warm)] px-2.5 py-2 text-xs" />
           </div>
         </div>
-
-        <div class="flex items-center justify-between gap-2 pt-1">
-          <label class="text-[11px] font-bold text-[var(--ink-secondary)]">每週充電日額度（次／週）</label>
-          <input
-            v-model.number="adminForm.weeklyRechargeQuota"
-            type="number"
-            min="0"
-            max="7"
-            class="w-16 rounded-xl bg-[var(--bg-paper)] border border-[var(--border-warm)] px-2 py-1 text-center text-xs font-bold"
-          />
-        </div>
       </div>
 
       <div class="space-y-2">

@@ -1,47 +1,16 @@
 <template>
   <section class="space-y-4">
     <div class="space-y-4">
-      <div class="flex items-center justify-between gap-3">
-        <div class="flex items-center gap-2.5 min-w-0">
-          <img
-            :src="me.avatarImage"
-            :alt="me.name"
-            class="h-10 w-10 rounded-full object-cover border-2 shrink-0"
-            :style="{ borderColor: me.color }"
-          />
-          <p class="text-xs font-medium text-[var(--ink-secondary)] leading-snug">
-            記錄數值推進地圖，微習慣累積積分換互動卡
-          </p>
-        </div>
-
-        <button
-          type="button"
-          class="shrink-0 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold cursor-pointer border transition-colors"
-          :class="
-            me.isRechargingToday
-              ? 'bg-[var(--amber-soft)] text-[var(--amber)] border-[var(--amber)]/40'
-              : 'bg-[var(--bg-paper-soft)] text-[var(--ink-secondary)] border-[var(--border-strong)] hover:text-[var(--ink-primary)]'
-          "
-          @click="showRechargeModal = true"
-        >
-          <Coffee class="h-3.5 w-3.5" :stroke-width="2" />
-          <span>
-            {{
-              me.isRechargingToday
-                ? '今日充電中'
-                : `充電日 (${Math.max(0, me.weeklyRechargeQuota - me.rechargeUsedThisWeek)}/${me.weeklyRechargeQuota})`
-            }}
-          </span>
-        </button>
-      </div>
-
-      <!-- 今日充電狀態 -->
-      <div
-        v-if="me.isRechargingToday"
-        class="mb-4 rounded-2xl bg-[var(--amber-soft)] border border-[var(--amber)]/35 px-3.5 py-3 text-xs"
-      >
-        <div class="font-bold text-[var(--amber)]">今日已啟動充電日（營火保護中、不扣分）</div>
-        <div class="text-[var(--ink-secondary)] mt-0.5">{{ me.todayRechargeNote }}</div>
+      <div class="flex items-center gap-2.5 min-w-0">
+        <img
+          :src="me.avatarImage"
+          :alt="me.name"
+          class="h-10 w-10 rounded-full object-cover border-2 shrink-0"
+          :style="{ borderColor: me.color }"
+        />
+        <p class="text-xs font-medium text-[var(--ink-secondary)] leading-snug">
+          記錄數值推進地圖，微習慣累積積分換互動卡
+        </p>
       </div>
 
       <!-- 2 秒快記今日數值 -->
@@ -280,98 +249,7 @@
       </div>
     </div>
 
-    <!-- 快樂充電日防呆說明與確認彈窗 -->
-    <Teleport to="body">
-      <div
-        v-if="showRechargeModal"
-        class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-xs p-4"
-        @click.self="showRechargeModal = false"
-      >
-        <div class="atlas-card w-full max-w-md rounded-3xl p-6 relative">
-          <button
-            type="button"
-            class="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full bg-[var(--bg-paper-soft)] text-[var(--ink-secondary)] cursor-pointer"
-            @click="showRechargeModal = false"
-          >
-            <X class="h-4 w-4" />
-          </button>
-
-          <div class="flex items-center gap-3 mb-4">
-            <div class="flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--amber-soft)] text-[var(--amber)] border border-[var(--amber)]/35">
-              <Coffee class="h-5 w-5" :stroke-width="2" />
-            </div>
-            <div>
-              <h3 class="text-base font-black text-[var(--ink-primary)]">充電日規則</h3>
-              <p class="text-xs text-[var(--ink-secondary)]">偶爾想徹底休息或聚餐的日子，保護當日進度不中斷</p>
-            </div>
-          </div>
-
-          <div class="rounded-2xl bg-[var(--bg-paper-soft)] p-3.5 border border-[var(--border-warm)] space-y-2 text-xs text-[var(--ink-primary)] mb-4 leading-relaxed">
-            <div>
-              1. <b>每週額度 {{ me.weeklyRechargeQuota }} 次</b>（週一補滿、不累積），本週剩餘
-              <b class="text-[var(--terracotta)]">{{ Math.max(0, me.weeklyRechargeQuota - me.rechargeUsedThisWeek) }} 次</b>。
-            </div>
-            <div>2. 啟動後今日免打卡，自動維持雙人營火不中斷、不扣分。</div>
-            <div>3. 會將你的充電小記溫柔通知給對方。</div>
-          </div>
-
-          <div v-if="!me.isRechargingToday && me.rechargeUsedThisWeek < me.weeklyRechargeQuota">
-            <label class="block text-xs font-bold text-[var(--ink-secondary)] mb-1.5">
-              今天打算怎麼寵愛自己？（選填）
-            </label>
-            <div class="flex flex-wrap gap-1.5 mb-2">
-              <button
-                v-for="preset in rechargePresets"
-                :key="preset"
-                type="button"
-                class="rounded-full bg-[var(--bg-paper-soft)] px-2.5 py-1 text-[11px] font-bold text-[var(--ink-secondary)] cursor-pointer border border-[var(--border-warm)]"
-                @click="rechargeNote = preset"
-              >
-                {{ preset }}
-              </button>
-            </div>
-            <input
-              v-model="rechargeNote"
-              type="text"
-              placeholder="例如：跟朋友吃火鍋、睡到自然醒"
-              class="w-full rounded-xl bg-[var(--bg-paper-soft)] border border-[var(--border-strong)] px-3 py-2 text-xs text-[var(--ink-primary)] mb-4"
-            />
-
-            <div class="grid grid-cols-2 gap-2.5">
-              <button
-                type="button"
-                class="rounded-2xl bg-[var(--bg-paper-soft)] border border-[var(--border-strong)] py-2.5 text-xs font-bold text-[var(--ink-secondary)] cursor-pointer"
-                @click="showRechargeModal = false"
-              >
-                先不要
-              </button>
-              <button
-                type="button"
-                class="btn-tactile rounded-2xl bg-[var(--amber)] py-2.5 text-xs font-bold text-white cursor-pointer"
-                @click="confirmRecharge"
-              >
-                確認啟動充電日
-              </button>
-            </div>
-          </div>
-
-          <div v-else class="text-center">
-            <div class="text-xs font-bold text-[var(--ink-secondary)] mb-3">
-              {{ me.isRechargingToday ? '今日已啟動快樂充電日。' : '本週額度已用完，下週一自動補滿。' }}
-            </div>
-            <button
-              type="button"
-              class="w-full rounded-2xl bg-[var(--bg-paper-soft)] py-2.5 text-xs font-bold text-[var(--ink-primary)] cursor-pointer"
-              @click="showRechargeModal = false"
-            >
-              關閉
-            </button>
-          </div>
-        </div>
-      </div>
-    </Teleport>
-
-    <!-- 真心話／輕鬆大冒險 兌換彈窗（滿 5 點微習慣積分） -->
+    <!-- 真心話／輕鬆大冒險 兌換彈窗（滿 10 點微習慣積分） -->
     <Teleport to="body">
       <div
         v-if="showTruthOrDareModal"
@@ -466,7 +344,6 @@
 import { computed, ref, watch } from 'vue'
 import {
   Check,
-  Coffee,
   Droplets,
   Dumbbell,
   Footprints,
@@ -491,7 +368,7 @@ import {
   type MetricInputMode
 } from '~/utils/metricInputMode'
 
-const { me, partner, interactionCards, toggleHabit, activateRechargeDay, logMetric, redeemTruthOrDareCard, showToast } = useWishcraftStore()
+const { me, partner, interactionCards, toggleHabit, logMetric, redeemTruthOrDareCard, showToast } = useWishcraftStore()
 const myRedeemedCardCount = computed(
   () => interactionCards.value.filter(c => c.fromId === me.value.id).length
 )
@@ -571,10 +448,6 @@ watch(modeStorageKey, nextKey => {
   metricInput.value = me.value.currentValue
   deltaInput.value = ''
 })
-const showRechargeModal = ref(false)
-const rechargeNote = ref('')
-const rechargePresets = ['吃一頓喜歡的大餐', '徹底放空睡飽', '追劇喝熱茶']
-
 const showTruthOrDareModal = ref(false)
 const cardType = ref<'truth' | 'dare'>('truth')
 const cardPrompt = ref('')
@@ -644,12 +517,6 @@ function submitMetric() {
   if (inputMode.value === 'delta') {
     deltaInput.value = ''
   }
-}
-
-function confirmRecharge() {
-  activateRechargeDay(rechargeNote.value)
-  rechargeNote.value = ''
-  showRechargeModal.value = false
 }
 
 function resolveHabitIcon(title: string) {

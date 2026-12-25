@@ -308,16 +308,10 @@ begin
 end;
 $$;
 
--- Storage Bucket：存放自訂頭像與壓縮後挑戰照片（1GB 免費額度）
+-- Storage Bucket：存放自訂頭像與壓縮後挑戰照片（私有儲存桶，完整 RLS 見 migrations/20261226_private_media_bucket.sql）
 insert into storage.buckets (id, name, public)
-values ('wishcraft-media', 'wishcraft-media', true)
-on conflict (id) do nothing;
-
-create policy "wishcraft_media_public_read" on storage.objects
-  for select using (bucket_id = 'wishcraft-media');
-
-create policy "wishcraft_media_auth_upload" on storage.objects
-  for insert with check (bucket_id = 'wishcraft-media' and auth.uid() is not null);
+values ('wishcraft-media', 'wishcraft-media', false)
+on conflict (id) do update set public = false;
 
 -- 開啟 Realtime 即時同步
 alter publication supabase_realtime add table public.checkins;

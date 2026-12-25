@@ -2,6 +2,7 @@ import { ref } from 'vue'
 import type { RealtimeChannel, User } from '@supabase/supabase-js'
 import { useSupabaseClient } from '~/composables/useSupabaseClient'
 import { joinExistingSpace } from '~/utils/joinExistingSpace'
+import { STORAGE_MEDIA_BUCKET, extractPrivateMediaPath, toStorageRef } from '~/utils/mediaPath'
 import type { GoalType, StageMilestone } from '~/types/wishcraft'
 
 const authUser = ref<User | null>(null)
@@ -162,21 +163,63 @@ export function useSupabaseSync() {
     isCloudSynced.value = false
   }
 
-  async function uploadMediaToStorage(dataUrl: string, path: string): Promise<string> {
+  async function uploadMediaToStorage(
+    dataUrl: string,
+    path: string
+  ): Promise<{ ok: boolean; storageRef: string; displayUrl: string }> {
     if (!client || !authUser.value || !dataUrl.startsWith('data:')) {
-      return dataUrl
+      return { ok: false, storageRef: dataUrl, displayUrl: dataUrl }
     }
     try {
       const blob = dataUrlToBlob(dataUrl)
       const { error } = await client.storage
-        .from('wishcraft-media')
+        .from(STORAGE_MEDIA_BUCKET)
         .upload(path, blob, { upsert: true, contentType: blob.type })
-      if (error) return dataUrl
-      const { data } = client.storage.from('wishcraft-media').getPublicUrl(path)
-      return data.publicUrl ? `${data.publicUrl}?t=${Date.now()}` : dataUrl
+      if (error) return { ok: false, storageRef: dataUrl, displayUrl: dataUrl }
+      const storageRef = toStorageRef(path)
+      const { data: signed } = await client.storage
+        .from(STORAGE_MEDIA_BUCKET)
+        .createSignedUrl(path, 60 * 60 * 12)
+      return {
+        ok: true,
+        storageRef,
+        displayUrl: signed?.signedUrl || dataUrl
+      }
     } catch {
-      return dataUrl
+      return { ok: false, storageRef: dataUrl, displayUrl: dataUrl }
     }
+  }
+
+  async function resolveSignedMediaUrls(
+    rawValues: Array<string | undefined | null>
+  ): Promise<Map<string, string>> {
+    const result = new Map<string, string>()
+    if (!client || !authUser.value) return result
+
+    const uniquePaths = Array.from(
+      new Set(
+        rawValues
+          .map(v => extractPrivateMediaPath(v))
+          .filter((p): p is string => Boolean(p))
+      )
+    )
+    if (!uniquePaths.length) return result
+
+    try {
+      const { data, error } = await client.storage
+        .from(STORAGE_MEDIA_BUCKET)
+        .createSignedUrls(uniquePaths, 60 * 60 * 12)
+      if (!error && Array.isArray(data)) {
+        for (const item of data) {
+          if (item.path && item.signedUrl) {
+            result.set(item.path, item.signedUrl)
+          }
+        }
+      }
+    } catch {
+      // ignore batch error and fall back silently
+    }
+    return result
   }
 
   async function ensureSpaceAndSaveOnboarding(payload: {
@@ -216,12 +259,13 @@ export function useSupabaseSync() {
       spaceId = joined.spaceId
     }
 
-    // 若頭像是 data URL，自動上傳到 Supabase Storage
+    // 若頭像是 data URL，自動上傳到 Supabase 私有 Storage，資料庫存 storage:// 路徑
     let finalAvatar = payload.avatarImage
     if (finalAvatar.startsWith('data:')) {
-      finalAvatar = await uploadMediaToStorage(finalAvatar, `avatars/${uid}/avatar.webp`)
+      const uploaded = await uploadMediaToStorage(finalAvatar, `avatars/${uid}/avatar.webp`)
       requireSameUser()
-      if (finalAvatar.startsWith('data:')) throw new Error('無法上傳頭像，請稍後再試。')
+      if (!uploaded.ok) throw new Error('無法上傳頭像，請稍後再試。')
+      finalAvatar = uploaded.storageRef
     }
 
     // 否則透過原子 RPC 查詢現有進行中旅程，或建立一間新的雙人空間
@@ -443,6 +487,7 @@ export function useSupabaseSync() {
     updateUserPassword,
     signOut,
     uploadMediaToStorage,
+    resolveSignedMediaUrls,
     ensureSpaceAndSaveOnboarding,
     joinSpaceByCode,
     leaveCurrentSpace,
