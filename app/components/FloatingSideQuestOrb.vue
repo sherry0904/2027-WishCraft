@@ -60,7 +60,7 @@
           <div class="grid grid-cols-2 gap-2 mb-4">
             <button
               type="button"
-              class="inline-flex items-center justify-center gap-1.5 rounded-2xl py-2 text-xs font-bold border cursor-pointer transition-colors"
+              class="relative inline-flex items-center justify-center gap-1.5 rounded-2xl py-2 text-xs font-bold border cursor-pointer transition-colors"
               :class="
                 subTab === 'question'
                   ? 'bg-[var(--ink-primary)] text-[var(--bg-paper)] border-[var(--ink-primary)]'
@@ -70,10 +70,15 @@
             >
               <MessageCircle class="h-3.5 w-3.5" />
               <span>今日一題問答</span>
+              <span
+                v-if="partnerTodayAnswer && !myTodayAnswer"
+                class="inline-block h-2 w-2 rounded-full bg-[var(--terracotta)]"
+                aria-label="對方已作答"
+              />
             </button>
             <button
               type="button"
-              class="inline-flex items-center justify-center gap-1.5 rounded-2xl py-2 text-xs font-bold border cursor-pointer transition-colors"
+              class="relative inline-flex items-center justify-center gap-1.5 rounded-2xl py-2 text-xs font-bold border cursor-pointer transition-colors"
               :class="
                 subTab === 'challenge'
                   ? 'bg-[var(--ink-primary)] text-[var(--bg-paper)] border-[var(--ink-primary)]'
@@ -83,6 +88,11 @@
             >
               <Zap class="h-3.5 w-3.5" />
               <span>今日小挑戰</span>
+              <span
+                v-if="(partnerChallengeSubmission || partnerAcceptedChallenge) && !myChallengeSubmission"
+                class="inline-block h-2 w-2 rounded-full bg-[var(--terracotta)]"
+                aria-label="對方已參與"
+              />
             </button>
           </div>
 
@@ -147,7 +157,21 @@
             </p>
 
             <div v-if="!myChallengeSubmission" class="mt-3.5 space-y-3">
-              <div v-if="!hasAcceptedChallenge" class="space-y-1.5">
+              <div
+                v-if="partnerChallengeSubmission"
+                class="rounded-xl bg-[var(--amber-soft)] border border-[var(--amber)]/35 px-3 py-2 text-xs font-bold text-[var(--ink-primary)] flex items-center gap-2"
+              >
+                <Lock class="h-3.5 w-3.5 text-[var(--amber)] shrink-0" />
+                <span>{{ partner.name }} 已完成這題小挑戰，送出你的紀錄即可解鎖查看</span>
+              </div>
+              <div
+                v-else-if="partnerAcceptedChallenge"
+                class="rounded-xl bg-[var(--sage-soft)] border border-[var(--sage)]/35 px-3 py-2 text-xs font-bold text-[var(--sage)]"
+              >
+                {{ partner.name }} 已收藏這題小挑戰，邀請你一起完成！
+              </div>
+
+              <div v-if="!hasAcceptedChallenge && !partnerChallengeSubmission && !partnerAcceptedChallenge" class="space-y-1.5">
                 <button
                   type="button"
                   class="btn-tactile w-full rounded-xl bg-[var(--amber)] py-2.5 text-xs font-bold text-white cursor-pointer"
@@ -198,7 +222,7 @@
                   class="btn-tactile w-full rounded-xl bg-[var(--sage)] py-2.5 text-xs font-bold text-white cursor-pointer disabled:opacity-45"
                   @click="submitChallenge"
                 >
-                  送出挑戰紀錄
+                  {{ partnerChallengeSubmission ? `送出並解鎖 ${partner.name} 的挑戰紀錄` : '送出挑戰紀錄' }}
                 </button>
               </div>
             </div>
@@ -325,6 +349,7 @@ function onPointerDown(e: PointerEvent) {
 const myTodayAnswer = computed(() => todayQuestion.value.answers[activePlayerId.value])
 const partnerTodayAnswer = computed(() => todayQuestion.value.answers[partner.value.id])
 const hasAcceptedChallenge = computed(() => todayChallenge.value.acceptedBy.includes(activePlayerId.value))
+const partnerAcceptedChallenge = computed(() => todayChallenge.value.acceptedBy.includes(partner.value.id))
 const myChallengeSubmission = computed(() => todayChallenge.value.submissions[activePlayerId.value])
 const partnerChallengeSubmission = computed(() => todayChallenge.value.submissions[partner.value.id])
 const showOrbAttentionDot = computed(

@@ -35,7 +35,7 @@
 - 雲端寫入、Realtime 重新載入和本機狀態可能交錯，應在修改前確認失敗與競態情境。
 - 現有 `package.json` 未列出 test、lint 或 typecheck 腳本；開始程式修改時需依範圍選擇適當的驗證方式，不假設已有完整測試基礎。
 - 賽季剩餘天數、距啟程天數與到期狀態已改由響應式本地日期時鐘驅動（切回視窗或跨日自動刷新）；日期輸入已於 `app/utils/seasonDate.ts` 補上格式、有效日曆日、結束日晚於開始日與 730 天上限防呆。
-- 趨勢頁「7 日移動平均」已改為真正的 7 個日曆天時間窗（`app/utils/movingAverage.ts`，含當日往前 6 天，超過 7 天的舊紀錄不再稀釋當下平均），並補上單元測試 `tests/movingAverage.test.mjs`。
+- 趨勢頁（`JourneyTrendView.vue`）已改為直接呈現附 Y 軸刻度與漸層面積的真實每日數值折線圖（移除 7 日平滑均線，改顯示 `目前最新`／`目前累積` 與 `較前次 +/-Δ`），並將日常微習慣管理移至 `CampSettingsView.vue`「設定 → 我的目標」。`app/utils/movingAverage.ts` 與 `tests/movingAverage.test.mjs` 保留為純工具模組。
 - 目標進度採用 `metricLogs` 最後一筆，仰賴紀錄按日期排序；數值變化會連動解鎖或取消階段，重整、同步及多裝置情境仍建議於正式上線後持續觀察。
 - 推播 API（`server/api/push/subscribe.post.ts`、`server/api/notify/partner.post.ts`）已補上 Supabase JWT 身分驗證與同空間活躍旅伴授權檢查，並移除未使用的舊版 LINE webhook。
 

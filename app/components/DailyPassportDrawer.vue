@@ -223,7 +223,7 @@
       <div v-if="me.habits.length === 0" class="rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-paper-soft)]/70 px-4 py-5 text-center space-y-1.5">
         <div class="text-xs font-bold text-[var(--ink-primary)]">目前沒有設定日常微習慣</div>
         <p class="text-[11px] text-[var(--ink-secondary)] leading-relaxed">
-          你可以直接記錄上方今日進度，或隨時到「趨勢」分頁新增想培養的微習慣。
+          你可以直接記錄上方今日進度，或隨時到「設定 → 我的目標」新增想培養的微習慣。
         </p>
       </div>
 

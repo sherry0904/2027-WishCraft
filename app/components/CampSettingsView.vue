@@ -250,6 +250,66 @@
         <Save class="h-3.5 w-3.5" />
         <span>儲存 {{ adminForm.name }} 的目標設定</span>
       </button>
+
+      <!-- 管理我的日常微習慣（搬移自趨勢頁，與目標設定統一管理） -->
+      <section class="pt-5 border-t border-[var(--border-warm)] space-y-3">
+        <div>
+          <h3 class="text-sm font-black text-[var(--ink-primary)]">管理日常微習慣</h3>
+          <p class="text-[11px] text-[var(--ink-muted)] mt-0.5">
+            可直接點下方預設項目加入，或自行輸入微習慣（新增／移除會即時生效）
+          </p>
+        </div>
+
+        <div class="flex flex-wrap gap-1.5">
+          <button
+            v-for="preset in quickHabitPresets"
+            :key="preset.title"
+            type="button"
+            class="rounded-full bg-[var(--bg-paper-soft)] border border-[var(--border-warm)] px-2.5 py-1 text-[11px] font-medium text-[var(--ink-secondary)] hover:border-[var(--ink-primary)] hover:text-[var(--ink-primary)] cursor-pointer"
+            @click="addPresetHabit(preset)"
+          >
+            + {{ preset.title }}
+          </button>
+        </div>
+
+        <div class="flex gap-2">
+          <input
+            v-model="newHabitTitle"
+            type="text"
+            placeholder="新增微習慣（例如：睡前拉筋 5 分鐘）"
+            class="flex-1 min-w-[180px] rounded-xl bg-[var(--bg-paper-soft)] border border-[var(--border-warm)] px-3 py-2 text-xs text-[var(--ink-primary)]"
+            @keyup.enter="handleAddHabit"
+          />
+          <button
+            type="button"
+            class="btn-tactile shrink-0 rounded-xl bg-[var(--ink-primary)] px-3.5 py-2 text-xs font-bold text-[var(--bg-paper)] cursor-pointer"
+            @click="handleAddHabit"
+          >
+            新增
+          </button>
+        </div>
+
+        <div v-if="me.habits.length === 0" class="rounded-xl bg-[var(--bg-paper-soft)] px-3 py-3 text-center text-[11px] text-[var(--ink-muted)]">
+          目前沒有設定微習慣，可隨時點上方膠囊或輸入新增
+        </div>
+
+        <div v-else class="space-y-1.5">
+          <div
+            v-for="h in me.habits"
+            :key="h.id"
+            class="flex items-center justify-between rounded-xl bg-[var(--bg-paper-soft)] px-3 py-2 text-xs"
+          >
+            <span class="font-bold text-[var(--ink-primary)]">{{ h.title }}</span>
+            <button
+              type="button"
+              class="text-[11px] text-[var(--ink-muted)] hover:text-[var(--terracotta)] cursor-pointer"
+              @click="removeHabit(h.id)"
+            >
+              移除
+            </button>
+          </div>
+        </div>
+      </section>
     </div>
 
     <!-- ============ 分頁 3：配對、登入與測試工具 ============ -->
@@ -626,8 +686,42 @@ const {
   updateSpaceMeta,
   updateCurrentSeasonDates,
   previewStageCelebration,
-  reopenOnboarding
+  reopenOnboarding,
+  addHabit,
+  removeHabit
 } = useWishcraftStore()
+
+const newHabitTitle = ref('')
+const quickHabitPresets: { title: string; tier: 'core' | 'bonus' }[] = [
+  { title: '喝水 1800ml', tier: 'core' },
+  { title: '吃滿滿蔬菜', tier: 'core' },
+  { title: '飯後散步 10 分鐘', tier: 'core' },
+  { title: '12 點前睡覺', tier: 'core' },
+  { title: '睡前伸展 5 分鐘', tier: 'core' },
+  { title: '運動 25 分鐘', tier: 'bonus' },
+  { title: '閱讀 20 分鐘', tier: 'bonus' }
+]
+
+function addPresetHabit(preset: { title: string; tier: 'core' | 'bonus' }) {
+  if (me.value.habits.some(h => h.title === preset.title)) return
+  addHabit({
+    title: preset.title,
+    subtitle: '每日微習慣 · +1 互動積分',
+    icon: '',
+    tier: preset.tier
+  })
+}
+
+function handleAddHabit() {
+  if (!newHabitTitle.value.trim()) return
+  addHabit({
+    title: newHabitTitle.value,
+    subtitle: '每日微習慣 · +1 互動積分',
+    icon: '',
+    tier: 'core'
+  })
+  newHabitTitle.value = ''
+}
 
 const section = ref<'profile' | 'goals' | 'space'>('profile')
 const settingsTabs = [

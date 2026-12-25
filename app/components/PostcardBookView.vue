@@ -96,32 +96,52 @@
 
     <!-- 分頁 1：明信片與核銷券 -->
     <template v-if="albumTab === 'postcards'">
-      <div class="flex items-center gap-1.5 px-0.5 overflow-x-auto no-scrollbar">
-        <button
-          v-for="tab in filterTabs"
-          :key="tab.key"
-          type="button"
-          class="inline-flex items-center gap-1 shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-bold cursor-pointer transition-colors"
-          :class="
-            filter === tab.key
-              ? 'bg-[var(--ink-primary)] text-[var(--bg-paper)]'
-              : 'bg-[var(--bg-card)] text-[var(--ink-secondary)] border border-[var(--border-warm)]'
-          "
-          @click="filter = tab.key"
-        >
-          <span>{{ tab.label }}</span>
-          <span
-            v-if="tab.key === 'coupons' && pendingCouponAlertCount > 0"
-            class="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--terracotta)] px-1 text-[9px] font-black text-white"
+      <div class="flex items-center justify-between gap-2 px-0.5">
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+          <button
+            v-for="tab in filterTabs"
+            :key="tab.key"
+            type="button"
+            class="inline-flex items-center gap-1 shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-bold cursor-pointer transition-colors"
+            :class="
+              filter === tab.key
+                ? 'bg-[var(--ink-primary)] text-[var(--bg-paper)]'
+                : 'bg-[var(--bg-card)] text-[var(--ink-secondary)] border border-[var(--border-warm)]'
+            "
+            @click="filter = tab.key"
           >
-            {{ pendingCouponAlertCount }}
-          </span>
-        </button>
+            <span>{{ tab.label }}</span>
+            <span
+              v-if="tab.key === 'coupons' && pendingCouponAlertCount > 0"
+              class="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--terracotta)] px-1 text-[9px] font-black text-white"
+            >
+              {{ pendingCouponAlertCount }}
+            </span>
+          </button>
+        </div>
+
+        <select
+          v-if="postcardMonthOptions.length > 1"
+          v-model="postcardMonth"
+          aria-label="篩選明信片月份"
+          class="shrink-0 rounded-full bg-[var(--bg-card)] border border-[var(--border-strong)] px-2.5 py-1.5 text-[11px] font-bold text-[var(--ink-primary)] focus:outline-none focus:border-[var(--terracotta)] cursor-pointer"
+        >
+          <option value="all">全部月份</option>
+          <option v-for="m in postcardMonthOptions" :key="m.key" :value="m.key">
+            {{ m.label }} ({{ m.count }})
+          </option>
+        </select>
       </div>
 
       <div v-if="filteredPostcards.length === 0" class="atlas-card rounded-3xl p-8 text-center">
         <div class="text-sm font-bold text-[var(--ink-primary)]">
-          {{ filter === 'coupons' ? '目前還沒有附帶現實小券的明信片' : '信箱目前沒有明信片' }}
+          {{
+            postcardMonth !== 'all'
+              ? '這個月份沒有符合條件的明信片'
+              : filter === 'coupons'
+                ? '目前還沒有附帶現實小券的明信片'
+                : '信箱目前沒有明信片'
+          }}
         </div>
         <p class="text-xs text-[var(--ink-secondary)] mt-1">
           {{
@@ -134,7 +154,7 @@
 
       <div v-else class="space-y-4">
         <article
-          v-for="card in filteredPostcards"
+          v-for="card in visiblePostcards"
           :key="card.id"
           class="postcard-frame rounded-3xl p-5 transition-all overflow-hidden"
           :style="{ borderTopWidth: '5px', borderTopColor: getStationBorderColor(card.stationIndex) }"
@@ -278,6 +298,15 @@
             </div>
           </div>
         </article>
+
+        <button
+          v-if="visiblePostcards.length < filteredPostcards.length"
+          type="button"
+          class="w-full rounded-2xl bg-[var(--bg-paper-soft)] border border-[var(--border-strong)] py-2.5 text-xs font-bold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer transition-colors"
+          @click="visibleCount.postcards += PAGE_SIZE"
+        >
+          查看更多（還有 {{ filteredPostcards.length - visiblePostcards.length }} 筆）
+        </button>
       </div>
     </template>
 
@@ -345,6 +374,18 @@
           <p class="text-xs font-bold text-[var(--ink-primary)]">「{{ c.prompt }}」</p>
 
           <div v-if="!c.submissions[activePlayerId]" class="space-y-2">
+            <div
+              v-if="c.submissions[partner.id]"
+              class="text-[11px] font-bold text-[var(--sage)]"
+            >
+              {{ partner.name }} 已完成，送出你的紀錄即可解鎖查看
+            </div>
+            <div
+              v-else-if="c.acceptedBy.includes(partner.id)"
+              class="text-[11px] font-bold text-[var(--amber)]"
+            >
+              {{ partner.name }} 已收藏這題，邀請你一起完成
+            </div>
             <input
               v-model="pendingReplyMap[c.id]"
               type="text"
@@ -354,15 +395,30 @@
             <div class="flex items-center justify-between gap-2">
               <label class="inline-flex items-center gap-1 rounded-xl bg-[var(--bg-paper)] border border-[var(--border-strong)] px-3 py-1.5 text-[11px] font-bold text-[var(--ink-secondary)] cursor-pointer">
                 <Camera class="h-3.5 w-3.5" />
-                <span>附加照片</span>
+                <span>{{ pendingPhotoMap[c.id] ? '已附照片（可更換）' : '附加照片' }}</span>
                 <input type="file" accept="image/*" class="hidden" @change="onPickPendingPhoto(c.id, $event)" />
               </label>
               <button
                 type="button"
-                class="btn-tactile rounded-xl bg-[var(--sage)] px-3.5 py-1.5 text-xs font-bold text-white cursor-pointer"
+                :disabled="!(pendingReplyMap[c.id] || '').trim() && !pendingPhotoMap[c.id]"
+                class="btn-tactile rounded-xl bg-[var(--sage)] px-3.5 py-1.5 text-xs font-bold text-white cursor-pointer disabled:opacity-45"
                 @click="submitPendingChallenge(c.id)"
               >
                 完成挑戰
+              </button>
+            </div>
+            <div v-if="pendingPhotoMap[c.id]" class="relative inline-block">
+              <img
+                :src="pendingPhotoMap[c.id]"
+                alt="挑戰照片預覽"
+                class="max-h-40 rounded-xl object-cover border border-[var(--border-warm)]"
+              />
+              <button
+                type="button"
+                class="absolute top-1.5 right-1.5 rounded-full bg-black/65 px-2 py-0.5 text-[10px] font-bold text-white cursor-pointer"
+                @click="pendingPhotoMap[c.id] = ''"
+              >
+                移除
               </button>
             </div>
           </div>
@@ -374,79 +430,133 @@
       </section>
 
       <section class="space-y-3">
-        <h3 class="text-sm font-black text-[var(--ink-primary)]">雙方已完成的問答與挑戰</h3>
+        <div class="flex items-center justify-between gap-2">
+          <h3 class="text-sm font-black text-[var(--ink-primary)]">雙方已完成的問答與挑戰</h3>
+          <div
+            v-if="completedSideQuests.length > 0"
+            class="inline-flex items-center rounded-xl bg-[var(--bg-paper-soft)] p-0.5 border border-[var(--border-warm)] text-[11px] font-bold"
+          >
+            <button
+              v-for="opt in campfireFilterTabs"
+              :key="opt.key"
+              type="button"
+              class="rounded-lg px-2 py-0.5 transition-colors cursor-pointer"
+              :class="
+                campfireFilter === opt.key
+                  ? 'bg-[var(--ink-primary)] text-[var(--bg-paper)]'
+                  : 'text-[var(--ink-secondary)]'
+              "
+              @click="campfireFilter = opt.key"
+            >
+              {{ opt.label }}
+            </button>
+          </div>
+        </div>
 
         <div
-          v-if="completedQuestions.length === 0 && completedChallenges.length === 0"
+          v-if="filteredCompletedSideQuests.length === 0"
           class="text-xs text-[var(--ink-secondary)] text-center py-4"
         >
-          目前尚未有雙方完成的紀錄（未參與的題目會自動略過）。
+          {{
+            completedSideQuests.length === 0
+              ? '目前尚未有雙方完成的紀錄（未參與的題目會自動略過）。'
+              : '這個分類目前還沒有雙方完成的紀錄。'
+          }}
         </div>
 
-        <div
-          v-for="q in completedQuestions"
-          :key="q.id"
-          class="rounded-2xl bg-[var(--bg-paper-soft)] p-4 border border-[var(--border-warm)] space-y-2"
-        >
-          <div class="flex items-center justify-between text-[11px] text-[var(--ink-muted)] font-medium">
-            <span>雙人問答</span>
-            <span>出題 {{ q.date }}</span>
-          </div>
-          <div class="text-xs font-bold text-[var(--ink-primary)]">「{{ q.prompt }}」</div>
-          <div class="space-y-1.5 pt-1">
-            <div class="rounded-xl bg-[var(--bg-paper)] p-2.5 text-xs space-y-1">
-              <div class="flex items-center justify-between">
-                <span class="font-bold" :style="{ color: travelers.A.color }">{{ travelers.A.name }}</span>
-                <span v-if="q.answeredAt?.A" class="text-[10px] text-[var(--ink-muted)]">回覆 {{ q.answeredAt.A }}</span>
-              </div>
-              <div class="text-[var(--ink-primary)]">{{ q.answers.A }}</div>
+        <template v-for="entry in visibleCompletedSideQuests" :key="entry.id">
+          <div
+            v-if="entry.kind === 'question' && entry.question"
+            class="rounded-2xl bg-[var(--bg-paper-soft)] p-4 border border-[var(--border-warm)] space-y-2"
+          >
+            <div class="flex items-center justify-between text-[11px] text-[var(--ink-muted)] font-medium">
+              <span>雙人問答</span>
+              <span>出題 {{ entry.question.date }}</span>
             </div>
-            <div class="rounded-xl bg-[var(--bg-paper)] p-2.5 text-xs space-y-1">
-              <div class="flex items-center justify-between">
-                <span class="font-bold" :style="{ color: travelers.B.color }">{{ travelers.B.name }}</span>
-                <span v-if="q.answeredAt?.B" class="text-[10px] text-[var(--ink-muted)]">回覆 {{ q.answeredAt.B }}</span>
+            <div class="text-xs font-bold text-[var(--ink-primary)]">「{{ entry.question.prompt }}」</div>
+            <div class="space-y-1.5 pt-1">
+              <div class="rounded-xl bg-[var(--bg-paper)] p-2.5 text-xs space-y-1">
+                <div class="flex items-center justify-between">
+                  <span class="font-bold" :style="{ color: travelers.A.color }">{{ travelers.A.name }}</span>
+                  <span v-if="entry.question.answeredAt?.A" class="text-[10px] text-[var(--ink-muted)]">回覆 {{ entry.question.answeredAt.A }}</span>
+                </div>
+                <div class="text-[var(--ink-primary)]">{{ entry.question.answers.A }}</div>
               </div>
-              <div class="text-[var(--ink-primary)]">{{ q.answers.B }}</div>
+              <div class="rounded-xl bg-[var(--bg-paper)] p-2.5 text-xs space-y-1">
+                <div class="flex items-center justify-between">
+                  <span class="font-bold" :style="{ color: travelers.B.color }">{{ travelers.B.name }}</span>
+                  <span v-if="entry.question.answeredAt?.B" class="text-[10px] text-[var(--ink-muted)]">回覆 {{ entry.question.answeredAt.B }}</span>
+                </div>
+                <div class="text-[var(--ink-primary)]">{{ entry.question.answers.B }}</div>
+              </div>
             </div>
           </div>
-        </div>
 
-        <div
-          v-for="c in completedChallenges"
-          :key="c.id"
-          class="rounded-2xl bg-[var(--bg-paper-soft)] p-4 border border-[var(--border-warm)] space-y-2.5"
-        >
-          <div class="flex items-center justify-between text-[11px] text-[var(--ink-muted)] font-medium">
-            <span>雙人小挑戰</span>
-            <span>出題 {{ c.date }}</span>
-          </div>
-          <div class="text-xs font-bold text-[var(--ink-primary)]">「{{ c.prompt }}」</div>
-          <div class="grid grid-cols-2 gap-2">
-            <div v-for="pid in (['A', 'B'] as const)" :key="pid" class="rounded-xl bg-[var(--bg-paper)] p-2.5 space-y-1.5">
-              <div class="flex items-center justify-between">
-                <span class="text-[11px] font-bold" :style="{ color: travelers[pid].color }">{{ travelers[pid].name }}</span>
-                <span v-if="c.submissions[pid]?.doneAt" class="text-[9.5px] text-[var(--ink-muted)]">完成 {{ c.submissions[pid]?.doneAt }}</span>
+          <div
+            v-else-if="entry.kind === 'challenge' && entry.challenge"
+            class="rounded-2xl bg-[var(--bg-paper-soft)] p-4 border border-[var(--border-warm)] space-y-2.5"
+          >
+            <div class="flex items-center justify-between text-[11px] text-[var(--ink-muted)] font-medium">
+              <span>雙人小挑戰</span>
+              <span>出題 {{ entry.challenge.date }}</span>
+            </div>
+            <div class="text-xs font-bold text-[var(--ink-primary)]">「{{ entry.challenge.prompt }}」</div>
+            <div class="grid grid-cols-2 gap-2">
+              <div v-for="pid in (['A', 'B'] as const)" :key="pid" class="rounded-xl bg-[var(--bg-paper)] p-2.5 space-y-1.5">
+                <div class="flex items-center justify-between">
+                  <span class="text-[11px] font-bold" :style="{ color: travelers[pid].color }">{{ travelers[pid].name }}</span>
+                  <span v-if="entry.challenge.submissions[pid]?.doneAt" class="text-[9.5px] text-[var(--ink-muted)]">完成 {{ entry.challenge.submissions[pid]?.doneAt }}</span>
+                </div>
+                <img
+                  v-if="entry.challenge.submissions[pid]?.photoDataUrl"
+                  :src="entry.challenge.submissions[pid]?.photoDataUrl"
+                  alt="挑戰紀念照"
+                  loading="lazy"
+                  class="w-full h-28 rounded-lg object-cover"
+                />
+                <p class="text-[11px] text-[var(--ink-primary)]">{{ entry.challenge.submissions[pid]?.note }}</p>
               </div>
-              <img
-                v-if="c.submissions[pid]?.photoDataUrl"
-                :src="c.submissions[pid]?.photoDataUrl"
-                alt="挑戰紀念照"
-                class="w-full h-28 rounded-lg object-cover"
-              />
-              <p class="text-[11px] text-[var(--ink-primary)]">{{ c.submissions[pid]?.note }}</p>
             </div>
           </div>
-        </div>
+        </template>
+
+        <button
+          v-if="visibleCompletedSideQuests.length < filteredCompletedSideQuests.length"
+          type="button"
+          class="w-full rounded-2xl bg-[var(--bg-paper-soft)] border border-[var(--border-strong)] py-2.5 text-xs font-bold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer transition-colors"
+          @click="visibleCount.campfire += PAGE_SIZE"
+        >
+          查看更多（還有 {{ filteredCompletedSideQuests.length - visibleCompletedSideQuests.length }} 筆）
+        </button>
       </section>
     </template>
 
     <!-- 分頁 3：微習慣互動卡（真心話／輕鬆大冒險，直接回覆與永久收錄） -->
     <template v-else-if="albumTab === 'cards'">
+      <div v-if="interactionCards.length > 0" class="flex items-center gap-1.5 px-0.5">
+        <button
+          v-for="tab in cardFilterTabs"
+          :key="tab.key"
+          type="button"
+          class="shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-bold cursor-pointer transition-colors"
+          :class="
+            cardFilter === tab.key
+              ? 'bg-[var(--ink-primary)] text-[var(--bg-paper)]'
+              : 'bg-[var(--bg-card)] text-[var(--ink-secondary)] border border-[var(--border-warm)]'
+          "
+          @click="cardFilter = tab.key"
+        >
+          {{ tab.label }}
+        </button>
+      </div>
+
       <div
-        v-if="interactionCards.length === 0"
+        v-if="filteredInteractionCards.length === 0"
         class="rounded-3xl bg-[var(--bg-paper-soft)] p-7 text-center border border-dashed border-[var(--border-strong)] space-y-1.5"
       >
-        <div class="text-sm font-black text-[var(--ink-primary)]">還沒有真心話或大冒險紀錄</div>
+        <div class="text-sm font-black text-[var(--ink-primary)]">
+          {{ interactionCards.length === 0 ? '還沒有真心話或大冒險紀錄' : '這個分類目前還沒有互動卡紀錄' }}
+        </div>
         <p class="text-xs text-[var(--ink-secondary)] leading-relaxed">
           在「今日打卡」完成微習慣每項 +1 點，集滿 10 點就能換一張互動卡送給對方，對方的回覆與照片都會收錄在這裡！
         </p>
@@ -454,7 +564,7 @@
 
       <div v-else class="space-y-3">
         <article
-          v-for="card in interactionCards"
+          v-for="card in visibleInteractionCards"
           :key="card.id"
           class="atlas-card rounded-2xl p-4 space-y-3 border-l-4"
           :style="{ borderLeftColor: card.type === 'truth' ? '#d96b43' : '#4f8a6e' }"
@@ -551,6 +661,7 @@
               v-if="card.replyPhotoUrl"
               :src="card.replyPhotoUrl"
               alt="互動卡照片紀錄"
+              loading="lazy"
               class="max-h-52 rounded-xl object-cover border border-[var(--border-warm)]"
             />
             <div class="font-display text-[10px] text-[var(--ink-muted)] pt-1 border-t border-[var(--border-warm)]/60">
@@ -558,6 +669,15 @@
             </div>
           </div>
         </article>
+
+        <button
+          v-if="visibleInteractionCards.length < filteredInteractionCards.length"
+          type="button"
+          class="w-full rounded-2xl bg-[var(--bg-paper-soft)] border border-[var(--border-strong)] py-2.5 text-xs font-bold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer transition-colors"
+          @click="visibleCount.cards += PAGE_SIZE"
+        >
+          查看更多（還有 {{ filteredInteractionCards.length - visibleInteractionCards.length }} 筆）
+        </button>
       </div>
     </template>
 
@@ -615,13 +735,19 @@
         </div>
       </section>
 
-      <!-- 許願清單（未實現置頂，已實現收錄在下方） -->
+      <!-- 許願清單（未實現直接顯示，已圓夢折疊收納在下方） -->
       <div class="space-y-2.5">
         <div
-          v-for="wish in sortedWishPool"
+          v-if="activeWishes.length === 0"
+          class="rounded-2xl bg-[var(--bg-paper-soft)] border border-dashed border-[var(--border-strong)] px-4 py-6 text-center text-xs text-[var(--ink-secondary)]"
+        >
+          {{ fulfilledWishes.length > 0 ? '目前的心願都已圓夢！快丟進下一個想一起做的事吧' : '許願池目前空空的，丟進第一個想實現的小心願吧！' }}
+        </div>
+
+        <div
+          v-for="wish in visibleActiveWishes"
           :key="wish.id"
           class="atlas-card rounded-2xl p-4 space-y-2 transition-opacity"
-          :class="wish.fulfilled ? 'opacity-70' : ''"
         >
           <div class="flex items-start justify-between gap-2">
             <div class="flex items-start gap-2.5 min-w-0">
@@ -724,16 +850,114 @@
             </button>
           </div>
         </div>
+
+        <button
+          v-if="visibleActiveWishes.length < activeWishes.length"
+          type="button"
+          class="w-full rounded-2xl bg-[var(--bg-paper-soft)] border border-[var(--border-strong)] py-2.5 text-xs font-bold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer transition-colors"
+          @click="visibleCount.wishes += PAGE_SIZE"
+        >
+          查看更多心願（還有 {{ activeWishes.length - visibleActiveWishes.length }} 筆）
+        </button>
       </div>
+
+      <!-- 已圓夢的心願折疊區 -->
+      <section v-if="fulfilledWishes.length > 0" class="pt-2 space-y-2.5">
+        <button
+          type="button"
+          class="w-full flex items-center justify-between rounded-2xl bg-[var(--bg-paper-soft)] border border-[var(--border-warm)] px-4 py-3 text-xs font-bold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer transition-colors"
+          @click="showFulfilledWishes = !showFulfilledWishes"
+        >
+          <span class="inline-flex items-center gap-1.5">
+            <CheckCircle2 class="h-3.5 w-3.5 text-[var(--sage)]" />
+            <span>已圓夢的心願（{{ fulfilledWishes.length }}）</span>
+          </span>
+          <ChevronDown
+            class="h-4 w-4 transition-transform duration-200"
+            :class="showFulfilledWishes ? 'rotate-180' : ''"
+          />
+        </button>
+
+        <div v-if="showFulfilledWishes" class="space-y-2.5">
+          <div
+            v-for="wish in visibleFulfilledWishes"
+            :key="wish.id"
+            class="atlas-card rounded-2xl p-4 space-y-2 opacity-75"
+          >
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-start gap-2.5 min-w-0">
+                <img
+                  :src="travelers[wish.authorId].avatarImage"
+                  :alt="travelers[wish.authorId].name"
+                  class="h-7 w-7 rounded-full object-cover shrink-0 mt-0.5 border border-[var(--border-strong)]"
+                />
+                <div class="min-w-0">
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="text-xs font-black leading-snug line-through text-[var(--ink-muted)]">
+                      {{ wish.title }}
+                    </span>
+                    <span class="rounded-md bg-[var(--bg-paper-soft)] px-1.5 py-0.5 text-[9.5px] font-bold text-[var(--ink-secondary)]">
+                      {{ wish.scope === 'together' ? '一起做' : '個人' }}
+                    </span>
+                  </div>
+                  <p v-if="wish.note" class="text-[11px] text-[var(--ink-secondary)] mt-0.5">{{ wish.note }}</p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                class="shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold border cursor-pointer bg-[var(--sage)] text-white border-[var(--sage)]"
+                @click="toggleWishFulfilled(wish.id)"
+              >
+                已實現 · {{ wish.fulfilledAt }}
+              </button>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 pt-2 border-t border-[var(--border-warm)] text-[11px]">
+              <div class="flex items-center gap-2">
+                <span class="inline-flex items-center gap-1 rounded-full bg-[var(--sage-soft)] px-2.5 py-1 text-[11px] font-bold text-[var(--sage)]">
+                  <CheckCircle2 class="h-3 w-3" />
+                  <span>{{ wish.resonatedBy.length >= 2 ? '雙人共鳴 · 已圓夢' : '心願已圓夢' }}</span>
+                </span>
+                <span class="text-[10px] text-[var(--ink-muted)]">許願 {{ wish.createdAt }}</span>
+              </div>
+
+              <button
+                v-if="wish.authorId === activePlayerId"
+                type="button"
+                class="text-[10px] text-[var(--ink-muted)] hover:text-[var(--terracotta)] cursor-pointer"
+                @click="removeWish(wish.id)"
+              >
+                移除
+              </button>
+            </div>
+          </div>
+
+          <button
+            v-if="visibleFulfilledWishes.length < fulfilledWishes.length"
+            type="button"
+            class="w-full rounded-2xl bg-[var(--bg-paper-soft)] border border-[var(--border-strong)] py-2.5 text-xs font-bold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer transition-colors"
+            @click="visibleCount.fulfilledWishes += PAGE_SIZE"
+          >
+            查看更多已圓夢心願（還有 {{ fulfilledWishes.length - visibleFulfilledWishes.length }} 筆）
+          </button>
+        </div>
+      </section>
     </template>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
-import { Bell, Camera, Check, CheckCircle2, Clock, Flame, Heart, Mail, PenLine, Sparkles, Ticket } from 'lucide-vue-next'
+import { Bell, Camera, Check, CheckCircle2, ChevronDown, Clock, Flame, Heart, Mail, PenLine, Sparkles, Ticket } from 'lucide-vue-next'
 import { BIOME_STATIONS, useWishcraftStore } from '~/composables/useWishcraftStore'
 import { compressImageToWebP } from '~/utils/imageCompress'
+import {
+  buildMonthOptions,
+  extractYearMonth,
+  mergeCompletedSideQuests,
+  sortInteractionCards
+} from '~/utils/albumList'
 
 defineEmits<{ (e: 'openCompose'): void }>()
 
@@ -765,7 +989,8 @@ const {
   addWishToPool,
   toggleWishResonate,
   toggleWishFulfilled,
-  removeWish
+  removeWish,
+  showToast
 } = useWishcraftStore()
 
 const albumTab = ref<'postcards' | 'campfire' | 'cards' | 'wishes'>('postcards')
@@ -782,13 +1007,24 @@ onBeforeUnmount(() => {
     if (filter.value === 'coupons') markPendingCouponAlertsSeen()
   }
 })
+const PAGE_SIZE = 10
+const visibleCount = reactive({
+  postcards: PAGE_SIZE,
+  campfire: PAGE_SIZE,
+  cards: PAGE_SIZE,
+  wishes: PAGE_SIZE,
+  fulfilledWishes: PAGE_SIZE
+})
+
 const newWishTitle = ref('')
 const newWishNote = ref('')
 const newWishScope = ref<'together' | 'personal'>('together')
+const showFulfilledWishes = ref(false)
 
-const sortedWishPool = computed(() =>
-  [...wishPool.value].sort((a, b) => Number(a.fulfilled) - Number(b.fulfilled))
-)
+const activeWishes = computed(() => wishPool.value.filter(w => !w.fulfilled))
+const fulfilledWishes = computed(() => wishPool.value.filter(w => w.fulfilled))
+const visibleActiveWishes = computed(() => activeWishes.value.slice(0, visibleCount.wishes))
+const visibleFulfilledWishes = computed(() => fulfilledWishes.value.slice(0, visibleCount.fulfilledWishes))
 
 function submitNewWish() {
   if (!newWishTitle.value.trim()) return
@@ -801,10 +1037,15 @@ function submitNewWish() {
   newWishNote.value = ''
 }
 const filter = ref<'all' | 'inbox' | 'sent' | 'coupons'>('all')
+const postcardMonth = ref<string>('all')
 watch(filter, (_next, prev) => {
+  visibleCount.postcards = PAGE_SIZE
   if (prev === 'coupons') {
     markPendingCouponAlertsSeen()
   }
+})
+watch(postcardMonth, () => {
+  visibleCount.postcards = PAGE_SIZE
 })
 const filterTabs = [
   { key: 'all' as const, label: '全部' },
@@ -813,14 +1054,65 @@ const filterTabs = [
   { key: 'coupons' as const, label: '小券' }
 ]
 
+const postcardMonthOptions = computed(() =>
+  buildMonthOptions(regularPostcards.value.map(p => p.createdAt))
+)
+watch(postcardMonthOptions, options => {
+  if (postcardMonth.value !== 'all' && !options.some(o => o.key === postcardMonth.value)) {
+    postcardMonth.value = 'all'
+  }
+})
+
+const campfireFilter = ref<'all' | 'question' | 'challenge'>('all')
+const campfireFilterTabs = [
+  { key: 'all' as const, label: '全部' },
+  { key: 'question' as const, label: '問答' },
+  { key: 'challenge' as const, label: '挑戰' }
+]
+watch(campfireFilter, () => {
+  visibleCount.campfire = PAGE_SIZE
+})
+const completedSideQuests = computed(() =>
+  mergeCompletedSideQuests(completedQuestions.value, completedChallenges.value)
+)
+const filteredCompletedSideQuests = computed(() => {
+  if (campfireFilter.value === 'all') return completedSideQuests.value
+  return completedSideQuests.value.filter(entry => entry.kind === campfireFilter.value)
+})
+const visibleCompletedSideQuests = computed(() =>
+  filteredCompletedSideQuests.value.slice(0, visibleCount.campfire)
+)
+
+const cardFilter = ref<'all' | 'truth' | 'dare'>('all')
+const cardFilterTabs = [
+  { key: 'all' as const, label: '全部' },
+  { key: 'truth' as const, label: '真心話' },
+  { key: 'dare' as const, label: '大冒險' }
+]
+watch(cardFilter, () => {
+  visibleCount.cards = PAGE_SIZE
+})
+const filteredInteractionCards = computed(() => {
+  const sorted = sortInteractionCards(interactionCards.value, activePlayerId.value)
+  if (cardFilter.value === 'all') return sorted
+  return sorted.filter(c => c.type === cardFilter.value)
+})
+const visibleInteractionCards = computed(() =>
+  filteredInteractionCards.value.slice(0, visibleCount.cards)
+)
+
 const pendingReplyMap = reactive<Record<string, string>>({})
 const pendingPhotoMap = reactive<Record<string, string>>({})
 
 const filteredPostcards = computed(() => {
-  if (filter.value === 'inbox') return regularPostcards.value.filter(p => p.toId === activePlayerId.value)
-  if (filter.value === 'sent') return regularPostcards.value.filter(p => p.fromId === activePlayerId.value)
+  let list = regularPostcards.value
+  if (postcardMonth.value !== 'all') {
+    list = list.filter(p => extractYearMonth(p.createdAt) === postcardMonth.value)
+  }
+  if (filter.value === 'inbox') return list.filter(p => p.toId === activePlayerId.value)
+  if (filter.value === 'sent') return list.filter(p => p.fromId === activePlayerId.value)
   if (filter.value === 'coupons') {
-    const withCoupons = regularPostcards.value.filter(p => Boolean(p.couponTitle))
+    const withCoupons = list.filter(p => Boolean(p.couponTitle))
     const rank = (p: (typeof withCoupons)[number]) => {
       if (p.fromId === activePlayerId.value && p.couponStatus === 'requested') return 0
       if (p.toId === activePlayerId.value && p.couponStatus === 'fulfilled') return 1
@@ -829,8 +1121,11 @@ const filteredPostcards = computed(() => {
     }
     return [...withCoupons].sort((a, b) => rank(a) - rank(b))
   }
-  return regularPostcards.value
+  return list
 })
+const visiblePostcards = computed(() =>
+  filteredPostcards.value.slice(0, visibleCount.postcards)
+)
 
 function getStationBorderColor(stationIndex: number) {
   return BIOME_STATIONS[stationIndex]?.borderAccent || '#d96b43'
@@ -849,8 +1144,11 @@ async function onPickPendingPhoto(id: string, event: Event) {
   if (!file) return
   try {
     pendingPhotoMap[id] = await compressImageToWebP(file)
-  } catch {
-    // ignore
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : '照片讀取失敗'
+    showToast(`${msg}，請改選 JPG / PNG / WebP 格式照片`)
+  } finally {
+    input.value = ''
   }
 }
 
