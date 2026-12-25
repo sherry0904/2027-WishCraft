@@ -184,7 +184,7 @@ export function useSupabaseSync() {
       const storageRef = toStorageRef(path)
       const { data: signed } = await client.storage
         .from(STORAGE_MEDIA_BUCKET)
-        .createSignedUrl(path, 60 * 60 * 12)
+        .createSignedUrl(path, 60 * 60)
       return {
         ok: true,
         storageRef,
@@ -213,7 +213,7 @@ export function useSupabaseSync() {
     try {
       const { data, error } = await client.storage
         .from(STORAGE_MEDIA_BUCKET)
-        .createSignedUrls(uniquePaths, 60 * 60 * 12)
+        .createSignedUrls(uniquePaths, 60 * 60)
       if (!error && Array.isArray(data)) {
         for (const item of data) {
           if (item.path && item.signedUrl) {

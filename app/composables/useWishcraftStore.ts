@@ -872,7 +872,7 @@ export function useWishcraftStore() {
       savedChallenges.value = mappedC.filter(c => c.date !== todayStr)
     }
 
-    // 批次將私有 Storage 路徑（含舊版 public URL）換成 12 小時限時 Signed URL 供畫面顯示
+    // 批次將私有 Storage 路徑（含舊版 public URL）換成 1 小時限時 Signed URL 供畫面顯示
     const mediaRawCandidates: Array<string | undefined | null> = [
       travelers.value.A.avatarImage,
       travelers.value.B.avatarImage
