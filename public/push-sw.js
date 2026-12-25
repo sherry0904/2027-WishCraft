@@ -10,8 +10,8 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification(data.title, {
       body: data.body,
-      icon: '/images/avatar-a.jpg',
-      badge: '/images/avatar-a.jpg',
+      icon: '/pwa-192x192.png',
+      badge: '/pwa-192x192.png',
       data: { url: data.url || '/' }
     })
   )
