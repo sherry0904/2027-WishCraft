@@ -397,46 +397,63 @@
         </div>
 
         <!-- 即時 PWA Web Push 推播開關（完全免費無上限） -->
-        <button
-          type="button"
-          class="mb-2.5 w-full inline-flex items-center justify-center gap-1.5 rounded-2xl py-2.5 px-3 text-xs font-bold border cursor-pointer transition-colors"
-          :class="
-            isSubscribed
-              ? 'bg-[var(--sage-soft)] border-[var(--sage)]/40 text-[var(--sage)]'
-              : 'bg-[var(--bg-paper)] border-[var(--border-strong)] text-[var(--ink-primary)]'
-          "
-          @click="handleEnablePush"
-        >
-          <Bell class="h-3.5 w-3.5" />
-          <span>{{ isSubscribed ? '已開啟即時推播通知（PWA Web Push）' : '開啟即時推播通知（旅伴互動即時通知）' }}</span>
-        </button>
-
-        <!-- 獨立開關：每日 21:00 溫柔打卡提醒 -->
-        <div class="mb-3 flex items-center justify-between gap-3 rounded-2xl bg-[var(--bg-paper-soft)] border border-[var(--border-warm)] px-3.5 py-2.5">
-          <div class="min-w-0">
-            <div class="text-xs font-bold text-[var(--ink-primary)]">每日 21:00 溫柔打卡提醒</div>
-            <div class="text-[11px] text-[var(--ink-muted)] mt-0.5 leading-snug">
-              {{
-                isSubscribed
-                  ? '今天還沒記進度或勾微習慣時，晚上 9 點提醒一下'
-                  : '需先開啟上方即時推播通知才能收到'
-              }}
+        <!-- 手機推播通知設定（兩個獨立開關） -->
+        <div class="mb-3 rounded-2xl bg-[var(--bg-paper-soft)] border border-[var(--border-warm)] divide-y divide-[var(--border-warm)] overflow-hidden">
+          <!-- 開關 1：即時旅伴互動推播 -->
+          <div class="flex items-center justify-between gap-3 px-3.5 py-3">
+            <div class="flex items-start gap-2 min-w-0">
+              <Bell class="h-3.5 w-3.5 mt-0.5 shrink-0" :class="isSubscribed ? 'text-[var(--sage)]' : 'text-[var(--ink-secondary)]'" />
+              <div class="min-w-0">
+                <div class="text-xs font-bold text-[var(--ink-primary)]">即時推播通知</div>
+                <div class="text-[11px] text-[var(--ink-muted)] mt-0.5 leading-snug">
+                  旅伴寄明信片、回應問答或送互動卡時即時通知
+                </div>
+              </div>
             </div>
+            <button
+              type="button"
+              role="switch"
+              :aria-checked="isSubscribed"
+              :disabled="isSubscribing"
+              aria-label="切換即時推播通知"
+              class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer disabled:opacity-50"
+              :class="isSubscribed ? 'bg-[var(--sage)]' : 'bg-[var(--border-strong)]'"
+              @click="handleTogglePush"
+            >
+              <span
+                class="inline-block h-4.5 w-4.5 rounded-full bg-white shadow-xs transition-transform"
+                :class="isSubscribed ? 'translate-x-5.5' : 'translate-x-1'"
+              />
+            </button>
           </div>
-          <button
-            type="button"
-            role="switch"
-            :aria-checked="dailyReminderEnabled"
-            aria-label="切換每日 21:00 溫柔打卡提醒"
-            class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer"
-            :class="dailyReminderEnabled ? 'bg-[var(--sage)]' : 'bg-[var(--border-strong)]'"
-            @click="handleToggleDailyReminder"
-          >
-            <span
-              class="inline-block h-4.5 w-4.5 rounded-full bg-white shadow-xs transition-transform"
-              :class="dailyReminderEnabled ? 'translate-x-5.5' : 'translate-x-1'"
-            />
-          </button>
+
+          <!-- 開關 2：每日 21:00 溫柔打卡提醒 -->
+          <div class="flex items-center justify-between gap-3 px-3.5 py-3">
+            <div class="min-w-0 pl-5.5">
+              <div class="text-xs font-bold text-[var(--ink-primary)]">每日 21:00 溫柔打卡提醒</div>
+              <div class="text-[11px] text-[var(--ink-muted)] mt-0.5 leading-snug">
+                {{
+                  isSubscribed
+                    ? '今天還沒記進度或勾微習慣時，晚上 9 點提醒一下'
+                    : '需先開啟上方即時推播通知才能收到'
+                }}
+              </div>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              :aria-checked="dailyReminderEnabled && isSubscribed"
+              aria-label="切換每日 21:00 溫柔打卡提醒"
+              class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer"
+              :class="dailyReminderEnabled && isSubscribed ? 'bg-[var(--sage)]' : 'bg-[var(--border-strong)]'"
+              @click="handleToggleDailyReminder"
+            >
+              <span
+                class="inline-block h-4.5 w-4.5 rounded-full bg-white shadow-xs transition-transform"
+                :class="dailyReminderEnabled && isSubscribed ? 'translate-x-5.5' : 'translate-x-1'"
+              />
+            </button>
+          </div>
         </div>
 
         <div class="grid gap-2" :class="authUser ? 'grid-cols-1' : 'grid-cols-2'">
@@ -679,7 +696,7 @@ import { compressImageToWebP } from '~/utils/imageCompress'
 import type { GoalType, StageMilestone } from '~/types/wishcraft'
 
 const { isConfigured, authUser, bypassAuthForDemo, currentSpaceId, partnerStatus, signOut } = useSupabaseSync()
-const { isSubscribed, enablePush } = useWebPush()
+const { isSubscribed, isSubscribing, enablePush, disablePush } = useWebPush()
 const joinCodeInput = ref('')
 const pendingLifecycleAction = ref<null | 'leave' | 'archive'>(null)
 const lifecycleBusy = ref(false)
@@ -890,13 +907,18 @@ async function confirmLifecycleAction() {
 async function handleToggleDailyReminder() {
   const next = !dailyReminderEnabled.value
   if (next && !isSubscribed.value) {
-    showToast('請先點擊上方「開啟即時推播通知」授權手機通知喔！')
+    showToast('請先開啟上方「即時推播通知」授權手機通知喔！')
     return
   }
   await setDailyReminderEnabled(next)
 }
 
-async function handleEnablePush() {
+async function handleTogglePush() {
+  if (isSubscribed.value) {
+    const res = await disablePush()
+    showToast(res.message)
+    return
+  }
   const uid = authUser.value?.id || 'local-demo-user'
   const res = await enablePush(uid)
   showToast(res.message)

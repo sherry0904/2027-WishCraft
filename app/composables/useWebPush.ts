@@ -58,7 +58,7 @@ export function useWebPush() {
 
       const json = sub.toJSON()
       if (json.endpoint && json.keys?.p256dh && json.keys?.auth) {
-        const supabase = useSupabaseClient()
+        const { client: supabase } = useSupabaseClient()
         const { data: sessionData } = supabase ? await supabase.auth.getSession() : { data: { session: null } }
         const accessToken = sessionData.session?.access_token
         if (!accessToken) {
@@ -86,10 +86,39 @@ export function useWebPush() {
     }
   }
 
+  async function disablePush(): Promise<{ ok: boolean; message: string }> {
+    if (!import.meta.client || !isSupported.value) {
+      isSubscribed.value = false
+      return { ok: true, message: '已關閉即時推播通知' }
+    }
+    isSubscribing.value = true
+    try {
+      const reg = await navigator.serviceWorker.getRegistration('/push-sw.js')
+      const sub = reg ? await reg.pushManager.getSubscription() : null
+      const endpoint = sub?.endpoint || ''
+      if (sub) {
+        await sub.unsubscribe()
+      }
+      if (endpoint) {
+        const { client: supabase } = useSupabaseClient()
+        if (supabase) {
+          await supabase.from('push_subscriptions').delete().eq('endpoint', endpoint)
+        }
+      }
+      isSubscribed.value = false
+      return { ok: true, message: '已關閉即時推播通知' }
+    } catch (err: any) {
+      return { ok: false, message: err?.message || '關閉推播失敗' }
+    } finally {
+      isSubscribing.value = false
+    }
+  }
+
   return {
     isSupported,
     isSubscribed,
     isSubscribing,
-    enablePush
+    enablePush,
+    disablePush
   }
 }
