@@ -57,18 +57,45 @@ export function useSupabaseSync() {
 
     if (!authListenerBound) {
       authListenerBound = true
-      client.auth.onAuthStateChange(async (event, session) => {
+      let hydrationSeq = 0
+      client.auth.onAuthStateChange((event, session) => {
         if (event === 'PASSWORD_RECOVERY') {
           isPasswordRecovery.value = true
         }
-        setAuthUser(session?.user ?? null)
-        if (authUser.value && onSignedIn) {
-          await onSignedIn(authUser.value)
-        } else if (!authUser.value) {
+        const previousUserId = authUser.value?.id ?? null
+        const nextUser = session?.user ?? null
+        const userChanged = previousUserId !== (nextUser?.id ?? null)
+        setAuthUser(nextUser)
+
+        if (nextUser && onSignedIn) {
+          // initAuth 已處理初始會話；同帳號背景換發 token 不重跑阻塞載入
+          if (!userChanged && (event === 'INITIAL_SESSION' || event === 'TOKEN_REFRESHED')) {
+            return
+          }
+          const needsBlockingHydration = userChanged || !isCloudSynced.value
+          const seq = ++hydrationSeq
+          if (needsBlockingHydration) {
+            authLoading.value = true
+          }
+          // 必須脫離 onAuthStateChange 回呼再查詢 Supabase，避免 supabase-js v2 auth lock 死鎖
+          setTimeout(async () => {
+            try {
+              if (authUser.value?.id === nextUser.id) {
+                await onSignedIn(nextUser)
+              }
+            } finally {
+              if (needsBlockingHydration && seq === hydrationSeq) {
+                authLoading.value = false
+              }
+            }
+          }, 0)
+        } else if (!nextUser) {
+          hydrationSeq++
           currentSpaceId.value = null
           partnerUserId.value = null
           partnerStatus.value = 'none'
           isCloudSynced.value = false
+          authLoading.value = false
           if (realtimeChannel) {
             client.removeChannel(realtimeChannel)
             realtimeChannel = null

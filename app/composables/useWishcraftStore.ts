@@ -1582,7 +1582,7 @@ export function useWishcraftStore() {
   }
 
   function logMetric(value: number, customDate?: string) {
-    if (!Number.isFinite(value) || value <= 0) return
+    if (!Number.isFinite(value) || value < 0) return
     const t = me.value
     const targetDate = customDate || getRecentDate(0)
     const existing = t.metricLogs.find(m => m.date === targetDate)
@@ -2342,7 +2342,8 @@ export function useWishcraftStore() {
 
   const isSeasonExpired = computed(() => {
     const today = currentLocalDate.value
-    return Boolean(space.value.seasonEndDate && today >= space.value.seasonEndDate)
+    // 結束日當天仍屬最後衝刺日，過了結束日（隔天）才算到期並跳出結算提醒
+    return Boolean(space.value.seasonEndDate && today > space.value.seasonEndDate)
   })
 
   const shouldShowSeasonSettlement = computed(() => {

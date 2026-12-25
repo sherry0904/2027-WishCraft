@@ -39,7 +39,15 @@
             進行中 · 第 {{ space.seasonNumber }} 季
           </span>
           <span class="font-display text-xs font-bold text-[var(--terracotta)]">
-            {{ seasonDaysUntilStart > 0 ? `距啟程還有 ${seasonDaysUntilStart} 天` : seasonDaysRemaining > 0 ? `剩 ${seasonDaysRemaining} 天` : '已抵達結算日' }}
+            {{
+              seasonDaysUntilStart > 0
+                ? `距啟程還有 ${seasonDaysUntilStart} 天`
+                : seasonDaysRemaining > 0
+                  ? `剩 ${seasonDaysRemaining} 天`
+                  : isSeasonExpired
+                    ? '已抵達結算日'
+                    : '最後 1 天（今日截止）'
+            }}
           </span>
         </div>
 
@@ -447,6 +455,7 @@ const {
   seasonHistory,
   seasonDaysUntilStart,
   seasonDaysRemaining,
+  isSeasonExpired,
   availableRecapYears,
   getAnnualRecapForYear,
   me,

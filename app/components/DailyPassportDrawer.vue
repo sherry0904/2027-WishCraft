@@ -47,46 +47,126 @@
       <!-- 2 秒快記今日數值 -->
       <div
         v-if="me.goalType !== 'milestone_only'"
-        class="mb-4 rounded-2xl bg-[var(--bg-paper-soft)] p-3 border border-[var(--border-warm)]"
+        class="mb-4 rounded-2xl bg-[var(--bg-paper-soft)] p-3 border border-[var(--border-warm)] space-y-2.5"
       >
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--ink-secondary)]">
             <Scale v-if="me.goalType === 'weight_loss'" class="h-3.5 w-3.5" :stroke-width="2" />
             <Target v-else class="h-3.5 w-3.5" :stroke-width="2" />
-            <span>今日{{ me.goalType === 'weight_loss' ? '體重' : '進度' }}</span>
+            <span>{{ metricCardLabel }}</span>
           </div>
+
+          <!-- 切換輸入模式：記住個人常用模式 -->
+          <div
+            class="inline-flex items-center rounded-xl bg-[var(--bg-paper)] p-0.5 border border-[var(--border-warm)] text-[11px] font-bold"
+            role="group"
+            aria-label="數值記錄方式"
+          >
+            <button
+              type="button"
+              class="rounded-lg px-2 py-1 transition-colors cursor-pointer"
+              :class="
+                inputMode === primaryModeOption.value
+                  ? 'bg-[var(--sage)] text-white shadow-xs'
+                  : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+              "
+              @click="setInputMode(primaryModeOption.value)"
+            >
+              {{ primaryModeOption.label }}
+            </button>
+            <button
+              type="button"
+              class="rounded-lg px-2 py-1 transition-colors cursor-pointer"
+              :class="
+                inputMode === secondaryModeOption.value
+                  ? 'bg-[var(--sage)] text-white shadow-xs'
+                  : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+              "
+              @click="setInputMode(secondaryModeOption.value)"
+            >
+              {{ secondaryModeOption.label }}
+            </button>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-1.5">
             <button
               type="button"
               class="flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--bg-paper)] border border-[var(--border-warm)] cursor-pointer"
+              :aria-label="inputMode === 'delta' ? '減少調整量' : '減少數值'"
               @click="adjustMetric(-stepSize)"
             >
               <Minus class="h-3.5 w-3.5" />
             </button>
-            <input
-              v-model.number="metricInput"
-              type="number"
-              :step="stepSize"
-              class="w-20 rounded-xl bg-[var(--bg-paper)] border border-[var(--border-strong)] px-2 py-1 text-center font-display text-sm font-bold text-[var(--ink-primary)] focus:outline-none"
-            />
+            <div class="relative flex items-center">
+              <span
+                v-if="inputMode === 'delta'"
+                class="pointer-events-none absolute left-2.5 font-display text-sm font-black"
+                :class="me.goalType === 'weight_loss' ? 'text-[var(--terracotta)]' : 'text-[var(--sage)]'"
+              >
+                {{ me.goalType === 'weight_loss' ? '−' : '+' }}
+              </span>
+              <input
+                v-if="inputMode === 'delta'"
+                v-model="deltaInput"
+                type="number"
+                min="0"
+                :step="stepSize"
+                inputmode="decimal"
+                placeholder="0"
+                class="w-24 rounded-xl bg-[var(--bg-paper)] border border-[var(--border-strong)] pl-6 pr-2 py-1 text-center font-display text-sm font-bold text-[var(--ink-primary)] focus:outline-none focus:border-[var(--sage)]"
+                @keyup.enter="submitMetric"
+              />
+              <input
+                v-else
+                v-model.number="metricInput"
+                type="number"
+                min="0"
+                :step="stepSize"
+                inputmode="decimal"
+                class="w-24 rounded-xl bg-[var(--bg-paper)] border border-[var(--border-strong)] px-2 py-1 text-center font-display text-sm font-bold text-[var(--ink-primary)] focus:outline-none focus:border-[var(--sage)]"
+                @keyup.enter="submitMetric"
+              />
+            </div>
             <span class="text-xs font-bold text-[var(--ink-muted)]">{{ me.unit }}</span>
             <button
               type="button"
               class="flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--bg-paper)] border border-[var(--border-warm)] cursor-pointer"
+              :aria-label="inputMode === 'delta' ? '增加調整量' : '增加數值'"
               @click="adjustMetric(stepSize)"
             >
               <Plus class="h-3.5 w-3.5" />
             </button>
-            <button
-              type="button"
-              class="btn-tactile ml-1 shrink-0 whitespace-nowrap rounded-xl bg-[var(--sage)] px-3 py-1.5 text-xs font-bold text-white cursor-pointer"
-              @click="submitMetric"
-            >
-              記錄
-            </button>
           </div>
+          <button
+            type="button"
+            :disabled="!submissionPreview.valid"
+            class="btn-tactile shrink-0 whitespace-nowrap rounded-xl bg-[var(--sage)] px-3.5 py-1.5 text-xs font-bold text-white cursor-pointer disabled:opacity-45"
+            @click="submitMetric"
+          >
+            記錄
+          </button>
         </div>
-        <div class="mt-2 pt-2 border-t border-[var(--border-warm)] flex items-center justify-between gap-2 text-[11px]">
+
+        <!-- 增量／減量模式即時預覽 -->
+        <div
+          v-if="inputMode === 'delta'"
+          class="flex items-center justify-between gap-2 rounded-xl bg-[var(--bg-paper)]/80 px-2.5 py-1.5 text-[11px] text-[var(--ink-secondary)]"
+        >
+          <template v-if="submissionPreview.valid">
+            <span>
+              目前 <b class="font-display text-[var(--ink-primary)]">{{ me.currentValue }} {{ me.unit }}</b>
+              → 記錄後
+              <b class="font-display text-[var(--sage)]">{{ submissionPreview.nextValue }} {{ me.unit }}</b>
+            </span>
+          </template>
+          <span v-else>
+            目前 <b class="font-display text-[var(--ink-primary)]">{{ me.currentValue }} {{ me.unit }}</b>，輸入本次{{ me.goalType === 'weight_loss' ? '減少' : '新增' }}量（同日多次記錄會自動{{ me.goalType === 'weight_loss' ? '扣減' : '累加' }}）
+          </span>
+        </div>
+
+        <div class="pt-2 border-t border-[var(--border-warm)] flex items-center justify-between gap-2 text-[11px]">
           <template v-if="nextStageInfo">
             <span class="text-[var(--ink-secondary)] truncate">
               下一站：<b class="text-[var(--ink-primary)]">第 {{ nextStageInfo.index }} 站 · {{ nextStageInfo.title }}</b>（目標 {{ nextStageInfo.targetValue }} {{ me.unit }}）
@@ -191,8 +271,10 @@
             </div>
             <div
               v-else
-              class="flex h-8 w-8 items-center justify-center rounded-full border border-dashed border-[var(--border-strong)] text-[var(--ink-muted)]"
-            />
+              class="flex h-8 w-8 items-center justify-center rounded-full border border-dashed border-[var(--border-strong)] text-[var(--ink-muted)] transition-colors group-hover:border-[var(--sage)]/60"
+            >
+              <Check class="h-4 w-4 opacity-35" :stroke-width="2.2" />
+            </div>
           </div>
         </button>
       </div>
@@ -401,6 +483,13 @@ import {
 import { DARE_CARDS, TRUTH_CARDS } from '~/data/truthOrDareCards'
 import { useSupabaseSync } from '~/composables/useSupabaseSync'
 import { useWishcraftStore } from '~/composables/useWishcraftStore'
+import {
+  buildMetricInputModeStorageKey,
+  computeMetricSubmission,
+  resolveMetricInputMode,
+  roundMetricValue,
+  type MetricInputMode
+} from '~/utils/metricInputMode'
 
 const { me, partner, interactionCards, toggleHabit, activateRechargeDay, logMetric, redeemTruthOrDareCard, showToast } = useWishcraftStore()
 const myRedeemedCardCount = computed(
@@ -418,10 +507,70 @@ const nextStageInfo = computed(() => {
     remaining
   }
 })
-const { authUser, partnerUserId } = useSupabaseSync()
+const { authUser, partnerUserId, currentSpaceId } = useSupabaseSync()
 const isWaitingForPartner = computed(() => Boolean(authUser.value && !partnerUserId.value))
 
+const metricCardLabel = computed(() => {
+  if (me.value.goalType !== 'weight_loss') return '今日進度'
+  const u = (me.value.unit || '').trim().toLowerCase()
+  return u === 'kg' || u === '公斤' ? '今日體重' : '今日數值'
+})
+
+const primaryModeOption = computed<{ value: MetricInputMode; label: string }>(() =>
+  me.value.goalType === 'weight_loss'
+    ? { value: 'total', label: '填目前數值' }
+    : { value: 'delta', label: '本次新增 (+)' }
+)
+
+const secondaryModeOption = computed<{ value: MetricInputMode; label: string }>(() =>
+  me.value.goalType === 'weight_loss'
+    ? { value: 'delta', label: '本次減少 (−)' }
+    : { value: 'total', label: '填目前總數' }
+)
+
+const modeStorageKey = computed(() =>
+  buildMetricInputModeStorageKey({
+    spaceId: currentSpaceId.value,
+    userId: authUser.value?.id,
+    travelerId: me.value.id,
+    goalType: me.value.goalType
+  })
+)
+
+function readSavedInputMode(key: string): MetricInputMode {
+  if (typeof window === 'undefined') {
+    return resolveMetricInputMode(me.value.goalType, null)
+  }
+  try {
+    return resolveMetricInputMode(me.value.goalType, window.localStorage.getItem(key))
+  } catch {
+    return resolveMetricInputMode(me.value.goalType, null)
+  }
+}
+
+const inputMode = ref<MetricInputMode>(readSavedInputMode(modeStorageKey.value))
 const metricInput = ref(me.value.currentValue)
+const deltaInput = ref<string | number>('')
+
+function setInputMode(mode: MetricInputMode) {
+  inputMode.value = mode
+  if (mode === 'total') {
+    metricInput.value = me.value.currentValue
+  }
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(modeStorageKey.value, mode)
+    } catch {
+      // ignore storage quota / private mode errors
+    }
+  }
+}
+
+watch(modeStorageKey, nextKey => {
+  inputMode.value = readSavedInputMode(nextKey)
+  metricInput.value = me.value.currentValue
+  deltaInput.value = ''
+})
 const showRechargeModal = ref(false)
 const rechargeNote = ref('')
 const rechargePresets = ['吃一頓喜歡的大餐', '徹底放空睡飽', '追劇喝熱茶']
@@ -469,12 +618,32 @@ watch(
 
 const stepSize = computed(() => (me.value.goalType === 'weight_loss' ? 0.1 : 1))
 
+const submissionPreview = computed(() => {
+  const rawInput = inputMode.value === 'delta' ? Number(deltaInput.value) : Number(metricInput.value)
+  return computeMetricSubmission({
+    goalType: me.value.goalType,
+    mode: inputMode.value,
+    currentValue: me.value.currentValue,
+    inputValue: inputMode.value === 'delta' && deltaInput.value === '' ? Number.NaN : rawInput
+  })
+})
+
 function adjustMetric(delta: number) {
-  metricInput.value = Math.round((Number(metricInput.value) + delta) * 10) / 10
+  if (inputMode.value === 'delta') {
+    const base = deltaInput.value === '' ? 0 : Number(deltaInput.value) || 0
+    const next = Math.max(0, roundMetricValue(base + delta))
+    deltaInput.value = next === 0 ? '' : next
+    return
+  }
+  metricInput.value = Math.max(0, roundMetricValue((Number(metricInput.value) || 0) + delta))
 }
 
 function submitMetric() {
-  logMetric(Number(metricInput.value))
+  if (!submissionPreview.value.valid) return
+  logMetric(submissionPreview.value.nextValue)
+  if (inputMode.value === 'delta') {
+    deltaInput.value = ''
+  }
 }
 
 function confirmRecharge() {

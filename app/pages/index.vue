@@ -144,12 +144,20 @@
             :class="
               seasonDaysUntilStart > 0
                 ? 'bg-[#89c7eb] text-[#112333]'
-                : seasonDaysRemaining > 0
+                : !isSeasonExpired
                   ? 'bg-[#f6d365] text-[#261c0a]'
                   : 'bg-[var(--terracotta)] text-white'
             "
           >
-            {{ seasonDaysUntilStart > 0 ? `距啟程 ${seasonDaysUntilStart} 天` : seasonDaysRemaining > 0 ? `倒數 ${seasonDaysRemaining} 天` : '本季可結算' }}
+            {{
+              seasonDaysUntilStart > 0
+                ? `距啟程 ${seasonDaysUntilStart} 天`
+                : seasonDaysRemaining > 0
+                  ? `倒數 ${seasonDaysRemaining} 天`
+                  : isSeasonExpired
+                    ? '本季可結算'
+                    : '今日截止'
+            }}
           </span>
         </button>
       </div>
@@ -435,6 +443,7 @@ const {
   currentLocalDate,
   seasonDaysUntilStart,
   seasonDaysRemaining,
+  isSeasonExpired,
   me,
   partner,
   theme,
