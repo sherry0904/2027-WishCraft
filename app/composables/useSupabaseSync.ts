@@ -19,6 +19,9 @@ const pendingAdventureMode = ref<'create' | 'join'>('create')
 
 let authListenerBound = false
 let realtimeChannel: RealtimeChannel | null = null
+let realtimeSpaceId: string | null = null
+let realtimeChangeHandler: (() => void) | null = null
+let realtimeChannelSeq = 0
 let authRevision = 0
 
 function setAuthUser(user: User | null) {
@@ -100,6 +103,8 @@ export function useSupabaseSync() {
           if (realtimeChannel) {
             client.removeChannel(realtimeChannel)
             realtimeChannel = null
+            realtimeSpaceId = null
+            realtimeChangeHandler = null
           }
         }
       })
@@ -443,26 +448,47 @@ export function useSupabaseSync() {
     if (realtimeChannel) {
       client.removeChannel(realtimeChannel)
       realtimeChannel = null
+      realtimeSpaceId = null
+      realtimeChangeHandler = null
     }
     return { ok: true, archived: true }
   }
 
   function subscribeSpaceRealtime(spaceId: string, onChange: () => void) {
     if (!client) return
+    realtimeChangeHandler = onChange
+
+    // 若已訂閱同一個 space 的頻道，直接沿用即可（避免每次 hydrate 或收到事件就重複拆建頻道）
+    if (realtimeChannel && realtimeSpaceId === spaceId && realtimeChannel.state !== 'closed' && realtimeChannel.state !== 'errored') {
+      return
+    }
+
     if (realtimeChannel) {
       client.removeChannel(realtimeChannel)
+      realtimeChannel = null
+      realtimeSpaceId = null
     }
+
+    // 清除 HMR 熱重載殘留在單例 client 裡的舊頻道
+    for (const existing of client.getChannels()) {
+      if (existing.topic.startsWith(`realtime:space:${spaceId}`)) {
+        client.removeChannel(existing)
+      }
+    }
+
     const tables = ['checkins', 'metric_logs', 'postcards', 'daily_questions', 'daily_challenges', 'wish_pool']
-    let channel = client.channel(`space:${spaceId}`)
+    const uniqueTopic = `space:${spaceId}:${++realtimeChannelSeq}-${Date.now()}`
+    let channel = client.channel(uniqueTopic)
     for (const table of tables) {
       channel = channel.on(
         'postgres_changes',
         { event: '*', schema: 'public', table, filter: `space_id=eq.${spaceId}` },
         () => {
-          onChange()
+          realtimeChangeHandler?.()
         }
       )
     }
+    realtimeSpaceId = spaceId
     realtimeChannel = channel.subscribe()
   }
 
