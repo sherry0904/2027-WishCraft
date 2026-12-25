@@ -454,6 +454,7 @@ const activeTab = ref<'map' | 'postcards' | 'journey' | 'settings'>('map')
 const activePlayerId = ref<'A' | 'B'>('A')
 const theme = ref<'day' | 'night'>('day')
 const mapStyle = ref<'fresh' | 'storybook'>('fresh')
+const dailyReminderEnabled = ref(false)
 const toastMessage = ref<string>('')
 const initialized = ref(false)
 const isClientReady = ref(false)
@@ -599,6 +600,7 @@ export function useWishcraftStore() {
     todayQuestion.value = freshQ
     todayChallenge.value = freshC
     hasOpenedTodayOrb.value = false
+    dailyReminderEnabled.value = false
   }
 
   let authEpoch = 0
@@ -633,6 +635,7 @@ export function useWishcraftStore() {
       if (myProfile.map_style === 'fresh' || myProfile.map_style === 'storybook') {
         mapStyle.value = myProfile.map_style
       }
+      dailyReminderEnabled.value = Boolean(myProfile.daily_reminder_enabled)
     }
 
     // 2. 讀取自己所屬的雙人空間
@@ -2148,6 +2151,27 @@ export function useWishcraftStore() {
     }
   }
 
+  async function setDailyReminderEnabled(enabled: boolean): Promise<{ ok: boolean; error?: string }> {
+    const prev = dailyReminderEnabled.value
+    dailyReminderEnabled.value = enabled
+    if (sync.client && sync.authUser.value) {
+      const { error } = await sync.client
+        .from('profiles')
+        .update({
+          daily_reminder_enabled: enabled,
+          updated_at: new Date().toISOString()
+        })
+        .eq('id', sync.authUser.value.id)
+      if (error) {
+        dailyReminderEnabled.value = prev
+        showToast('更新每日提醒設定失敗，請確認已完成資料庫遷移。')
+        return { ok: false, error: error.message }
+      }
+    }
+    showToast(enabled ? '已開啟每日 21:00 溫柔打卡提醒' : '已關閉每日 21:00 打卡提醒')
+    return { ok: true }
+  }
+
   function updateCurrentSeasonDates(startDate: string, endDate: string): { ok: boolean; error?: string } {
     const check = validateSeasonDateRange(startDate, endDate)
     if (!check.valid) {
@@ -2763,6 +2787,7 @@ export function useWishcraftStore() {
     todayQuestion.value = fresh.todayQuestion
     todayChallenge.value = fresh.todayChallenge
     hasOpenedTodayOrb.value = false
+    dailyReminderEnabled.value = false
     savedQuestions.value = fresh.savedQuestions
     savedChallenges.value = fresh.savedChallenges
     wishPool.value = fresh.wishPool
@@ -2778,6 +2803,8 @@ export function useWishcraftStore() {
     activePlayerId,
     theme,
     mapStyle,
+    dailyReminderEnabled,
+    setDailyReminderEnabled,
     toastMessage,
     hasCompletedOnboarding,
     space,

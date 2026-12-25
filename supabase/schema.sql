@@ -12,6 +12,7 @@ create table if not exists public.profiles (
   avatar_url text not null default '/images/avatar-a.jpg',
   accent_color text not null default '#d96b43',
   map_style text not null default 'fresh' check (map_style in ('fresh', 'storybook')),
+  daily_reminder_enabled boolean not null default false,
   line_user_id text unique,
   has_completed_onboarding boolean not null default false,
   created_at timestamptz not null default now(),

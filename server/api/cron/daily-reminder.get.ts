@@ -54,6 +54,18 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 500, statusMessage: memberErr.message })
   }
 
+  const candidateUserIds = Array.from(new Set((memberRows || []).map(row => row.user_id)))
+  const { data: profileRows } = candidateUserIds.length
+    ? await supabase
+      .from('profiles')
+      .select('id, daily_reminder_enabled')
+      .in('id', candidateUserIds)
+    : { data: [] }
+
+  const reminderEnabledMap = new Map<string, boolean>(
+    (profileRows || []).map((p: any) => [p.id, Boolean(p.daily_reminder_enabled)])
+  )
+
   const activeMembers: ActiveMemberForReminder[] = []
   for (const row of memberRows || []) {
     const sp = Array.isArray((row as any).spaces) ? (row as any).spaces[0] : (row as any).spaces
@@ -62,6 +74,7 @@ export default defineEventHandler(async (event) => {
       userId: row.user_id,
       spaceId: row.space_id,
       spaceName: sp.name || 'WishCraft',
+      dailyReminderEnabled: reminderEnabledMap.get(row.user_id) === true,
       seasonStartDate: sp.season_start_date,
       seasonEndDate: sp.season_end_date
     })

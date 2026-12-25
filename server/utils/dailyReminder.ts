@@ -2,6 +2,7 @@ export interface ActiveMemberForReminder {
   userId: string
   spaceId: string
   spaceName: string
+  dailyReminderEnabled?: boolean
   seasonStartDate?: string | null
   seasonEndDate?: string | null
 }
@@ -40,6 +41,7 @@ export function selectUsersToRemind(params: {
 
   for (const m of params.activeMembers) {
     if (seenUsers.has(m.userId)) continue
+    if (!m.dailyReminderEnabled) continue
     if (m.seasonStartDate && params.today < m.seasonStartDate) continue
     if (m.seasonEndDate && params.today > m.seasonEndDate) continue
 

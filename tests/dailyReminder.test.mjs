@@ -14,15 +14,16 @@ test('getTaipeiToday formats UTC+8 calendar date accurately across midnight boun
   assert.equal(getTaipeiToday(new Date('2026-12-25T15:30:00Z')), '2026-12-25')
 })
 
-test('selectUsersToRemind skips users who logged metrics, checked habits, or are outside season dates', () => {
+test('selectUsersToRemind skips users who disabled daily reminder, logged metrics, checked habits, or are outside season dates', () => {
   const targets = selectUsersToRemind({
     today: '2026-12-26',
     activeMembers: [
-      { userId: 'u-remind', spaceId: 'sp-1', spaceName: 'Trip 1', seasonStartDate: '2026-12-01', seasonEndDate: '2027-03-01' },
-      { userId: 'u-logged', spaceId: 'sp-1', spaceName: 'Trip 1', seasonStartDate: '2026-12-01', seasonEndDate: '2027-03-01' },
-      { userId: 'u-habit', spaceId: 'sp-2', spaceName: 'Trip 2', seasonStartDate: '2026-12-01', seasonEndDate: '2027-03-01' },
-      { userId: 'u-future', spaceId: 'sp-3', spaceName: 'Future', seasonStartDate: '2027-01-01', seasonEndDate: '2027-04-01' },
-      { userId: 'u-ended', spaceId: 'sp-4', spaceName: 'Ended', seasonStartDate: '2026-10-01', seasonEndDate: '2026-12-25' }
+      { userId: 'u-remind', spaceId: 'sp-1', spaceName: 'Trip 1', dailyReminderEnabled: true, seasonStartDate: '2026-12-01', seasonEndDate: '2027-03-01' },
+      { userId: 'u-opt-out', spaceId: 'sp-1', spaceName: 'Trip 1', dailyReminderEnabled: false, seasonStartDate: '2026-12-01', seasonEndDate: '2027-03-01' },
+      { userId: 'u-logged', spaceId: 'sp-1', spaceName: 'Trip 1', dailyReminderEnabled: true, seasonStartDate: '2026-12-01', seasonEndDate: '2027-03-01' },
+      { userId: 'u-habit', spaceId: 'sp-2', spaceName: 'Trip 2', dailyReminderEnabled: true, seasonStartDate: '2026-12-01', seasonEndDate: '2027-03-01' },
+      { userId: 'u-future', spaceId: 'sp-3', spaceName: 'Future', dailyReminderEnabled: true, seasonStartDate: '2027-01-01', seasonEndDate: '2027-04-01' },
+      { userId: 'u-ended', spaceId: 'sp-4', spaceName: 'Ended', dailyReminderEnabled: true, seasonStartDate: '2026-10-01', seasonEndDate: '2026-12-25' }
     ],
     loggedMetricKeys: new Set(['sp-1:u-logged']),
     checkedHabitKeys: new Set(['sp-2:u-habit'])
