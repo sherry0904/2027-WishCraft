@@ -42,8 +42,9 @@ test('pickDailyReminderMessage returns stable warm message per date', () => {
   assert.ok(a.title.length > 0 && a.body.length > 0)
 })
 
-test('vercel.json schedules daily reminder at 21:00 Asia/Taipei (13:00 UTC)', () => {
+test('vercel.json configures modern Vercel Schedules at 21:00 Asia/Taipei (13:00 UTC)', () => {
   const vercelCfg = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'))
-  assert.equal(vercelCfg.crons[0].path, '/api/cron/daily-reminder')
-  assert.equal(vercelCfg.crons[0].schedule, '0 13 * * *')
+  assert.equal(vercelCfg.schedules['daily-reminder'].path, '/api/cron/daily-reminder')
+  assert.equal(vercelCfg.schedules['daily-reminder'].schedule, '0 13 * * *')
+  assert.equal(vercelCfg.schedules['daily-reminder'].requestMethod, 'GET')
 })

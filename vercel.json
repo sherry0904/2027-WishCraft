@@ -1,8 +1,10 @@
 {
-  "crons": [
-    {
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "schedules": {
+    "daily-reminder": {
       "path": "/api/cron/daily-reminder",
-      "schedule": "0 13 * * *"
+      "schedule": "0 13 * * *",
+      "requestMethod": "GET"
     }
-  ]
+  }
 }
