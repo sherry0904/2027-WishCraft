@@ -408,7 +408,7 @@
           @click="handleEnablePush"
         >
           <Bell class="h-3.5 w-3.5" />
-          <span>{{ isSubscribed ? '已開啟即時推播通知（PWA Web Push）' : '開啟即時推播通知（免費無上限）' }}</span>
+          <span>{{ isSubscribed ? '已開啟手機推播通知（含每日 21:00 提醒）' : '開啟手機推播通知（含互動與每日 21:00 提醒）' }}</span>
         </button>
 
         <div class="grid gap-2" :class="authUser ? 'grid-cols-1' : 'grid-cols-2'">
