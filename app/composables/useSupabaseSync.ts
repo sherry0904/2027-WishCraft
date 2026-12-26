@@ -231,6 +231,7 @@ export function useSupabaseSync() {
     spaceName?: string
     name: string
     avatarImage: string
+    mapCharacterId?: string
     color: string
     goalTitle: string
     goalType: GoalType
@@ -374,6 +375,7 @@ export function useSupabaseSync() {
       id: uid,
       display_name: payload.name,
       avatar_url: finalAvatar,
+      map_character_id: payload.mapCharacterId || 'traveler-beret',
       accent_color: payload.color,
       has_completed_onboarding: true,
       updated_at: new Date().toISOString()

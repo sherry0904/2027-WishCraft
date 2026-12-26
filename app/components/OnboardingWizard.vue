@@ -200,6 +200,46 @@
                     />
                   </div>
                 </div>
+
+                <div>
+                  <label class="block text-xs font-bold text-[var(--ink-secondary)] mb-1">選擇地圖小旅人（在路上走路的角色）</label>
+                  <p class="text-[11px] text-[var(--ink-muted)] mb-2">
+                    大頭照用在頂部與明信片；這隻 3D 軟黏土小旅人會替你沿著山路往前走。
+                  </p>
+                  <div class="grid grid-cols-3 gap-2">
+                    <button
+                      v-for="ch in MAP_CHARACTER_OPTIONS"
+                      :key="ch.id"
+                      type="button"
+                      class="flex flex-col items-center justify-center gap-1 rounded-2xl p-2 border transition-all cursor-pointer"
+                      :class="
+                        form.mapCharacterId === ch.id
+                          ? 'bg-[var(--sage-soft)] border-[var(--sage)] shadow-xs'
+                          : 'bg-[var(--bg-paper-soft)] border-[var(--border-warm)] hover:border-[var(--border-strong)]'
+                      "
+                      @click="form.mapCharacterId = ch.id"
+                    >
+                      <img
+                        v-if="ch.spriteImage"
+                        :src="ch.spriteImage"
+                        :alt="ch.label"
+                        class="h-13 w-auto object-contain drop-shadow-sm"
+                      />
+                      <img
+                        v-else
+                        :src="form.avatarImage"
+                        alt="大頭照圓牌"
+                        class="h-10 w-10 rounded-full object-cover border-2 border-white shadow-sm my-1.5"
+                      />
+                      <span
+                        class="text-[10.5px] font-black leading-tight text-center"
+                        :class="form.mapCharacterId === ch.id ? 'text-[var(--sage)]' : 'text-[var(--ink-primary)]'"
+                      >
+                        {{ ch.label }}
+                      </span>
+                    </button>
+                  </div>
+                </div>
               </div>
             </template>
 
@@ -583,6 +623,7 @@ import {
   DEFAULT_HABIT_PRESETS,
   TRAVELER_COLOR_PALETTE
 } from '~/config/presets'
+import { MAP_CHARACTER_OPTIONS } from '~/config/characters'
 import type { GoalType } from '~/types/wishcraft'
 
 const emit = defineEmits<{
@@ -700,6 +741,7 @@ const form = reactive({
   spaceName: '',
   name: '',
   avatarImage: '/images/avatar-a.jpg',
+  mapCharacterId: 'traveler-beret',
   color: '#d96b43',
   goalTitle: '',
   goalType: 'numeric_up' as GoalType,
@@ -961,6 +1003,7 @@ async function finish() {
       spaceName: form.spaceName,
       name: form.name,
       avatarImage: form.avatarImage,
+      mapCharacterId: form.mapCharacterId,
       color: form.color,
       goalTitle: form.goalTitle.trim(),
       goalType: form.goalType,

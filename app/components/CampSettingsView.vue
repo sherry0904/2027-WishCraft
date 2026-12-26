@@ -102,6 +102,46 @@
             />
           </div>
         </div>
+
+        <div>
+          <label class="block text-xs font-bold text-[var(--ink-secondary)] mb-1">地圖小旅人（在路上走路的角色）</label>
+          <p class="text-[11px] text-[var(--ink-muted)] mb-2">
+            跟上方大頭照分開設定，挑選一隻 3D 軟黏土小旅人替你爬山，或切回大頭照圓牌。
+          </p>
+          <div class="grid grid-cols-3 gap-2">
+            <button
+              v-for="ch in MAP_CHARACTER_OPTIONS"
+              :key="ch.id"
+              type="button"
+              class="flex flex-col items-center justify-center gap-1 rounded-2xl p-2.5 border transition-all cursor-pointer"
+              :class="
+                profileForm.mapCharacterId === ch.id
+                  ? 'bg-[var(--sage-soft)] border-[var(--sage)] shadow-xs'
+                  : 'bg-[var(--bg-paper-soft)] border-[var(--border-warm)] hover:border-[var(--border-strong)]'
+              "
+              @click="profileForm.mapCharacterId = ch.id"
+            >
+              <img
+                v-if="ch.spriteImage"
+                :src="ch.spriteImage"
+                :alt="ch.label"
+                class="h-14 w-auto object-contain drop-shadow-sm"
+              />
+              <img
+                v-else
+                :src="profileForm.avatarImage"
+                alt="大頭照圓牌"
+                class="h-11 w-11 rounded-full object-cover border-2 border-white shadow-sm my-1.5"
+              />
+              <span
+                class="text-[11px] font-black leading-tight text-center"
+                :class="profileForm.mapCharacterId === ch.id ? 'text-[var(--sage)]' : 'text-[var(--ink-primary)]'"
+              >
+                {{ ch.label }}
+              </span>
+            </button>
+          </div>
+        </div>
       </div>
 
       <button
@@ -396,20 +436,30 @@
               type="button"
               :disabled="!space.inviteCode"
               class="shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 rounded-xl bg-[var(--ink-primary)] px-3.5 py-2 text-xs font-bold text-[var(--bg-paper)] cursor-pointer disabled:opacity-45"
-              @click="copyInviteLink"
+              @click="copyInviteCode"
             >
               <Copy class="h-3.5 w-3.5" />
-              <span>複製連結</span>
+              <span>複製邀請碼</span>
             </button>
           </div>
-          <button
-            type="button"
-            :disabled="!space.inviteCode"
-            class="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#06C755] py-2.5 px-3 text-xs font-black text-white cursor-pointer disabled:opacity-45"
-            @click="shareInviteViaLine"
-          >
-            <span>用 LINE 傳送邀請連結給旅伴</span>
-          </button>
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              :disabled="!space.inviteCode"
+              class="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#06C755] py-2.5 px-3 text-xs font-black text-white cursor-pointer disabled:opacity-45"
+              @click="shareInviteViaLine"
+            >
+              <span>用 LINE 傳送邀請連結</span>
+            </button>
+            <button
+              type="button"
+              :disabled="!space.inviteCode"
+              class="shrink-0 rounded-xl bg-[var(--bg-paper)] border border-[var(--border-strong)] py-2.5 px-3 text-xs font-bold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer disabled:opacity-45"
+              @click="copyInviteLink"
+            >
+              複製連結
+            </button>
+          </div>
         </div>
 
         <!-- 輸入對方邀請碼加入雙人空間（僅尚未配對且非旅伴離開保留狀態時顯示） -->
@@ -738,6 +788,7 @@ import {
   DEFAULT_HABIT_PRESETS,
   TRAVELER_COLOR_PALETTE
 } from '~/config/presets'
+import { MAP_CHARACTER_OPTIONS } from '~/config/characters'
 import type { GoalType, StageMilestone } from '~/types/wishcraft'
 
 const { isConfigured, authUser, bypassAuthForDemo, currentSpaceId, partnerStatus, signOut } = useSupabaseSync()
@@ -816,13 +867,15 @@ const colorPalette = TRAVELER_COLOR_PALETTE
 const profileForm = reactive({
   name: me.value.name,
   avatarImage: me.value.avatarImage,
-  color: me.value.color
+  color: me.value.color,
+  mapCharacterId: me.value.mapCharacterId || 'traveler-beret'
 })
 
 watch(me, val => {
   profileForm.name = val.name
   profileForm.avatarImage = val.avatarImage
   profileForm.color = val.color
+  profileForm.mapCharacterId = val.mapCharacterId || 'traveler-beret'
 })
 
 async function onUploadProfileAvatar(event: Event) {
@@ -951,6 +1004,16 @@ async function saveAdminForm() {
     autoRecalcStages: autoRecalcStages.value
   })
   loadFormFor(editingTargetId.value)
+}
+
+async function copyInviteCode() {
+  if (!import.meta.client || !space.value.inviteCode) return
+  try {
+    await navigator.clipboard.writeText(space.value.inviteCode)
+    showToast(`已複製邀請碼：${space.value.inviteCode}`)
+  } catch {
+    showToast(`邀請碼：${space.value.inviteCode}`)
+  }
 }
 
 async function copyInviteLink() {

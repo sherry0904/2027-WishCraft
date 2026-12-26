@@ -204,6 +204,7 @@ function createInitialState() {
         name: '萱',
         avatarEmoji: '🦊',
         avatarImage: '/images/avatar-a.jpg',
+        mapCharacterId: 'traveler-beret',
         color: '#d96b43',
         softColor: 'rgba(217, 107, 67, 0.14)',
         goalTitle: '不委屈自己・輕盈瘦下 10 公斤',
@@ -252,6 +253,7 @@ function createInitialState() {
         name: '至',
         avatarEmoji: '🐻',
         avatarImage: '/images/avatar-b.jpg',
+        mapCharacterId: 'traveler-beanie',
         color: '#4a8db7',
         softColor: 'rgba(74, 141, 183, 0.14)',
         goalTitle: '2027 累積慢跑 300 公里',
@@ -631,6 +633,7 @@ export function useWishcraftStore() {
     if (myProfile) {
       travelers.value.A.name = myProfile.display_name || travelers.value.A.name
       travelers.value.A.avatarImage = myProfile.avatar_url || travelers.value.A.avatarImage
+      travelers.value.A.mapCharacterId = myProfile.map_character_id || travelers.value.A.mapCharacterId || 'traveler-beret'
       travelers.value.A.color = myProfile.accent_color || travelers.value.A.color
       travelers.value.A.softColor = `${travelers.value.A.color}24`
       if (myProfile.map_style === 'fresh' || myProfile.map_style === 'storybook') {
@@ -732,6 +735,7 @@ export function useWishcraftStore() {
       if (pProf) {
         travelers.value.B.name = pProf.display_name || '旅伴'
         travelers.value.B.avatarImage = pProf.avatar_url || '/images/avatar-b.jpg'
+        travelers.value.B.mapCharacterId = pProf.map_character_id || 'traveler-beanie'
         travelers.value.B.color = pProf.accent_color || '#4a8db7'
         travelers.value.B.softColor = `${travelers.value.B.color}24`
       }
@@ -2194,13 +2198,16 @@ export function useWishcraftStore() {
     showToast(`已切換視角為：${me.value.name}`)
   }
 
-  async function updateMyProfile(payload: { name: string; avatarImage: string; color: string }) {
+  async function updateMyProfile(payload: { name: string; avatarImage: string; color: string; mapCharacterId?: string }) {
     const t = me.value
     t.name = payload.name.trim() || t.name
     t.avatarImage = payload.avatarImage || t.avatarImage
     t.color = payload.color || t.color
     t.softColor = `${t.color}24`
-    showToast('已更新個人資料與頭像')
+    if (payload.mapCharacterId !== undefined) {
+      t.mapCharacterId = payload.mapCharacterId
+    }
+    showToast('已更新個人資料與小旅人')
 
     if (sync.client && sync.authUser.value) {
       const uid = sync.authUser.value.id
@@ -2215,6 +2222,7 @@ export function useWishcraftStore() {
         .update({
           display_name: t.name,
           avatar_url: storedAvatar,
+          map_character_id: t.mapCharacterId || 'traveler-beret',
           accent_color: t.color,
           map_style: mapStyle.value,
           updated_at: new Date().toISOString()
@@ -2394,6 +2402,7 @@ export function useWishcraftStore() {
     spaceName?: string
     name: string
     avatarImage: string
+    mapCharacterId?: string
     color: string
     goalTitle: string
     goalType: GoalType
@@ -2414,6 +2423,9 @@ export function useWishcraftStore() {
       const t = me.value
       t.name = payload.name.trim() || t.name
       t.avatarImage = payload.avatarImage || t.avatarImage
+      if (payload.mapCharacterId) {
+        t.mapCharacterId = payload.mapCharacterId
+      }
       t.color = payload.color || t.color
       t.softColor = `${t.color}24`
       t.goalTitle = payload.goalTitle.trim() || t.goalTitle
@@ -2484,6 +2496,7 @@ export function useWishcraftStore() {
             spaceName: space.value.name,
             name: t.name,
             avatarImage: t.avatarImage,
+            mapCharacterId: t.mapCharacterId,
             color: t.color,
             goalTitle: t.goalTitle,
             goalType: t.goalType,

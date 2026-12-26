@@ -423,14 +423,24 @@
           <span>{{ space.inviteCode ? '用 LINE 傳送邀請連結給旅伴' : '邀請碼產生中…' }}</span>
         </button>
 
-        <button
-          type="button"
-          :disabled="!space.inviteCode"
-          class="btn-tactile w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-[var(--ink-primary)] py-3 px-4 text-xs font-bold text-[var(--bg-paper)] cursor-pointer disabled:opacity-45"
-          @click="copyInviteLink"
-        >
-          <span>{{ space.inviteCode ? '複製邀請連結' : '請稍候…' }}</span>
-        </button>
+        <div class="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            :disabled="!space.inviteCode"
+            class="btn-tactile w-full inline-flex items-center justify-center gap-1.5 rounded-2xl bg-[var(--ink-primary)] py-3 px-3 text-xs font-bold text-[var(--bg-paper)] cursor-pointer disabled:opacity-45"
+            @click="copyInviteCode"
+          >
+            <span>{{ space.inviteCode ? '複製 6 碼邀請碼' : '請稍候…' }}</span>
+          </button>
+          <button
+            type="button"
+            :disabled="!space.inviteCode"
+            class="btn-tactile w-full inline-flex items-center justify-center gap-1.5 rounded-2xl bg-[var(--bg-paper-soft)] border border-[var(--border-strong)] py-3 px-3 text-xs font-bold text-[var(--ink-primary)] cursor-pointer disabled:opacity-45"
+            @click="copyInviteLink"
+          >
+            <span>{{ space.inviteCode ? '複製邀請連結' : '請稍候…' }}</span>
+          </button>
+        </div>
       </div>
     </GameBottomSheet>
   </div>
@@ -494,6 +504,16 @@ const todayShortLabel = computed(() => {
   const weekday = WEEKDAYS_ZH[new Date(y, m - 1, d).getDay()] || ''
   return `${m}/${d} ${weekday}`
 })
+
+async function copyInviteCode() {
+  if (!import.meta.client || !space.value.inviteCode) return
+  try {
+    await navigator.clipboard.writeText(space.value.inviteCode)
+    showToast(`已複製邀請碼：${space.value.inviteCode}`)
+  } catch {
+    showToast(`邀請碼：${space.value.inviteCode}`)
+  }
+}
 
 async function copyInviteLink() {
   if (!import.meta.client || !space.value.inviteCode) {

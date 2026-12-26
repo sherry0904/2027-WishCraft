@@ -35,10 +35,17 @@
      - 修復設定抽屜表單快取與雲端寫入靜默失敗：`index.vue` 改以 `v-if="activeSheet === 'settings'"` 確保每次重載最新雲端資料，`CampSettingsView.vue` 移除原生 `<select>` 改三顆卡片按鈕，數值型 5 階段條件改為真實 `targetValue` 數字輸入＋單位後綴，勾選／取消「依起終點均分」即時生效並真實影響解鎖判斷。
      - 補齊階段任務型「今日進度小記」與時間軸：複用既有 `metric_logs.note` 欄位（`logMilestoneNote()` 嚴格保留原有 `value`，不覆蓋數值避免切換目標類型時誤觸 100%）；打卡頁以小記為主、下一站與「標記本站完成」置底；趨勢頁預設顯示最新 5 則＋「查看更多（還有 N 則）」／收合。
      - 地圖角色氣泡改顯示實質進度（數值型 `萱 · 64.9kg`／`3.5萬元`，階段型 `萱 · 1/5 站`），並微調 100% 山頂座標避免被頂部賽季膠囊遮擋。
-   - **實體手機 PWA 推播與忘記密碼驗收**：請先至 Supabase SQL Editor 執行 `supabase/migrations/20261226_private_media_bucket.sql` 與 `supabase/migrations/20261226_daily_reminder_preference.sql`，部署至 Vercel 後雙機加入主畫面實測推播與照片載入並清理測試帳號即可正式啟用。
+   - **可擴充地圖主題引擎、3D 軟黏土全身小旅人與通用站點特效（已完成，2026-12-26）**：
+     - 新增資料驅動地圖主題註冊表 [app/config/mapThemes.ts](./app/config/mapThemes.ts)（含 `tests/mapThemes.test.mjs`）與通用站點特效元件 [app/components/MapStationEffect.vue](./app/components/MapStationEffect.vue)（`petals`／`steam`／`sparkles`／`stars`／`flag_firework` 5 種通用積木，未來新增同風格不同風景只需新增設定檔即可套用全部動畫）。
+     - 鎖定 [JourneyMapCanvas.vue](./app/components/JourneyMapCanvas.vue) 為滿版精準 9:16 舞台並對原圖取樣 31 個像素級道路中心點，確保任何比例手機上小人雙腳皆 100% 穩踩路面中央；起點 `起` 木牌移至路頭正旁，第 1～5 站改為一體成型雙色立體小徽章（未達成奶油底＋深棕圓章、已達成森綠底＋暖金圓章）。
+     - 新增 3D 軟黏土全身去背小旅人角色庫 [app/config/characters.ts](./app/config/characters.ts)（4 隻全身小旅人＋保留「大頭照圓牌」，含 3 隻雙影格換腳走路圖），與「個人頭像（大頭貼）」完全分離；支援初次設定（`OnboardingWizard.vue`）與個人資料頁（`CampSettingsView.vue`）挑選，並以 Supabase `profiles.map_character_id` 雲端同步（[20261226_profile_map_character.sql](./supabase/migrations/20261226_profile_map_character.sql)）。
+     - 升級地圖角色動態：腳底貼地呼吸、沿路自動左右轉身（前進上坡／倒退下坡皆自然面向行進方向）、雙影格換腳邁步＋淡金腳印尾跡、兩人幾乎同格時左右並肩＋交錯標籤＋上方輕盈愛心、抵達新階段先原地歡呼跳躍 1.5 秒並綻放暖金星星再接藏書票慶賀卡。
+     - 配對邀請卡（`CampSettingsView.vue` 與 `index.vue`）新增一鍵「複製邀請碼」純 6 碼按鈕，保留 LINE 分享與複製完整連結。
+   - **實體手機 PWA 推播與忘記密碼驗收**：請先至 Supabase SQL Editor 執行 `supabase/migrations/20261226_private_media_bucket.sql`、`supabase/migrations/20261226_daily_reminder_preference.sql` 與 `supabase/migrations/20261226_profile_map_character.sql`，部署至 Vercel 後雙機加入主畫面實測推播與照片載入並清理測試帳號即可正式啟用。
 
 6. **AI 接手必讀 · 設計決策與維護慣例（Handoff Notes）**
-   - **單一真相設定檔**：新增或調整目標類型請改 [app/config/goalTypes.ts](./app/config/goalTypes.ts)；預設頭像／代表色／微習慣請改 [app/config/presets.ts](./app/config/presets.ts)；數值顯示與步進請一律透過 [app/utils/formatMetric.ts](./app/utils/formatMetric.ts)。
+   - **單一真相設定檔**：新增或調整目標類型請改 [app/config/goalTypes.ts](./app/config/goalTypes.ts)；預設頭像／代表色／微習慣請改 [app/config/presets.ts](./app/config/presets.ts)；地圖主題與路徑請改 [app/config/mapThemes.ts](./app/config/mapThemes.ts)；3D 軟黏土小旅人造型請改 [app/config/characters.ts](./app/config/characters.ts)；數值顯示與步進請一律透過 [app/utils/formatMetric.ts](./app/utils/formatMetric.ts)。
+   - **地圖座標與造型原則**：地圖背景採「療癒微縮 3D 軟黏土等角模型風」，舞台固定鎖定 9:16 滿版置中（避免 `object-cover` 造成細長手機座標偏移），小人以腳底（`-translate-y-full`）對齊道路；個人大頭照（HUD／明信片／打卡鈕）與地圖小旅人分開設定，外觀 ID 統一存 Supabase `profiles.map_character_id`（不用 `localStorage`）。
    - **資料隔離紅線**：`metric_logs` 同時服務數值紀錄與階段小記（`note`），寫入小記時絕不可覆蓋既有 `value`；`recomputeMapProgress()` 以 `t.currentValue` 計算達標，避免歷史或小記資料污染進度。
    - **已知避坑紀錄（勿回退）**：
      - `useSupabaseSync.ts` 的 `onAuthStateChange` 內不可直接 `await` Supabase 查詢（會觸發 GoTrue Auth Lock 死鎖），須維持 `setTimeout(..., 0)` + `authLoading` 保護。
@@ -46,7 +53,7 @@
      - `useSupabaseClient()` 回傳 `{ client, isConfigured }`，勿當作 `SupabaseClient` 直接呼叫。
      - `CampSettingsView` 在 `index.vue` 必須保留 `v-if="activeSheet === 'settings'"`，確保開啟設定時表單與雲端同步。
    - **產品共識**：已移除「充電日」機制；頂部狀態條保持簡潔（以底部「今日打卡」按鈕內的迷你頭像辨識本人帳號）；地圖角色氣泡顯示實質進度而非重複 `%`；媒體採私有 bucket ＋ 1 小時 Signed URL（DB 僅存 `storage://`）；推播採「即時推播」與「每日 21:00 提醒」獨立雙開關（`vercel.json` 使用現代 `schedules` 語法）。
-   - **開發與驗證流程**：目前共有 **58 項單元測試**，每次修改請執行 `node --test tests/*.test.mjs` 與 `HOME=/tmp NUXT_TELEMETRY_DISABLED=1 npm run build` 驗證；日常修改先留本地，**等使用者確認沒問題再 `git push`**；遇到視覺或互動設計取捨先簡短討論再動手。
+   - **開發與驗證流程**：目前共有 **61 項單元測試**，每次修改請執行 `node --test tests/*.test.mjs` 與 `HOME=/tmp NUXT_TELEMETRY_DISABLED=1 npm run build` 驗證；日常修改先留本地，**等使用者確認沒問題再 `git push`**；遇到視覺或互動設計取捨先簡短討論再動手。
 
 7. **未來公開分享給多組朋友時的選配升級**
    - 如未來有大量註冊／忘記密碼寄信需求（超過 Supabase 內建免費每小時 2 封），可在 Supabase 串接 Resend 免費 SMTP（每月 3,000 封免費）。

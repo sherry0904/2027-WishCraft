@@ -44,6 +44,8 @@ export interface TravelerProfile {
   name: string
   avatarEmoji: string
   avatarImage: string
+  /** 地圖上走路的 3D 軟黏土小旅人 ID（對應 app/config/characters.ts） */
+  mapCharacterId?: string
   color: string
   softColor: string
   goalTitle: string

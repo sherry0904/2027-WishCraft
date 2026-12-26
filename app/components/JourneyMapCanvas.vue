@@ -1,15 +1,20 @@
 <template>
-  <div class="relative w-full h-[100dvh] overflow-y-auto no-scrollbar bg-[#1c2334]">
-    <!-- 100% 滿版沉浸手繪地圖世界（無邊框、無圓角盒子、滿版直出） -->
-    <div
-      class="relative mx-auto w-full max-w-[540px] min-h-[100dvh]"
-      style="aspect-ratio: 9 / 16;"
-    >
-      <!-- 實繪冒險地圖插畫（預設明亮現代 3D 微縮風，可切換經典繪本風） -->
+  <div class="relative w-full h-[100dvh] overflow-hidden bg-[#1c2334] flex items-center justify-center">
+    <!-- 外層滿版視窗（桌機限寬 540px、手機 100% 滿版無黑邊） -->
+    <div class="relative mx-auto w-full max-w-[540px] h-[100dvh] overflow-hidden flex items-center justify-center">
+      <!-- 永遠鎖定精準 9:16 的地圖舞台：底圖、站點與小人共用 1:1 座標，任何細長手機都絕不飄出道路 -->
+      <div
+        class="relative shrink-0"
+        style="
+          width: max(100%, calc(100dvh * 9 / 16));
+          aspect-ratio: 9 / 16;
+        "
+      >
+      <!-- 實繪冒險地圖插畫（由 mapThemes.ts 驅動，與 9:16 舞台 1:1 密合零裁切位移） -->
       <img
-        :src="mapStyle === 'fresh' ? '/images/journey-map-fresh.jpg' : '/images/journey-map.jpg'"
+        :src="activeTheme.image"
         alt="2027 雙人旅途冒險地圖"
-        class="absolute inset-0 h-full w-full object-cover select-none transition-all duration-700"
+        class="absolute inset-0 h-full w-full select-none transition-all duration-700"
         :style="{
           filter:
             theme === 'night'
@@ -38,7 +43,7 @@
       <!-- 輕量 Canvas 2D 環境氛圍粒子（白天微風光點／夜晚營火火星） -->
       <AmbientParticles :theme="theme" />
 
-      <!-- 6 個極簡數字站點木牌（含階段目標短字，點擊看雙方詳情） -->
+      <!-- 6 個一體成型雙色立體站點小徽章（點擊看雙方詳情，不挑風景主題且大幅節省空間） -->
       <button
         v-for="pin in MAP_PINS"
         :key="pin.index"
@@ -48,63 +53,122 @@
         :aria-label="BIOME_STATIONS[pin.index].name"
         @click="selectedStation = BIOME_STATIONS[pin.index]"
       >
-        <div class="relative flex flex-col items-center transition-transform duration-200 group-hover:scale-115 active:scale-95">
+        <div class="relative flex flex-col items-center transition-transform duration-200 group-hover:scale-110 active:scale-95">
+          <!-- 通用站點特效積木（解鎖後常駐微動態，剛抵達時綻放慶祝） -->
+          <MapStationEffect
+            v-if="pin.effect"
+            :effect="pin.effect"
+            :unlocked="isStationUnlockedByMe(pin.index)"
+            :bursting="burstingStageIndex === pin.index"
+            :offset="pin.effectOffset"
+          />
           <span
             v-if="selectedStation?.index === pin.index"
-            class="absolute -inset-1.5 rounded-full border-2 border-[#f6d365] animate-ping opacity-60"
+            class="absolute -inset-1 rounded-full border-2 border-[#f6d365] animate-ping opacity-60"
           />
+
+          <!-- 起點：溫潤森綠圓章 -->
           <div
-            class="map-pin-3d flex h-8 w-8 items-center justify-center rounded-full border-2 font-display text-xs font-bold transition-colors"
-            :class="
-              isStationUnlockedByMe(pin.index)
-                ? 'bg-[#4f8a6e] text-[#fcf9f2] border-[#fdf3dc]'
-                : 'bg-[#fcf8ee]/95 text-[#3b2e20] border-[#8b6f4e]'
-            "
+            v-if="pin.index === 0"
+            class="map-pin-3d flex h-7 w-7 items-center justify-center rounded-full border-2 border-[#fdf3dc] bg-[#4f8a6e] font-display text-[11px] font-black text-[#fcf9f2]"
           >
-            {{ pin.index === 0 ? '起' : pin.index }}
+            起
           </div>
 
+          <!-- 階段 1~5：一體成型雙色立體小徽章（左編號圓章＋右目標條件） -->
           <div
-            v-if="pin.index > 0"
-            class="mt-1 rounded-full px-2 py-0.5 text-[9.5px] font-bold whitespace-nowrap shadow-md border border-white/50 backdrop-blur-sm"
+            v-else
+            class="map-pin-3d inline-flex items-center gap-1.5 rounded-full p-[3px] pr-2.5 border backdrop-blur-sm transition-colors whitespace-nowrap"
             :class="
               isStationUnlockedByMe(pin.index)
-                ? 'bg-[#4f8a6e] text-white'
-                : 'bg-[#1a1d26]/78 text-[#f8f3e8]'
+                ? 'bg-[#4f8a6e]/95 border-[#f6d365]/85 text-[#fcf9f2]'
+                : 'bg-[#fcf8ee]/94 border-[#9c8263]/65 text-[#3b2e20]'
             "
           >
-            {{ getMyStageCompactLabel(pin.index) }}
+            <span
+              class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full font-display text-[10px] font-black"
+              :class="
+                isStationUnlockedByMe(pin.index)
+                  ? 'bg-[#f6d365] text-[#2b2112]'
+                  : 'bg-[#3b2e20] text-[#fcf8ee]'
+              "
+            >
+              {{ pin.index }}
+            </span>
+            <span class="text-[10px] font-bold leading-none tracking-tight">
+              {{ getMyStageCompactLabel(pin.index) }}
+            </span>
           </div>
         </div>
       </button>
 
-      <!-- 旅伴角色立牌（僅 ready 狀態且旅伴已加入時顯示在地圖上） -->
+      <!-- 走路留下的淡金小腳印尾跡 -->
+      <div
+        v-for="dot in walkTrailDots"
+        :key="dot.id"
+        class="walk-trail-dot pointer-events-none absolute z-22 -translate-x-1/2 -translate-y-1/2"
+        :style="{ left: `${dot.left}%`, top: `${dot.top}%` }"
+        aria-hidden="true"
+      />
+
+      <!-- 雙人並肩同行愛心彩蛋（距離接近時在兩人中點浮現） -->
+      <Transition
+        enter-active-class="transition duration-500 ease-out"
+        enter-from-class="opacity-0 scale-50"
+        enter-to-class="opacity-100 scale-100"
+        leave-active-class="transition duration-400 ease-in"
+        leave-from-class="opacity-100 scale-100"
+        leave-to-class="opacity-0 scale-50"
+      >
+        <div
+          v-if="appScreen === 'ready' && !isWaitingForPartner && isTravelersClose"
+          class="pointer-events-none absolute z-26 -translate-x-1/2 -translate-y-1/2"
+          :style="{ left: `${closeMidpoint.left}%`, top: `${closeMidpoint.top}%` }"
+          aria-hidden="true"
+        >
+          <span class="companion-heart inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#fff8eb]/90 text-[10px] text-[#d96b43] shadow-sm border border-[#f6d365]/75">
+            ♥
+          </span>
+        </div>
+      </Transition>
+
+      <!-- 旅伴角色立牌（以腳底對齊米黃色小徑正中央，自動隨彎道轉向） -->
       <button
         v-if="appScreen === 'ready' && !isWaitingForPartner"
         type="button"
-        class="absolute z-25 -translate-x-1/2 -translate-y-1/2 cursor-pointer focus:outline-none transition-all duration-700"
+        class="absolute z-25 -translate-x-1/2 -translate-y-full cursor-pointer focus:outline-none transition-all duration-700"
         :style="{ left: `${partnerCoord.left}%`, top: `${partnerCoord.top}%` }"
         @click="$emit('openPartner')"
       >
-        <div class="animate-float-delayed flex flex-col items-center">
+        <div
+          class="flex flex-col items-center origin-bottom"
+          :class="partnerCharacter.spriteImage ? 'animate-clay-idle' : 'animate-float-delayed'"
+        >
           <div
-            class="mb-1 rounded-full px-2 py-0.5 text-[9.5px] font-bold text-white shadow-md whitespace-nowrap border border-white/50"
+            class="mb-0.5 rounded-full px-2 py-0.5 text-[9.5px] font-bold text-white shadow-md whitespace-nowrap border border-white/50"
             :style="{ backgroundColor: partner.color }"
           >
             {{ formatTravelerBubbleText(partner) }}
           </div>
-          <div class="map-pin-3d h-12 w-12 overflow-hidden rounded-full border-[3px] border-white bg-[#fcf8ee]">
+          <img
+            v-if="partnerCharacter.spriteImage"
+            :src="partnerCharacter.spriteImage"
+            :alt="partner.name"
+            class="h-16 w-auto object-contain select-none drop-shadow-[0_5px_6px_rgba(20,18,14,0.42)] transition-transform duration-300"
+            :class="partnerFacingLeft ? '-scale-x-100' : ''"
+          />
+          <div v-else class="map-pin-3d h-12 w-12 overflow-hidden rounded-full border-[3px] border-white bg-[#fcf8ee]">
             <img :src="partner.avatarImage" :alt="partner.name" class="h-full w-full object-cover" />
           </div>
-          <div class="mt-0.5 h-2 w-7 rounded-full bg-black/40 blur-[2px]" />
+          <div class="-mt-1 h-2 w-8 rounded-full bg-black/38 blur-[2.5px]" />
         </div>
       </button>
 
-      <!-- 我的角色立牌（僅 ready 狀態顯示，平滑慢走沿路前進） -->
+      <!-- 我的角色立牌（以腳底對齊道路，走路時自動轉向＋腳底樞軸邁步） -->
       <button
         v-if="appScreen === 'ready'"
         type="button"
-        class="absolute z-25 -translate-x-1/2 -translate-y-1/2 cursor-pointer focus:outline-none"
+        class="absolute z-25 -translate-x-1/2 -translate-y-full cursor-pointer focus:outline-none"
         :style="{ left: `${meCoord.left}%`, top: `${meCoord.top}%` }"
         @click="$emit('openPassport')"
       >
@@ -126,26 +190,80 @@
             </div>
           </Transition>
 
-          <div class="animate-float-slow flex flex-col items-center">
+          <!-- 到達新階段時：小旅人頭頂冒出慶祝彩星與歡呼氣泡 -->
+          <Transition
+            enter-active-class="transition duration-300 ease-out"
+            enter-from-class="opacity-0 scale-50 translate-y-2"
+            enter-to-class="opacity-100 scale-100 translate-y-0"
+            leave-active-class="transition duration-400 ease-in"
+            leave-from-class="opacity-100 scale-100"
+            leave-to-class="opacity-0 -translate-y-2"
+          >
             <div
-              class="mb-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold text-white shadow-md whitespace-nowrap border border-white/60"
+              v-if="celebratingStageIndex !== null"
+              class="pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2 flex items-center gap-1 rounded-full bg-[#f6d365] px-2.5 py-0.5 text-[10px] font-black text-[#2b2112] shadow-lg whitespace-nowrap border border-white/80"
+            >
+              <span>✨</span>
+              <span>抵達第 {{ celebratingStageIndex }} 站！</span>
+              <span>✨</span>
+            </div>
+          </Transition>
+
+          <!-- 慶祝瞬間：小旅人周圍綻放暖金小星星 -->
+          <div
+            v-if="celebratingStageIndex !== null"
+            class="pointer-events-none absolute inset-0"
+            aria-hidden="true"
+          >
+            <span class="celebrate-spark cs-1">✦</span>
+            <span class="celebrate-spark cs-2">★</span>
+            <span class="celebrate-spark cs-3">✦</span>
+            <span class="celebrate-spark cs-4">✧</span>
+          </div>
+
+          <div
+            class="flex flex-col items-center origin-bottom"
+            :class="
+              celebratingStageIndex !== null
+                ? 'animate-celebrate-jump'
+                : isWalking
+                  ? 'animate-walk-stride'
+                  : meActiveSprite
+                    ? 'animate-clay-idle'
+                    : 'animate-float-slow'
+            "
+          >
+            <div
+              class="mb-0.5 rounded-full px-2.5 py-0.5 text-[10px] font-bold text-white shadow-md whitespace-nowrap border border-white/60 transition-transform duration-300"
+              :class="isNearlyOverlapping ? '-translate-y-2.5' : ''"
               :style="{ backgroundColor: me.color }"
             >
               {{ formatTravelerBubbleText(me) }}
             </div>
             <div class="relative">
               <span
-                v-if="isWalking"
+                v-if="isWalking && !meActiveSprite"
                 class="pointer-events-none absolute -inset-1.5 rounded-full border-2 border-[#f6d365]/80 animate-pulse"
               />
-              <div class="map-pin-3d h-14 w-14 overflow-hidden rounded-full border-[3.5px] border-white bg-[#fcf8ee]">
+              <img
+                v-if="meActiveSprite"
+                :src="meActiveSprite"
+                :alt="me.name"
+                class="h-20 w-auto object-contain select-none drop-shadow-[0_6px_8px_rgba(20,18,14,0.46)] transition-transform duration-200"
+                :class="meFacingLeft ? '-scale-x-100' : ''"
+              />
+              <div v-else class="map-pin-3d h-14 w-14 overflow-hidden rounded-full border-[3.5px] border-white bg-[#fcf8ee]">
                 <img :src="me.avatarImage" :alt="me.name" class="h-full w-full object-cover" />
               </div>
             </div>
-            <div class="mt-0.5 h-2.5 w-8 rounded-full bg-black/45 blur-[2px]" />
+            <div
+              class="-mt-1 h-2.5 w-10 rounded-full bg-black/42 blur-[2.5px] transition-transform duration-200"
+              :class="isWalking ? 'animate-walk-shadow' : ''"
+            />
           </div>
         </div>
       </button>
+      </div>
     </div>
 
     <!-- 點擊站點展開的底部抽屜 -->
@@ -237,6 +355,8 @@
 import { computed, ref, watch } from 'vue'
 import { BIOME_STATIONS, useWishcraftStore } from '~/composables/useWishcraftStore'
 import { useSupabaseSync } from '~/composables/useSupabaseSync'
+import { getMapCharacter } from '~/config/characters'
+import { getMapTheme, interpolateThemePoint, isTrailHeadingLeft } from '~/config/mapThemes'
 import { formatMetricCompact } from '~/utils/formatMetric'
 import type { BiomeStation, TravelerProfile } from '~/types/wishcraft'
 
@@ -261,19 +381,97 @@ const selectedStation = ref<BiomeStation | null>(null)
 const displayMeProgress = ref(me.value.mapProgress)
 const displayPartnerProgress = ref(partner.value.mapProgress)
 const isWalking = ref(false)
-watch(isWalking, val => emit('walkingChange', val))
+const walkDirection = ref<1 | -1>(1)
+const celebratingStageIndex = ref<number | null>(null)
+const pendingCelebrateStage = ref<number | null>(null)
+watch([isWalking, celebratingStageIndex], ([walking, celebrating]) => {
+  emit('walkingChange', walking || celebrating !== null)
+})
 const walkDelta = ref(0)
+const walkFrame = ref<0 | 1>(0)
+const walkTrailDots = ref<{ id: number; left: number; top: number }[]>([])
+const burstingStageIndex = ref<number | null>(null)
 let walkRaf = 0
+let walkTrailSeq = 0
+let lastTrailAt = 0
+let walkFrameTimer: ReturnType<typeof setInterval> | null = null
 let deltaTimer: ReturnType<typeof setTimeout> | null = null
+let burstTimer: ReturnType<typeof setTimeout> | null = null
+let celebrateTimer: ReturnType<typeof setTimeout> | null = null
 let lastPlayerId = me.value.id
+
+function startWalkCycle() {
+  if (walkFrameTimer) clearInterval(walkFrameTimer)
+  walkFrame.value = 1
+  walkFrameTimer = setInterval(() => {
+    walkFrame.value = walkFrame.value === 0 ? 1 : 0
+  }, 210)
+}
+
+function stopWalkCycle() {
+  if (walkFrameTimer) {
+    clearInterval(walkFrameTimer)
+    walkFrameTimer = null
+  }
+  walkFrame.value = 0
+}
+
+function emitWalkTrailDot(progress: number) {
+  const pt = interpolateThemePoint(activeTheme.value, progress, 0, -0.4)
+  const id = ++walkTrailSeq
+  walkTrailDots.value = [...walkTrailDots.value.slice(-5), { id, left: pt.left, top: pt.top }]
+  setTimeout(() => {
+    walkTrailDots.value = walkTrailDots.value.filter(d => d.id !== id)
+  }, 1100)
+}
+
+function triggerStageBurst(stageIndex: number) {
+  burstingStageIndex.value = stageIndex
+  if (burstTimer) clearTimeout(burstTimer)
+  burstTimer = setTimeout(() => {
+    burstingStageIndex.value = null
+  }, 3600)
+}
+
+function playTravelerCelebration(stageIndex: number) {
+  celebratingStageIndex.value = stageIndex
+  triggerStageBurst(stageIndex)
+  if (celebrateTimer) clearTimeout(celebrateTimer)
+  celebrateTimer = setTimeout(() => {
+    celebratingStageIndex.value = null
+  }, 1500)
+}
+
+watch(
+  () => me.value.stages.map(s => s.unlocked),
+  (next, prev) => {
+    if (!prev || prev.length !== next.length) return
+    let newestIdx: number | null = null
+    for (let i = 0; i < next.length; i++) {
+      if (next[i] && !prev[i]) newestIdx = i + 1
+    }
+    if (newestIdx !== null) {
+      if (props.sheetOpen || isWalking.value) {
+        // 等抽屜關掉＆小旅人走到站點後再開始歡呼跳躍
+        pendingCelebrateStage.value = newestIdx
+      } else {
+        playTravelerCelebration(newestIdx)
+      }
+    }
+  }
+)
 
 function cancelWalkAnimation() {
   if (walkRaf) {
     cancelAnimationFrame(walkRaf)
     walkRaf = 0
   }
+  stopWalkCycle()
   isWalking.value = false
+  walkDirection.value = 1
   walkDelta.value = 0
+  celebratingStageIndex.value = null
+  pendingCelebrateStage.value = null
 }
 
 function animateProgressTo(targetVal: number) {
@@ -281,8 +479,15 @@ function animateProgressTo(targetVal: number) {
   const diff = targetVal - startVal
   if (Math.abs(diff) < 0.2) {
     displayMeProgress.value = targetVal
+    if (pendingCelebrateStage.value !== null) {
+      const st = pendingCelebrateStage.value
+      pendingCelebrateStage.value = null
+      playTravelerCelebration(st)
+    }
     return
   }
+
+  walkDirection.value = diff >= 0 ? 1 : -1
 
   if (diff > 0) {
     walkDelta.value = Math.max(1, Math.round(diff))
@@ -293,6 +498,8 @@ function animateProgressTo(targetVal: number) {
   }
 
   isWalking.value = true
+  startWalkCycle()
+  lastTrailAt = 0
   // 溫柔不急躁的平滑漫步速度（1.5s ~ 2.2s ease-in-out）
   const duration = Math.min(2200, Math.max(1450, Math.abs(diff) * 160))
   const startTime = performance.now()
@@ -302,12 +509,24 @@ function animateProgressTo(targetVal: number) {
     const t = Math.min(1, (now - startTime) / duration)
     // Smooth sine ease-in-out：起步輕柔、收尾完全不頓挫
     const eased = -(Math.cos(Math.PI * t) - 1) / 2
-    displayMeProgress.value = startVal + diff * eased
+    const nextProgress = startVal + diff * eased
+    displayMeProgress.value = nextProgress
+    if (now - lastTrailAt >= 240 && t < 0.92) {
+      lastTrailAt = now
+      emitWalkTrailDot(nextProgress)
+    }
     if (t < 1) {
       walkRaf = requestAnimationFrame(step)
     } else {
       displayMeProgress.value = targetVal
       isWalking.value = false
+      walkDirection.value = 1
+      stopWalkCycle()
+      if (pendingCelebrateStage.value !== null) {
+        const st = pendingCelebrateStage.value
+        pendingCelebrateStage.value = null
+        playTravelerCelebration(st)
+      }
     }
   }
   walkRaf = requestAnimationFrame(step)
@@ -358,106 +577,58 @@ watch(
   }
 )
 
-const MAP_PINS = computed(() =>
-  mapStyle.value === 'fresh'
-    ? [
-        { index: 0, left: 23, top: 74, accent: '#4f8a6e' },
-        { index: 1, left: 77, top: 68, accent: '#5b9a72' },
-        { index: 2, left: 21, top: 53, accent: '#4a8db7' },
-        { index: 3, left: 79, top: 41, accent: '#d96b43' },
-        { index: 4, left: 25, top: 30, accent: '#e59a24' },
-        { index: 5, left: 63, top: 24.5, accent: '#8d6cab' }
-      ]
-    : [
-        { index: 0, left: 23, top: 74, accent: '#4f8a6e' },
-        { index: 1, left: 72, top: 68, accent: '#5b9a72' },
-        { index: 2, left: 22, top: 53, accent: '#4a8db7' },
-        { index: 3, left: 79, top: 41, accent: '#d96b43' },
-        { index: 4, left: 23, top: 31, accent: '#e59a24' },
-        { index: 5, left: 58, top: 25, accent: '#8d6cab' }
-      ]
-)
-
-// 沿實繪米黃色道路取樣節點，起點維持在底部行動列上方（top <= 78%）避免小螢幕頭像被截切
-const TRAIL_WAYPOINTS = computed(() =>
-  mapStyle.value === 'fresh'
-    ? [
-        { left: 54, top: 76 }, // 0% 帳篷旁起點（避開底部操作列）
-        { left: 66, top: 74 }, // 右下花叢彎
-        { left: 60, top: 71 }, // 路牌上方折向左
-        { left: 42, top: 70 }, // 下方左彎
-        { left: 39, top: 66 }, // 橋前入口
-        { left: 43, top: 63 }, // 跨過小木橋
-        { left: 64, top: 58 }, // 溪畔右側大彎
-        { left: 63, top: 53 }, // 溪畔上方折向左
-        { left: 47, top: 49 }, // 往木屋上坡
-        { left: 36, top: 46 }, // 第 2 站木屋上方左彎
-        { left: 49, top: 41 }, // 往溫泉方向
-        { left: 60, top: 37 }, // 第 3 站溫泉旁右彎
-        { left: 50, top: 32 }, // 往觀星台折向左
-        { left: 39, top: 29 }, // 第 4 站觀星台旁左彎
-        { left: 49, top: 24 }, // 往雪地階梯
-        { left: 56, top: 21 }  // 100% 雪頂終點（保留上方氣泡不被賽季膠囊遮擋）
-      ]
-    : [
-        { left: 48, top: 76 },
-        { left: 63, top: 73 },
-        { left: 64, top: 68 },
-        { left: 45, top: 60 },
-        { left: 37, top: 53 },
-        { left: 57, top: 47 },
-        { left: 67, top: 41 },
-        { left: 45, top: 36 },
-        { left: 37, top: 31 },
-        { left: 52, top: 25 },
-        { left: 57, top: 21 }
-      ]
+const activeTheme = computed(() => getMapTheme(mapStyle.value))
+const MAP_PINS = computed(() => activeTheme.value.stationPins)
+const meCharacter = computed(() => getMapCharacter(me.value.mapCharacterId))
+const meActiveSprite = computed(() => {
+  if (!meCharacter.value.spriteImage) return null
+  if (isWalking.value && walkFrame.value === 1 && meCharacter.value.walkSpriteImage) {
+    return meCharacter.value.walkSpriteImage
+  }
+  return meCharacter.value.spriteImage
+})
+const partnerCharacter = computed(() =>
+  getMapCharacter(partner.value.mapCharacterId || (partner.value.id === 'B' ? 'traveler-beanie' : 'traveler-beret'))
 )
 
 function interpolateOnTrail(progress: number, lateralShift: number, verticalShift = 0): { left: number; top: number } {
-  const waypoints = TRAIL_WAYPOINTS.value
-  const clamped = Math.max(0, Math.min(100, progress))
-  const scaled = (clamped / 100) * (waypoints.length - 1)
-  const idx = Math.min(waypoints.length - 2, Math.floor(scaled))
-  const t = scaled - idx
-  const p0 = waypoints[idx]
-  const p1 = waypoints[idx + 1]
-  return {
-    left: Math.max(14, Math.min(86, p0.left + (p1.left - p0.left) * t + lateralShift)),
-    top: Math.max(19, Math.min(78, p0.top + (p1.top - p0.top) * t + verticalShift))
-  }
+  return interpolateThemePoint(activeTheme.value, progress, lateralShift, verticalShift)
 }
 
 const isTravelersClose = computed(
-  () => !isWaitingForPartner.value && Math.abs(displayMeProgress.value - displayPartnerProgress.value) < 12
+  () => !isWaitingForPartner.value && Math.abs(displayMeProgress.value - displayPartnerProgress.value) < 6
 )
 
-// 進度較高的人永遠在上方（視覺靠前），避免「自己 3% 卻被往後排在對方 0% 後面」的錯覺
-const closeVerticalShift = computed(() => {
-  if (!isTravelersClose.value) return { me: 0, partner: 0 }
-  if (displayMeProgress.value > displayPartnerProgress.value + 0.1) {
-    return { me: -2.2, partner: 2.2 }
-  }
-  if (displayPartnerProgress.value > displayMeProgress.value + 0.1) {
-    return { me: 2.2, partner: -2.2 }
-  }
-  return { me: 0, partner: 0 }
-})
+const isNearlyOverlapping = computed(
+  () => !isWaitingForPartner.value && Math.abs(displayMeProgress.value - displayPartnerProgress.value) < 4
+)
 
+// 平常穩穩踩在米黃色小徑正中央（0% 偏移），僅幾乎同格時左右並肩站開（±5%）
 const meCoord = computed(() =>
   interpolateOnTrail(
     displayMeProgress.value,
-    isWaitingForPartner.value ? 0 : isTravelersClose.value ? -8.5 : -3.5,
-    closeVerticalShift.value.me
+    isNearlyOverlapping.value ? -5 : 0,
+    0
   )
 )
 const partnerCoord = computed(() =>
   interpolateOnTrail(
     displayPartnerProgress.value,
-    isTravelersClose.value ? 8.5 : 4,
-    closeVerticalShift.value.partner
+    isNearlyOverlapping.value ? 5 : 0,
+    0
   )
 )
+
+const meFacingLeft = computed(() => {
+  const uphillLeft = isTrailHeadingLeft(activeTheme.value, displayMeProgress.value)
+  return isWalking.value && walkDirection.value === -1 ? !uphillLeft : uphillLeft
+})
+const partnerFacingLeft = computed(() => isTrailHeadingLeft(activeTheme.value, displayPartnerProgress.value))
+
+const closeMidpoint = computed(() => ({
+  left: (meCoord.value.left + partnerCoord.value.left) / 2,
+  top: (meCoord.value.top + partnerCoord.value.top) / 2 - (isNearlyOverlapping.value ? 16 : 13.5)
+}))
 
 function getStage(traveler: TravelerProfile, stageIndex: number) {
   return traveler.stages.find(s => s.index === stageIndex)
@@ -483,3 +654,127 @@ function getMyStageCompactLabel(stationIndex: number) {
   return raw.length > 8 ? `${raw.slice(0, 7)}…` : raw
 }
 </script>
+
+<style scoped>
+.animate-clay-idle {
+  animation: clayIdle 3.2s ease-in-out infinite;
+}
+
+.animate-walk-stride {
+  animation: walkStride 0.36s ease-in-out infinite;
+}
+
+.animate-celebrate-jump {
+  animation: celebrateJump 0.52s cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
+}
+
+.celebrate-spark {
+  position: absolute;
+  font-size: 13px;
+  color: #f6d365;
+  text-shadow: 0 0 8px rgba(246, 211, 101, 0.95);
+  animation: celebrateSparkPop 0.9s ease-out infinite;
+}
+.cs-1 { left: -12px; top: 8px; animation-delay: 0s; }
+.cs-2 { right: -12px; top: 4px; color: #ff9a76; animation-delay: 0.18s; }
+.cs-3 { left: -8px; top: 38px; font-size: 11px; color: #fff5cc; animation-delay: 0.32s; }
+.cs-4 { right: -10px; top: 34px; font-size: 12px; color: #a8e096; animation-delay: 0.45s; }
+
+.animate-walk-shadow {
+  animation: walkShadow 0.36s ease-in-out infinite;
+}
+
+.walk-trail-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: radial-gradient(circle, #fff5cc 0%, #f6d365 55%, rgba(246, 211, 101, 0) 100%);
+  box-shadow: 0 0 8px rgba(246, 211, 101, 0.75);
+  animation: trailFade 1.05s ease-out forwards;
+}
+
+.companion-heart {
+  animation: heartFloat 2.4s ease-in-out infinite;
+}
+
+@keyframes clayIdle {
+  0%, 100% {
+    transform: scale(1, 1);
+  }
+  50% {
+    transform: scale(1.015, 0.985);
+  }
+}
+
+@keyframes walkStride {
+  0%, 100% {
+    transform: translateY(0) rotate(-3deg) scale(1.02, 0.97);
+  }
+  25% {
+    transform: translateY(-2.5px) rotate(0deg) scale(0.98, 1.02);
+  }
+  50% {
+    transform: translateY(0) rotate(3deg) scale(1.02, 0.97);
+  }
+  75% {
+    transform: translateY(-2.5px) rotate(0deg) scale(0.98, 1.02);
+  }
+}
+
+@keyframes celebrateJump {
+  0%, 100% {
+    transform: translateY(0) scale(1.06, 0.92);
+  }
+  45% {
+    transform: translateY(-14px) rotate(-4deg) scale(0.95, 1.06);
+  }
+  70% {
+    transform: translateY(-6px) rotate(4deg) scale(1, 1);
+  }
+}
+
+@keyframes celebrateSparkPop {
+  0% {
+    transform: translateY(6px) scale(0.4);
+    opacity: 0;
+  }
+  45% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-16px) scale(1.2);
+    opacity: 0;
+  }
+}
+
+@keyframes walkShadow {
+  0%, 50%, 100% {
+    transform: scale(1.04);
+    opacity: 0.48;
+  }
+  25%, 75% {
+    transform: scale(0.9);
+    opacity: 0.36;
+  }
+}
+
+@keyframes trailFade {
+  0% {
+    transform: translate(-50%, -50%) scale(0.85);
+    opacity: 0.95;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(1.45);
+    opacity: 0;
+  }
+}
+
+@keyframes heartFloat {
+  0%, 100% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-4px) scale(1.08);
+  }
+}
+</style>

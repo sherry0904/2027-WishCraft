@@ -10,6 +10,7 @@ create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   display_name text not null default '旅人',
   avatar_url text not null default '/images/avatar-a.jpg',
+  map_character_id text,
   accent_color text not null default '#d96b43',
   map_style text not null default 'fresh' check (map_style in ('fresh', 'storybook')),
   daily_reminder_enabled boolean not null default false,
