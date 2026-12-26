@@ -124,25 +124,42 @@
       </div>
 
       <div class="space-y-3 rounded-2xl bg-[var(--bg-paper-soft)] p-4 border border-[var(--border-warm)]">
-        <div class="grid grid-cols-2 gap-2.5">
-          <div>
-            <label class="block text-[11px] font-bold text-[var(--ink-secondary)] mb-1">我的暱稱</label>
-            <input
-              v-model="adminForm.name"
-              type="text"
-              class="w-full rounded-xl bg-[var(--bg-paper)] border border-[var(--border-warm)] px-3 py-2 text-xs text-[var(--ink-primary)]"
-            />
-          </div>
-          <div>
-            <label class="block text-[11px] font-bold text-[var(--ink-secondary)] mb-1">目標類型</label>
-            <select
-              v-model="adminForm.goalType"
-              class="w-full rounded-xl bg-[var(--bg-paper)] border border-[var(--border-warm)] px-2.5 py-2 text-xs text-[var(--ink-primary)]"
+        <div>
+          <label class="block text-[11px] font-bold text-[var(--ink-secondary)] mb-1">我的暱稱</label>
+          <input
+            v-model="adminForm.name"
+            type="text"
+            class="w-full rounded-xl bg-[var(--bg-paper)] border border-[var(--border-warm)] px-3 py-2 text-xs text-[var(--ink-primary)]"
+          />
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-bold text-[var(--ink-secondary)] mb-1.5">目標類型</label>
+          <div class="grid grid-cols-3 gap-1.5" role="radiogroup" aria-label="目標類型">
+            <button
+              v-for="opt in GOAL_TYPE_OPTIONS"
+              :key="opt.id"
+              type="button"
+              role="radio"
+              :aria-checked="adminForm.goalType === opt.id"
+              class="rounded-xl px-2 py-2 text-left border transition-all cursor-pointer"
+              :class="
+                adminForm.goalType === opt.id
+                  ? 'bg-[var(--sage-soft)] border-[var(--sage)] text-[var(--ink-primary)] shadow-xs'
+                  : 'bg-[var(--bg-paper)] border-[var(--border-warm)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)]'
+              "
+              @click="selectGoalType(opt.id)"
             >
-              <option value="weight_loss">數值遞減（如減重）</option>
-              <option value="numeric_up">數值累積（如慢跑/存錢）</option>
-              <option value="milestone_only">純階段事件（手動插旗）</option>
-            </select>
+              <div
+                class="text-xs font-black leading-tight"
+                :class="adminForm.goalType === opt.id ? 'text-[var(--sage)]' : 'text-[var(--ink-primary)]'"
+              >
+                {{ opt.label }}
+              </div>
+              <div class="text-[10px] text-[var(--ink-muted)] mt-0.5 leading-snug truncate">
+                {{ opt.shortHint }}
+              </div>
+            </button>
           </div>
         </div>
 
@@ -155,7 +172,7 @@
           />
         </div>
 
-        <div v-if="adminForm.goalType !== 'milestone_only'" class="grid grid-cols-3 gap-2">
+        <div v-if="adminGoalConfig.usesNumericMetric" class="grid grid-cols-3 gap-2">
           <div>
             <label class="block text-[11px] font-bold text-[var(--ink-secondary)] mb-1">起點</label>
             <input v-model.number="adminForm.startValue" type="number" step="0.1" class="w-full rounded-xl bg-[var(--bg-paper)] border border-[var(--border-warm)] px-2.5 py-2 text-xs" />
@@ -172,13 +189,16 @@
       </div>
 
       <div class="space-y-2">
-        <div class="flex items-center justify-between">
+        <div class="flex items-center justify-between gap-2">
           <span class="text-xs font-bold text-[var(--ink-primary)]">5 階段里程碑（點選任一站展開編輯）</span>
-          <label v-if="adminForm.goalType !== 'milestone_only'" class="inline-flex items-center gap-1.5 text-[11px] text-[var(--ink-secondary)] cursor-pointer">
+          <label v-if="adminGoalConfig.usesNumericMetric" class="inline-flex items-center gap-1.5 text-[11px] text-[var(--ink-secondary)] cursor-pointer shrink-0">
             <input v-model="autoRecalcStages" type="checkbox" />
             <span>依起終點均分</span>
           </label>
         </div>
+        <p v-if="adminGoalConfig.usesNumericMetric" class="text-[11px] text-[var(--ink-muted)]">
+          {{ autoRecalcStages ? '已勾選均分：各站數值會依起終點自動均分並鎖定；取消勾選即可自訂每站數值。' : '未勾選均分：可自由設定每站的達成數值，打卡達到該數值就會自動解鎖。' }}
+        </p>
 
         <div class="divide-y divide-[var(--border-warm)] rounded-2xl border border-[var(--border-warm)] bg-[var(--bg-paper-soft)]/60 overflow-hidden">
           <div v-for="st in adminForm.stages" :key="st.index">
@@ -193,7 +213,7 @@
                 </span>
                 <div class="min-w-0">
                   <div class="text-xs font-bold text-[var(--ink-primary)] truncate">
-                    {{ st.title }} · {{ st.targetLabel }}
+                    {{ st.title || `第 ${st.index} 站` }} · {{ st.targetLabel || '尚未設定條件' }}
                   </div>
                   <div class="text-[10.5px] text-[var(--ink-muted)] truncate">{{ st.rewardTitle }}</div>
                 </div>
@@ -212,12 +232,26 @@
                   :placeholder="`第 ${st.index} 站名稱`"
                   class="rounded-xl bg-[var(--bg-paper)] border border-[var(--border-warm)] px-2.5 py-2 text-xs font-bold"
                 />
+                <div v-if="adminGoalConfig.usesNumericMetric" class="relative flex items-center">
+                  <input
+                    v-model.number="st.targetValue"
+                    type="number"
+                    step="0.1"
+                    :disabled="autoRecalcStages"
+                    placeholder="達成數值"
+                    class="w-full rounded-xl bg-[var(--bg-paper)] border border-[var(--border-warm)] pl-2.5 pr-11 py-2 font-display text-xs font-bold disabled:opacity-55"
+                    @input="syncStageTargetLabel(st)"
+                  />
+                  <span class="pointer-events-none absolute right-2.5 text-[11px] font-bold text-[var(--ink-muted)]">
+                    {{ adminForm.unit }}
+                  </span>
+                </div>
                 <input
+                  v-else
                   v-model="st.targetLabel"
                   type="text"
-                  :disabled="autoRecalcStages && adminForm.goalType !== 'milestone_only'"
-                  placeholder="達成條件"
-                  class="rounded-xl bg-[var(--bg-paper)] border border-[var(--border-warm)] px-2.5 py-2 text-xs disabled:opacity-55"
+                  placeholder="達成條件（例如：完成初稿）"
+                  class="rounded-xl bg-[var(--bg-paper)] border border-[var(--border-warm)] px-2.5 py-2 text-xs"
                 />
               </div>
               <input
@@ -693,6 +727,17 @@ import { useWebPush } from '~/composables/useWebPush'
 import { useWishcraftStore } from '~/composables/useWishcraftStore'
 import { validateSeasonDateRange } from '~/utils/seasonDate'
 import { compressImageToWebP } from '~/utils/imageCompress'
+import {
+  GOAL_TYPE_OPTIONS,
+  buildEvenlySpacedStages,
+  formatStageTargetLabel,
+  getGoalTypeConfig
+} from '~/config/goalTypes'
+import {
+  AVATAR_PRESETS,
+  DEFAULT_HABIT_PRESETS,
+  TRAVELER_COLOR_PALETTE
+} from '~/config/presets'
 import type { GoalType, StageMilestone } from '~/types/wishcraft'
 
 const { isConfigured, authUser, bypassAuthForDemo, currentSpaceId, partnerStatus, signOut } = useSupabaseSync()
@@ -728,21 +773,17 @@ const {
 } = useWishcraftStore()
 
 const newHabitTitle = ref('')
-const quickHabitPresets: { title: string; tier: 'core' | 'bonus' }[] = [
-  { title: '喝水 1800ml', tier: 'core' },
-  { title: '吃滿滿蔬菜', tier: 'core' },
-  { title: '飯後散步 10 分鐘', tier: 'core' },
-  { title: '12 點前睡覺', tier: 'core' },
-  { title: '睡前伸展 5 分鐘', tier: 'core' },
-  { title: '運動 25 分鐘', tier: 'bonus' },
-  { title: '閱讀 20 分鐘', tier: 'bonus' }
-]
+const quickHabitPresets = DEFAULT_HABIT_PRESETS.map(p => ({
+  title: p.shortTitle,
+  subtitle: p.subtitle,
+  tier: p.tier
+}))
 
-function addPresetHabit(preset: { title: string; tier: 'core' | 'bonus' }) {
+function addPresetHabit(preset: { title: string; subtitle: string; tier: 'core' | 'bonus' }) {
   if (me.value.habits.some(h => h.title === preset.title)) return
   addHabit({
     title: preset.title,
-    subtitle: '每日微習慣 · +1 互動積分',
+    subtitle: preset.subtitle || '每日微習慣 · +1 互動積分',
     icon: '',
     tier: preset.tier
   })
@@ -766,14 +807,11 @@ const settingsTabs = [
   { key: 'space' as const, label: '配對設定' }
 ]
 
-const avatarPresets = [
-  { label: '預設插畫 A', src: '/images/avatar-a.jpg' },
-  { label: '預設插畫 B', src: '/images/avatar-b.jpg' }
-]
+const avatarPresets = AVATAR_PRESETS
 const isCustomProfileAvatar = computed(
   () => !avatarPresets.some(p => p.src === profileForm.avatarImage)
 )
-const colorPalette = ['#d96b43', '#4f8a6e', '#4a8db7', '#e59a24', '#8d6cab']
+const colorPalette = TRAVELER_COLOR_PALETTE
 
 const profileForm = reactive({
   name: me.value.name,
@@ -849,8 +887,66 @@ watch(() => me.value.id, pid => {
   loadFormFor(pid)
 })
 
-function saveAdminForm() {
-  updateTravelerAdmin(editingTargetId.value, {
+const adminGoalConfig = computed(() => getGoalTypeConfig(adminForm.goalType))
+
+function selectGoalType(nextType: GoalType) {
+  adminForm.goalType = nextType
+  const cfg = getGoalTypeConfig(nextType)
+  if (cfg.usesNumericMetric) {
+    recalcStageLabelsLive()
+  }
+}
+
+function syncStageTargetLabel(st: StageMilestone) {
+  if (!adminGoalConfig.value.usesNumericMetric) return
+  const num = Number(st.targetValue)
+  if (!Number.isFinite(num)) return
+  st.targetLabel = formatStageTargetLabel({
+    goalType: adminForm.goalType,
+    targetValue: num,
+    unit: adminForm.unit
+  })
+}
+
+function recalcStageLabelsLive() {
+  if (!adminGoalConfig.value.usesNumericMetric) return
+  if (autoRecalcStages.value) {
+    const start = Number(adminForm.startValue)
+    const target = Number(adminForm.targetValue)
+    if (!Number.isFinite(start) || !Number.isFinite(target)) return
+    const nextStages = buildEvenlySpacedStages({
+      goalType: adminForm.goalType,
+      startValue: start,
+      targetValue: target,
+      unit: adminForm.unit,
+      stages: adminForm.stages
+    })
+    adminForm.stages.forEach((st, idx) => {
+      st.targetValue = nextStages[idx].targetValue
+      st.targetLabel = nextStages[idx].targetLabel
+    })
+    return
+  }
+  adminForm.stages.forEach(st => {
+    syncStageTargetLabel(st)
+  })
+}
+
+watch(
+  [
+    autoRecalcStages,
+    () => adminForm.goalType,
+    () => adminForm.startValue,
+    () => adminForm.targetValue,
+    () => adminForm.unit
+  ],
+  () => {
+    recalcStageLabelsLive()
+  }
+)
+
+async function saveAdminForm() {
+  await updateTravelerAdmin(editingTargetId.value, {
     ...adminForm,
     autoRecalcStages: autoRecalcStages.value
   })

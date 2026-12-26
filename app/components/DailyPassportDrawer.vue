@@ -9,13 +9,13 @@
           :style="{ borderColor: me.color }"
         />
         <p class="text-xs font-medium text-[var(--ink-secondary)] leading-snug">
-          記錄數值推進地圖，微習慣累積積分換互動卡
+          {{ goalConfig.checkInHint }}
         </p>
       </div>
 
       <!-- 2 秒快記今日數值 -->
       <div
-        v-if="me.goalType !== 'milestone_only'"
+        v-if="goalConfig.usesNumericMetric"
         class="mb-4 rounded-2xl bg-[var(--bg-paper-soft)] p-3 border border-[var(--border-warm)] space-y-2.5"
       >
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -84,7 +84,7 @@
                 :step="stepSize"
                 inputmode="decimal"
                 placeholder="0"
-                class="w-24 rounded-xl bg-[var(--bg-paper)] border border-[var(--border-strong)] pl-6 pr-2 py-1 text-center font-display text-sm font-bold text-[var(--ink-primary)] focus:outline-none focus:border-[var(--sage)]"
+                class="w-28 rounded-xl bg-[var(--bg-paper)] border border-[var(--border-strong)] pl-6 pr-2 py-1 text-center font-display text-sm font-bold text-[var(--ink-primary)] focus:outline-none focus:border-[var(--sage)]"
                 @keyup.enter="submitMetric"
               />
               <input
@@ -94,7 +94,7 @@
                 min="0"
                 :step="stepSize"
                 inputmode="decimal"
-                class="w-24 rounded-xl bg-[var(--bg-paper)] border border-[var(--border-strong)] px-2 py-1 text-center font-display text-sm font-bold text-[var(--ink-primary)] focus:outline-none focus:border-[var(--sage)]"
+                class="w-28 rounded-xl bg-[var(--bg-paper)] border border-[var(--border-strong)] px-2 py-1 text-center font-display text-sm font-bold text-[var(--ink-primary)] focus:outline-none focus:border-[var(--sage)]"
                 @keyup.enter="submitMetric"
               />
             </div>
@@ -125,27 +125,89 @@
         >
           <template v-if="submissionPreview.valid">
             <span>
-              目前 <b class="font-display text-[var(--ink-primary)]">{{ me.currentValue }} {{ me.unit }}</b>
+              目前 <b class="font-display text-[var(--ink-primary)]">{{ formatMetricNumber(me.currentValue) }} {{ me.unit }}</b>
               → 記錄後
-              <b class="font-display text-[var(--sage)]">{{ submissionPreview.nextValue }} {{ me.unit }}</b>
+              <b class="font-display text-[var(--sage)]">{{ formatMetricNumber(submissionPreview.nextValue) }} {{ me.unit }}</b>
             </span>
           </template>
           <span v-else>
-            目前 <b class="font-display text-[var(--ink-primary)]">{{ me.currentValue }} {{ me.unit }}</b>，輸入本次{{ me.goalType === 'weight_loss' ? '減少' : '新增' }}量（同日多次記錄會自動{{ me.goalType === 'weight_loss' ? '扣減' : '累加' }}）
+            目前 <b class="font-display text-[var(--ink-primary)]">{{ formatMetricNumber(me.currentValue) }} {{ me.unit }}</b>，輸入本次{{ me.goalType === 'weight_loss' ? '減少' : '新增' }}量（同日多次記錄會自動{{ me.goalType === 'weight_loss' ? '扣減' : '累加' }}）
           </span>
         </div>
 
         <div class="pt-2 border-t border-[var(--border-warm)] flex items-center justify-between gap-2 text-[11px]">
           <template v-if="nextStageInfo">
             <span class="text-[var(--ink-secondary)] truncate">
-              下一站：<b class="text-[var(--ink-primary)]">第 {{ nextStageInfo.index }} 站 · {{ nextStageInfo.title }}</b>（目標 {{ nextStageInfo.targetValue }} {{ me.unit }}）
+              下一站：<b class="text-[var(--ink-primary)]">第 {{ nextStageInfo.index }} 站 · {{ nextStageInfo.title }}</b>（目標 {{ formatMetricNumber(nextStageInfo.targetValue) }} {{ me.unit }}）
             </span>
             <span class="shrink-0 font-display font-bold text-[var(--sage)]">
-              還差 {{ nextStageInfo.remaining }} {{ me.unit }}
+              還差 {{ formatMetricNumber(nextStageInfo.remaining) }} {{ me.unit }}
             </span>
           </template>
           <span v-else class="font-bold text-[var(--sage)]">
             🎉 本季 5 個階段已全部抵達！
+          </span>
+        </div>
+      </div>
+
+      <!-- 階段任務型：今日進度小記為主、下一站階段進度置底 -->
+      <div
+        v-else
+        class="mb-4 rounded-2xl bg-[var(--bg-paper-soft)] p-3.5 border border-[var(--border-warm)] space-y-2.5"
+      >
+        <div class="flex items-center justify-between gap-2">
+          <div class="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--ink-secondary)]">
+            <Target class="h-3.5 w-3.5" :stroke-width="2" />
+            <span>今日進度小記</span>
+            <span v-if="todayMilestoneNote" class="rounded-full bg-[var(--sage-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--sage)]">
+              今日已記
+            </span>
+          </div>
+          <span class="rounded-full bg-[var(--bg-paper)] border border-[var(--border-warm)] px-2 py-0.5 font-display text-[10.5px] font-bold text-[var(--ink-secondary)]">
+            已完成 {{ unlockedStageCount }} / {{ me.stages.length }} 站
+          </span>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <input
+            v-model="milestoneNoteInput"
+            type="text"
+            maxlength="120"
+            placeholder="寫一句今天推進了什麼（隨時可記，不需等階段完成）"
+            class="flex-1 min-w-0 rounded-xl bg-[var(--bg-paper)] border border-[var(--border-strong)] px-3 py-1.5 text-xs text-[var(--ink-primary)] focus:outline-none focus:border-[var(--sage)]"
+            @keyup.enter="submitMilestoneNote"
+          />
+          <button
+            type="button"
+            :disabled="!milestoneNoteInput.trim()"
+            class="btn-tactile shrink-0 whitespace-nowrap rounded-xl bg-[var(--sage)] px-3.5 py-1.5 text-xs font-bold text-white cursor-pointer disabled:opacity-40"
+            @click="submitMilestoneNote"
+          >
+            記錄
+          </button>
+        </div>
+
+        <div class="pt-2.5 border-t border-[var(--border-warm)] flex items-center justify-between gap-2 text-[11px]">
+          <template v-if="nextMilestoneStage">
+            <div class="min-w-0">
+              <div class="text-[var(--ink-secondary)] truncate">
+                下一站：<b class="text-[var(--ink-primary)]">第 {{ nextMilestoneStage.index }} 站 · {{ nextMilestoneStage.title }}</b>
+              </div>
+              <div v-if="nextMilestoneStage.targetLabel" class="text-[10.5px] text-[var(--ink-muted)] truncate mt-0.5">
+                達成條件：{{ nextMilestoneStage.targetLabel }}
+              </div>
+            </div>
+            <button
+              type="button"
+              class="shrink-0 inline-flex items-center gap-1 rounded-xl bg-[var(--bg-paper)] border border-[var(--border-strong)] px-2.5 py-1.5 text-[11px] font-bold text-[var(--ink-primary)] hover:border-[var(--sage)] hover:text-[var(--sage)] transition-colors cursor-pointer"
+              @click="toggleStageManual(me.id, nextMilestoneStage.index)"
+            >
+              <Check class="h-3 w-3" :stroke-width="2.4" />
+              <span>標記本站完成</span>
+            </button>
+          </template>
+          <span v-else class="font-bold text-[var(--sage)]">
+            🎉 本季 5 個階段已全部完成！
           </span>
         </div>
       </div>
@@ -358,8 +420,11 @@ import {
   X
 } from 'lucide-vue-next'
 import { DARE_CARDS, TRUTH_CARDS } from '~/data/truthOrDareCards'
+import { getGoalTypeConfig } from '~/config/goalTypes'
 import { useSupabaseSync } from '~/composables/useSupabaseSync'
 import { useWishcraftStore } from '~/composables/useWishcraftStore'
+import { getLocalToday } from '~/utils/seasonDate'
+import { formatMetricNumber, resolveMetricStepSize } from '~/utils/formatMetric'
 import {
   buildMetricInputModeStorageKey,
   computeMetricSubmission,
@@ -368,7 +433,25 @@ import {
   type MetricInputMode
 } from '~/utils/metricInputMode'
 
-const { me, partner, interactionCards, toggleHabit, logMetric, redeemTruthOrDareCard, showToast } = useWishcraftStore()
+const { me, partner, interactionCards, toggleHabit, logMetric, logMilestoneNote, toggleStageManual, redeemTruthOrDareCard, showToast } = useWishcraftStore()
+const goalConfig = computed(() => getGoalTypeConfig(me.value.goalType))
+const unlockedStageCount = computed(() => me.value.stages.filter(st => st.unlocked).length)
+const nextMilestoneStage = computed(() => me.value.stages.find(st => !st.unlocked) || null)
+const todayMilestoneNote = computed(() => {
+  const today = getLocalToday()
+  return me.value.metricLogs.find(l => l.date === today)?.note || ''
+})
+const milestoneNoteInput = ref(todayMilestoneNote.value)
+
+watch(todayMilestoneNote, val => {
+  milestoneNoteInput.value = val
+})
+
+async function submitMilestoneNote() {
+  const trimmed = milestoneNoteInput.value.trim()
+  if (!trimmed) return
+  await logMilestoneNote(trimmed)
+}
 const myRedeemedCardCount = computed(
   () => interactionCards.value.filter(c => c.fromId === me.value.id).length
 )
@@ -489,7 +572,13 @@ watch(
   }
 )
 
-const stepSize = computed(() => (me.value.goalType === 'weight_loss' ? 0.1 : 1))
+const stepSize = computed(() =>
+  resolveMetricStepSize({
+    goalType: me.value.goalType,
+    startValue: me.value.startValue,
+    targetValue: me.value.targetValue
+  })
+)
 
 const submissionPreview = computed(() => {
   const rawInput = inputMode.value === 'delta' ? Number(deltaInput.value) : Number(metricInput.value)

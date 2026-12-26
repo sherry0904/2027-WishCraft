@@ -448,6 +448,7 @@ import { Compass, Sparkles } from 'lucide-vue-next'
 import { useWishcraftStore } from '~/composables/useWishcraftStore'
 import { buildSeasonDurationPresets, getDaysBetween, getLocalToday, getSmartSeasonEndDate, isValidLocalDate, validateSeasonDateRange } from '~/utils/seasonDate'
 import { useSupabaseSync } from '~/composables/useSupabaseSync'
+import { GOAL_TYPE_OPTIONS } from '~/config/goalTypes'
 import type { GoalType } from '~/types/wishcraft'
 
 const {
@@ -483,11 +484,10 @@ const selectedRecap = computed(() => getAnnualRecapForYear(selectedRecapYear.val
 const meUnlockedStages = computed(() => me.value.stages.filter(s => s.unlocked).length)
 const partnerUnlockedStages = computed(() => partner.value.stages.filter(s => s.unlocked).length)
 
-const goalTypes: { key: GoalType; label: string }[] = [
-  { key: 'weight_loss', label: '數值遞減' },
-  { key: 'numeric_up', label: '數值累積' },
-  { key: 'milestone_only', label: '階段事件' }
-]
+const goalTypes: { key: GoalType; label: string }[] = GOAL_TYPE_OPTIONS.map(opt => ({
+  key: opt.id,
+  label: opt.label
+}))
 
 const nextForm = reactive({
   nextName: '',

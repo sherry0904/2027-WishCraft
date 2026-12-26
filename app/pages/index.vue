@@ -51,7 +51,7 @@
               <span class="font-display text-[10px] font-bold text-[#f6d365] shrink-0">{{ Math.round(me.mapProgress) }}%</span>
             </div>
             <div class="text-[10px] text-white/75 truncate">
-              {{ me.currentValue }}→{{ me.targetValue }}{{ me.unit }}
+              {{ formatHudGoalSummary(me) }}
             </div>
           </div>
         </button>
@@ -96,8 +96,8 @@
                 </span>
                 <span v-else class="font-display text-[10px] font-bold text-[#89c7eb]">{{ Math.round(partner.mapProgress) }}%</span>
               </div>
-              <div class="text-[10px] text-white/75 truncate max-w-[74px]">
-                {{ partnerStatus === 'left' ? '原紀錄已保留' : `${partner.currentValue}→${partner.targetValue}${partner.unit}` }}
+              <div class="text-[10px] text-white/75 truncate max-w-[84px]">
+                {{ partnerStatus === 'left' ? '原紀錄已保留' : formatHudGoalSummary(partner) }}
               </div>
             </div>
           </button>
@@ -229,7 +229,7 @@
       :subtitle="
         me.goalType === 'milestone_only'
           ? `${todayShortLabel} · ${me.goalTitle}`
-          : `${todayShortLabel} · ${me.goalTitle}（${me.currentValue} → ${me.targetValue} ${me.unit}）`
+          : `${todayShortLabel} · ${me.goalTitle}（${formatMetricNumber(me.currentValue)} → ${formatMetricNumber(me.targetValue)} ${me.unit}）`
       "
       @close="activeSheet = null"
     >
@@ -257,7 +257,7 @@
             <img :src="partner.avatarImage" :alt="partner.name" class="h-11 w-11 rounded-full object-cover border-2" :style="{ borderColor: partner.color }" />
             <div>
               <div class="text-xs font-black text-[var(--ink-primary)]">
-                目前 {{ partner.currentValue }} / {{ partner.targetValue }} {{ partner.unit }}
+                {{ partner.goalType === 'milestone_only' ? `已完成 ${partner.stages.filter(s => s.unlocked).length} / ${partner.stages.length} 站` : `目前 ${formatMetricNumber(partner.currentValue)} / ${formatMetricNumber(partner.targetValue)} ${partner.unit}` }}
               </div>
               <div class="text-[11px] text-[var(--ink-secondary)]">地圖總進度 {{ Math.round(partner.mapProgress) }}%</div>
             </div>
@@ -338,7 +338,7 @@
       v-if="canShowGameHud"
       :open="activeSheet === 'journey'"
       title="階段趨勢與每日紀錄"
-      subtitle="支援切換本季／近 30 天／全部曲線與補記"
+      :subtitle="me.goalType === 'milestone_only' ? '記錄每日推進足跡，完成階段即可插旗' : '支援切換本季／近 30 天／全部曲線與補記'"
       @close="activeSheet = null"
     >
       <JourneyTrendView />
@@ -363,7 +363,7 @@
       subtitle="編輯個人資料、自己的目標、配對碼與通知"
       @close="activeSheet = null"
     >
-      <CampSettingsView />
+      <CampSettingsView v-if="activeSheet === 'settings'" />
     </GameBottomSheet>
 
     <!-- Email 6 碼免密碼登入閘道（有設 Supabase 且未登入時出現） -->
@@ -450,7 +450,17 @@ import {
 } from 'lucide-vue-next'
 import { useWishcraftStore } from '~/composables/useWishcraftStore'
 import { useSupabaseSync } from '~/composables/useSupabaseSync'
+import { formatMetricCompact, formatMetricNumber } from '~/utils/formatMetric'
 import type { ArrivalAlbumTab, ArrivalGiftItem } from '~/utils/arrivalGifts'
+import type { TravelerProfile } from '~/types/wishcraft'
+
+function formatHudGoalSummary(t: TravelerProfile): string {
+  if (t.goalType === 'milestone_only') {
+    const done = t.stages.filter(s => s.unlocked).length
+    return `${done}/${t.stages.length} 站`
+  }
+  return `${formatMetricCompact(t.currentValue)}→${formatMetricCompact(t.targetValue)}${t.unit}`
+}
 
 const {
   appScreen,

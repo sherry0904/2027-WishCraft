@@ -1,12 +1,12 @@
 <template>
   <div class="space-y-6 pb-4">
-    <!-- 階段事件型：專屬進度總覽（隱藏不適用的體重折線圖） -->
-    <section v-if="me.goalType === 'milestone_only'" class="pb-5 border-b border-[var(--border-warm)] space-y-3">
+    <!-- 階段事件型：專屬進度總覽與每日進度小記時間軸 -->
+    <section v-if="!goalConfig.usesNumericMetric" class="pb-5 border-b border-[var(--border-warm)] space-y-3.5">
       <div class="flex items-start justify-between gap-2">
         <div>
           <h2 class="text-base font-black text-[var(--ink-primary)]">{{ me.goalTitle }}</h2>
           <p class="text-[11px] text-[var(--ink-secondary)] mt-0.5">
-            階段事件型目標：每完成一站就點下方「標記完成」，角色會在地圖上往前走
+            階段任務型目標：寫下每日進度小記累積足跡，完成一站就點下方「標記完成」推進地圖
           </p>
         </div>
         <span class="shrink-0 rounded-full bg-[var(--sage-soft)] px-3 py-1 font-display text-xs font-black text-[var(--sage)]">
@@ -24,6 +24,76 @@
             class="h-full rounded-full bg-[var(--sage)] transition-all duration-500"
             :style="{ width: `${Math.round(me.mapProgress)}%` }"
           />
+        </div>
+      </div>
+
+      <!-- 每日進度小記：新增／補記 + 時間軸 -->
+      <div class="rounded-2xl bg-[var(--bg-paper-soft)] p-3.5 border border-[var(--border-warm)] space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-black text-[var(--ink-primary)]">每日進度小記</span>
+          <span class="text-[11px] font-display text-[var(--ink-muted)]">共 {{ milestoneNotes.length }} 則</span>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <input
+            v-model="milestoneNoteDate"
+            type="date"
+            class="rounded-xl bg-[var(--bg-paper)] border border-[var(--border-warm)] px-2.5 py-1.5 font-display text-xs text-[var(--ink-primary)]"
+          />
+          <input
+            v-model="milestoneNoteText"
+            type="text"
+            maxlength="120"
+            placeholder="記錄這天推進了什麼..."
+            class="flex-1 min-w-[160px] rounded-xl bg-[var(--bg-paper)] border border-[var(--border-strong)] px-3 py-1.5 text-xs text-[var(--ink-primary)] focus:outline-none focus:border-[var(--sage)]"
+            @keyup.enter="submitMilestoneNote"
+          />
+          <button
+            type="button"
+            :disabled="!milestoneNoteText.trim()"
+            class="btn-tactile shrink-0 rounded-xl bg-[var(--sage)] px-3 py-1.5 text-xs font-bold text-white cursor-pointer disabled:opacity-40"
+            @click="submitMilestoneNote"
+          >
+            儲存
+          </button>
+        </div>
+
+        <div v-if="milestoneNotes.length === 0" class="rounded-xl bg-[var(--bg-paper)]/70 px-3 py-3 text-center text-[11px] text-[var(--ink-muted)]">
+          還沒有進度小記，隨時寫下一句今天推進了什麼吧
+        </div>
+
+        <div v-else class="space-y-2">
+          <div class="divide-y divide-[var(--border-warm)] rounded-xl bg-[var(--bg-paper)] border border-[var(--border-warm)] overflow-hidden">
+            <button
+              v-for="item in visibleMilestoneNotes"
+              :key="item.date"
+              type="button"
+              class="w-full text-left px-3 py-2.5 flex items-start gap-2.5 hover:bg-[var(--bg-paper-soft)]/70 transition-colors cursor-pointer"
+              @click="pickMilestoneNote(item)"
+            >
+              <span class="shrink-0 font-display text-[11px] font-bold text-[var(--sage)] pt-0.5">{{ item.date }}</span>
+              <span class="text-xs text-[var(--ink-primary)] leading-relaxed break-words">{{ item.note }}</span>
+            </button>
+          </div>
+
+          <div v-if="remainingMilestoneNotes > 0 || milestoneNoteLimit > 5" class="flex items-center justify-center gap-2">
+            <button
+              v-if="remainingMilestoneNotes > 0"
+              type="button"
+              class="rounded-full bg-[var(--bg-paper)] border border-[var(--border-warm)] px-3.5 py-1 text-[11px] font-bold text-[var(--ink-secondary)] hover:border-[var(--ink-primary)] hover:text-[var(--ink-primary)] cursor-pointer"
+              @click="milestoneNoteLimit += 10"
+            >
+              查看更多（還有 {{ remainingMilestoneNotes }} 則）
+            </button>
+            <button
+              v-if="milestoneNoteLimit > 5"
+              type="button"
+              class="rounded-full px-3 py-1 text-[11px] font-bold text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer"
+              @click="milestoneNoteLimit = 5"
+            >
+              收合
+            </button>
+          </div>
         </div>
       </div>
     </section>
@@ -61,7 +131,7 @@
         <div class="rounded-2xl bg-[var(--bg-paper-soft)] p-2.5 text-center border border-[var(--border-warm)]">
           <div class="text-[10px] text-[var(--ink-muted)]">起點</div>
           <div class="font-display text-sm font-bold text-[var(--ink-primary)]">
-            {{ me.startValue }} <span class="text-[11px]">{{ me.unit }}</span>
+            {{ formatMetricNumber(me.startValue) }} <span class="text-[11px]">{{ me.unit }}</span>
           </div>
         </div>
         <div class="rounded-2xl bg-[var(--sage-soft)] p-2.5 text-center border border-[var(--sage)]/30">
@@ -69,13 +139,13 @@
             {{ isCumulativeGoal ? '目前累積' : '目前最新' }}
           </div>
           <div class="font-display text-sm font-bold text-[var(--sage)]">
-            {{ me.currentValue }} <span class="text-[11px]">{{ me.unit }}</span>
+            {{ formatMetricNumber(me.currentValue) }} <span class="text-[11px]">{{ me.unit }}</span>
           </div>
         </div>
         <div class="rounded-2xl bg-[var(--bg-paper-soft)] p-2.5 text-center border border-[var(--border-warm)]">
           <div class="text-[10px] text-[var(--ink-muted)]">終點目標</div>
           <div class="font-display text-sm font-bold text-[var(--terracotta)]">
-            {{ me.targetValue }} <span class="text-[11px]">{{ me.unit }}</span>
+            {{ formatMetricNumber(me.targetValue) }} <span class="text-[11px]">{{ me.unit }}</span>
           </div>
         </div>
       </div>
@@ -88,11 +158,11 @@
         <span class="font-display font-bold text-[var(--ink-primary)]">{{ inspectedPoint.date }}</span>
         <div class="flex items-center gap-3">
           <span class="text-[var(--ink-secondary)]">
-            {{ isCumulativeGoal ? '當日累積：' : '當日紀錄：' }}<b class="font-display text-[var(--ink-primary)]">{{ inspectedPoint.raw }} {{ me.unit }}</b>
+            {{ isCumulativeGoal ? '當日累積：' : '當日紀錄：' }}<b class="font-display text-[var(--ink-primary)]">{{ formatMetricNumber(inspectedPoint.raw) }} {{ me.unit }}</b>
           </span>
           <span class="text-[var(--sage)]">
             <template v-if="inspectedPoint.stepDelta !== null">
-              較前次：<b class="font-display">{{ inspectedPoint.stepDelta > 0 ? `+${inspectedPoint.stepDelta}` : inspectedPoint.stepDelta }} {{ me.unit }}</b>
+              較前次：<b class="font-display">{{ inspectedPoint.stepDelta > 0 ? `+${formatMetricNumber(inspectedPoint.stepDelta)}` : formatMetricNumber(inspectedPoint.stepDelta) }} {{ me.unit }}</b>
             </template>
             <template v-else>起始紀錄</template>
           </span>
@@ -181,7 +251,7 @@
               font-weight="700"
               :fill="me.color"
             >
-              {{ pt.raw }}
+              {{ formatMetricCompact(pt.raw) }}
             </text>
             <!-- 首尾日期標示 -->
             <text
@@ -252,9 +322,9 @@
             >
               <span class="font-display font-medium text-[var(--ink-secondary)]">{{ row.date }}</span>
               <div class="flex items-center gap-3">
-                <span class="font-display font-bold text-[var(--ink-primary)]">{{ row.raw }} {{ me.unit }}</span>
-                <span class="font-display text-[11px] text-[var(--sage)] w-16 text-right">
-                  {{ row.stepDelta !== null ? (row.stepDelta > 0 ? `+${row.stepDelta}` : row.stepDelta) : '起始' }}
+                <span class="font-display font-bold text-[var(--ink-primary)]">{{ formatMetricNumber(row.raw) }} {{ me.unit }}</span>
+                <span class="font-display text-[11px] text-[var(--sage)] w-20 text-right">
+                  {{ row.stepDelta !== null ? (row.stepDelta > 0 ? `+${formatMetricNumber(row.stepDelta)}` : formatMetricNumber(row.stepDelta)) : '起始' }}
                 </span>
               </div>
             </div>
@@ -295,7 +365,7 @@
             </div>
           </div>
           <button
-            v-if="me.goalType === 'milestone_only'"
+            v-if="!goalConfig.usesNumericMetric"
             type="button"
             class="shrink-0 rounded-full px-3 py-1 text-[10px] font-bold border cursor-pointer transition-colors"
             :class="
@@ -323,13 +393,39 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { ChevronDown } from 'lucide-vue-next'
+import { getGoalTypeConfig } from '~/config/goalTypes'
 import { useWishcraftStore } from '~/composables/useWishcraftStore'
 import { calculateMovingAverage } from '~/utils/movingAverage'
+import { formatMetricCompact, formatMetricNumber } from '~/utils/formatMetric'
 import { getLocalToday, isValidLocalDate } from '~/utils/seasonDate'
 
-const { space, me, logMetric, toggleStageManual } = useWishcraftStore()
+const { space, me, logMetric, logMilestoneNote, toggleStageManual } = useWishcraftStore()
+const goalConfig = computed(() => getGoalTypeConfig(me.value.goalType))
 const unlockedStageCount = computed(() => me.value.stages.filter(s => s.unlocked).length)
-const isCumulativeGoal = computed(() => me.value.goalType === 'numeric_up')
+const isCumulativeGoal = computed(() => goalConfig.value.direction === 'up')
+
+const milestoneNoteDate = ref(getLocalToday())
+const milestoneNoteText = ref('')
+const milestoneNoteLimit = ref(5)
+const milestoneNotes = computed(() =>
+  [...me.value.metricLogs]
+    .filter(l => typeof l.note === 'string' && l.note.trim().length > 0)
+    .sort((a, b) => b.date.localeCompare(a.date))
+)
+const visibleMilestoneNotes = computed(() => milestoneNotes.value.slice(0, milestoneNoteLimit.value))
+const remainingMilestoneNotes = computed(() => Math.max(0, milestoneNotes.value.length - visibleMilestoneNotes.value.length))
+
+function pickMilestoneNote(item: { date: string; note?: string }) {
+  milestoneNoteDate.value = item.date
+  milestoneNoteText.value = item.note || ''
+}
+
+async function submitMilestoneNote() {
+  const trimmed = milestoneNoteText.value.trim()
+  if (!trimmed || !isValidLocalDate(milestoneNoteDate.value)) return
+  await logMilestoneNote(trimmed, milestoneNoteDate.value)
+  milestoneNoteText.value = ''
+}
 
 const showDailyTable = ref(false)
 const selectedRange = ref<'season' | '30' | 'all'>('season')
@@ -382,8 +478,7 @@ watch(
 const inspectedPoint = computed(() => chartSeries.value.find(d => d.date === selectedDate.value) || chartSeries.value[chartSeries.value.length - 1] || null)
 
 function formatTickValue(val: number): string {
-  const rounded = Math.round(val * 10) / 10
-  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1)
+  return formatMetricCompact(val)
 }
 
 const chartBounds = computed(() => {

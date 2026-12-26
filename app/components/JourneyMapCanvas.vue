@@ -91,7 +91,7 @@
             class="mb-1 rounded-full px-2 py-0.5 text-[9.5px] font-bold text-white shadow-md whitespace-nowrap border border-white/50"
             :style="{ backgroundColor: partner.color }"
           >
-            {{ partner.name }} · {{ Math.round(displayPartnerProgress) }}%
+            {{ formatTravelerBubbleText(partner) }}
           </div>
           <div class="map-pin-3d h-12 w-12 overflow-hidden rounded-full border-[3px] border-white bg-[#fcf8ee]">
             <img :src="partner.avatarImage" :alt="partner.name" class="h-full w-full object-cover" />
@@ -131,7 +131,7 @@
               class="mb-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold text-white shadow-md whitespace-nowrap border border-white/60"
               :style="{ backgroundColor: me.color }"
             >
-              {{ me.name }} · {{ Math.round(displayMeProgress) }}%
+              {{ formatTravelerBubbleText(me) }}
             </div>
             <div class="relative">
               <span
@@ -237,6 +237,7 @@
 import { computed, ref, watch } from 'vue'
 import { BIOME_STATIONS, useWishcraftStore } from '~/composables/useWishcraftStore'
 import { useSupabaseSync } from '~/composables/useSupabaseSync'
+import { formatMetricCompact } from '~/utils/formatMetric'
 import type { BiomeStation, TravelerProfile } from '~/types/wishcraft'
 
 const props = defineProps<{
@@ -396,7 +397,7 @@ const TRAIL_WAYPOINTS = computed(() =>
         { left: 50, top: 32 }, // 往觀星台折向左
         { left: 39, top: 29 }, // 第 4 站觀星台旁左彎
         { left: 49, top: 24 }, // 往雪地階梯
-        { left: 56, top: 18 }  // 100% 雪頂終點
+        { left: 56, top: 21 }  // 100% 雪頂終點（保留上方氣泡不被賽季膠囊遮擋）
       ]
     : [
         { left: 48, top: 76 },
@@ -409,7 +410,7 @@ const TRAIL_WAYPOINTS = computed(() =>
         { left: 45, top: 36 },
         { left: 37, top: 31 },
         { left: 52, top: 25 },
-        { left: 57, top: 19 }
+        { left: 57, top: 21 }
       ]
 )
 
@@ -423,7 +424,7 @@ function interpolateOnTrail(progress: number, lateralShift: number, verticalShif
   const p1 = waypoints[idx + 1]
   return {
     left: Math.max(14, Math.min(86, p0.left + (p1.left - p0.left) * t + lateralShift)),
-    top: Math.max(15, Math.min(78, p0.top + (p1.top - p0.top) * t + verticalShift))
+    top: Math.max(19, Math.min(78, p0.top + (p1.top - p0.top) * t + verticalShift))
   }
 }
 
@@ -465,6 +466,14 @@ function getStage(traveler: TravelerProfile, stageIndex: number) {
 function isStationUnlockedByMe(stationIndex: number) {
   if (stationIndex === 0) return true
   return Boolean(getStage(me.value, stationIndex)?.unlocked)
+}
+
+function formatTravelerBubbleText(t: TravelerProfile): string {
+  if (t.goalType === 'milestone_only') {
+    const done = t.stages.filter(s => s.unlocked).length
+    return `${t.name} · ${done}/${t.stages.length} 站`
+  }
+  return `${t.name} · ${formatMetricCompact(t.currentValue)}${t.unit}`
 }
 
 function getMyStageCompactLabel(stationIndex: number) {

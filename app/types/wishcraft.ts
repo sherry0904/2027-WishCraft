@@ -36,6 +36,7 @@ export interface HabitItem {
 export interface MetricEntry {
   date: string
   value: number
+  note?: string
 }
 
 export interface TravelerProfile {

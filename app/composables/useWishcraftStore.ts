@@ -9,6 +9,7 @@ import { calculateMovingAverage } from '~/utils/movingAverage'
 import { calculateGoalProgress } from '~/utils/goalProgress'
 import { resolveAppScreen, type AppScreen } from '~/utils/appScreen'
 import { extractPrivateMediaPath, toStoredMediaValue } from '~/utils/mediaPath'
+import { buildEvenlySpacedStages, formatStageTargetLabel, getGoalTypeConfig } from '~/config/goalTypes'
 import type {
   BiomeStation,
   DailyChallengeRecord,
@@ -783,7 +784,11 @@ export function useWishcraftStore() {
 
       const mLogs = (allLogs || []).filter(l => l.user_id === mUid)
       if (mLogs.length > 0) {
-        t.metricLogs = mLogs.map(l => ({ date: l.log_date, value: Number(l.value) }))
+        t.metricLogs = mLogs.map(l => ({
+          date: l.log_date,
+          value: Number(l.value),
+          note: l.note || undefined
+        }))
         t.currentValue = t.metricLogs[t.metricLogs.length - 1].value
       } else {
         t.currentValue = t.startValue
@@ -1398,8 +1403,8 @@ export function useWishcraftStore() {
 
   function recomputeMapProgress(t: TravelerProfile) {
     if (t.goalType !== 'milestone_only') {
-      // 直接以最新一筆紀錄計算地圖進度與階段達標（趨勢頁仍保留 7 日移動平均線供檢視長期走勢）
-      const latestVal = t.metricLogs.length ? t.metricLogs[t.metricLogs.length - 1].value : t.currentValue
+      // 直接以目前最新數值計算地圖進度與階段達標，避免歷史或階段小記的舊值污染解鎖狀態
+      const latestVal = t.currentValue
       const newlyUnlockedStages: StageMilestone[] = []
       for (const st of t.stages) {
         const hit =
@@ -1690,6 +1695,47 @@ export function useWishcraftStore() {
         .then(() => {})
       syncMyStagesToSupabase(t)
     }
+  }
+
+  async function logMilestoneNote(note: string, customDate?: string): Promise<{ ok: boolean; error?: string }> {
+    const cleanNote = note.trim()
+    if (!cleanNote) return { ok: false, error: '請輸入今日進度小記' }
+    const t = me.value
+    const targetDate = customDate || getRecentDate(0)
+    const existing = t.metricLogs.find(m => m.date === targetDate)
+    const preservedValue = existing
+      ? existing.value
+      : Number.isFinite(t.currentValue)
+        ? t.currentValue
+        : t.startValue
+    if (existing) {
+      existing.note = cleanNote
+    } else {
+      t.metricLogs.push({ date: targetDate, value: preservedValue, note: cleanNote })
+      t.metricLogs.sort((a, b) => a.date.localeCompare(b.date))
+    }
+
+    if (sync.client && sync.authUser.value && sync.currentSpaceId.value) {
+      const { error } = await sync.client
+        .from('metric_logs')
+        .upsert(
+          {
+            space_id: sync.currentSpaceId.value,
+            user_id: sync.authUser.value.id,
+            log_date: targetDate,
+            value: preservedValue,
+            note: cleanNote
+          },
+          { onConflict: 'space_id,user_id,log_date' }
+        )
+      if (error) {
+        showToast(`儲存進度小記失敗：${error.message}`)
+        return { ok: false, error: error.message }
+      }
+    }
+
+    showToast(`已記錄 ${targetDate} 進度小記！`)
+    return { ok: true }
   }
 
   function toggleStageManual(travelerId: 'A' | 'B', stageIndex: number) {
@@ -2006,7 +2052,7 @@ export function useWishcraftStore() {
     }
   }
 
-  function updateTravelerAdmin(
+  async function updateTravelerAdmin(
     travelerId: 'A' | 'B',
     payload: {
       name: string
@@ -2019,8 +2065,9 @@ export function useWishcraftStore() {
       stages: StageMilestone[]
       autoRecalcStages?: boolean
     }
-  ) {
+  ): Promise<{ ok: boolean; error?: string }> {
     const t = travelers.value[travelerId]
+    const prevUnit = t.unit
     t.name = payload.name.trim() || t.name
     t.goalTitle = payload.goalTitle.trim() || t.goalTitle
     t.goalType = payload.goalType
@@ -2029,28 +2076,40 @@ export function useWishcraftStore() {
     t.unit = payload.unit.trim() || t.unit
     t.weeklyRechargeQuota = Math.max(0, Math.min(7, payload.weeklyRechargeQuota))
 
-    if (payload.autoRecalcStages && payload.goalType !== 'milestone_only') {
-      const diff = (t.targetValue - t.startValue) / 5
-      t.stages = payload.stages.map((st, idx) => {
-        const stepVal = Math.round((t.startValue + diff * (idx + 1)) * 10) / 10
-        const delta = Math.round((stepVal - t.startValue) * 10) / 10
-        return {
-          ...st,
-          targetValue: stepVal,
-          targetLabel: t.goalType === 'weight_loss' ? `${delta}${t.unit}` : `${stepVal}${t.unit}`
-        }
-      })
+    const cfg = getGoalTypeConfig(t.goalType)
+    if (cfg.usesNumericMetric) {
+      if (payload.autoRecalcStages) {
+        t.stages = buildEvenlySpacedStages({
+          goalType: t.goalType,
+          startValue: t.startValue,
+          targetValue: t.targetValue,
+          unit: t.unit,
+          stages: payload.stages
+        })
+      } else {
+        t.stages = payload.stages.map(st => {
+          const numericVal = Number.isFinite(Number(st.targetValue)) ? Number(st.targetValue) : t.targetValue
+          return {
+            ...st,
+            targetValue: numericVal,
+            targetLabel: formatStageTargetLabel({
+              goalType: t.goalType,
+              targetValue: numericVal,
+              unit: t.unit
+            })
+          }
+        })
+      }
     } else {
       t.stages = payload.stages.map(st => ({ ...st }))
     }
 
     recomputeMapProgress(t)
-    showToast(`已更新 ${t.name} 的目標與 5 階段設定`)
 
     if (sync.client && sync.authUser.value && sync.currentSpaceId.value && travelerId === 'A') {
       const uid = sync.authUser.value.id
       const spaceId = sync.currentSpaceId.value
-      sync.client
+      const { error: memberErr } = await sync.client
         .from('space_members')
         .update({
           goal_title: t.goalTitle,
@@ -2062,14 +2121,27 @@ export function useWishcraftStore() {
         })
         .eq('space_id', spaceId)
         .eq('user_id', uid)
-        .then(() => {})
-      sync.client
+
+      if (memberErr) {
+        showToast(`儲存目標設定失敗：${memberErr.message}`)
+        return { ok: false, error: memberErr.message }
+      }
+
+      const { error: profErr } = await sync.client
         .from('profiles')
         .update({ display_name: t.name, updated_at: new Date().toISOString() })
         .eq('id', uid)
-        .then(() => {})
+
+      if (profErr) {
+        showToast(`同步名稱失敗：${profErr.message}`)
+        return { ok: false, error: profErr.message }
+      }
+
       syncMyStagesToSupabase(t)
     }
+
+    showToast(`已更新 ${t.name} 的目標與 5 階段設定`)
+    return { ok: true }
   }
 
   function addHabit(payload: { title: string; subtitle: string; icon: string; tier: 'core' | 'bonus' }) {
@@ -2138,7 +2210,7 @@ export function useWishcraftStore() {
         t.avatarImage = uploaded.displayUrl
         storedAvatar = uploaded.storageRef
       }
-      await sync.client
+      const { error: profUpdateErr } = await sync.client
         .from('profiles')
         .update({
           display_name: t.name,
@@ -2148,6 +2220,10 @@ export function useWishcraftStore() {
           updated_at: new Date().toISOString()
         })
         .eq('id', uid)
+      if (profUpdateErr) {
+        showToast(`更新個人資料失敗：${profUpdateErr.message}`)
+        return
+      }
     }
   }
 
@@ -2216,14 +2292,18 @@ export function useWishcraftStore() {
             shared_wish: space.value.sharedWish
           })
           .eq('id', sync.currentSpaceId.value)
-          .then(() => {})
+          .then(({ error }) => {
+            if (error) showToast(`更新旅程設定失敗：${error.message}`)
+          })
       }
       if (payload.mapStyle) {
         sync.client
           .from('profiles')
           .update({ map_style: payload.mapStyle, updated_at: new Date().toISOString() })
           .eq('id', sync.authUser.value.id)
-          .then(() => {})
+          .then(({ error }) => {
+            if (error) showToast(`更新地圖風格失敗：${error.message}`)
+          })
       }
     }
   }
@@ -2854,6 +2934,7 @@ export function useWishcraftStore() {
     toggleHabit,
     activateRechargeDay,
     logMetric,
+    logMilestoneNote,
     toggleStageManual,
     sendPostcard,
     redeemTruthOrDareCard,

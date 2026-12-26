@@ -577,6 +577,12 @@ import { useWishcraftStore } from '~/composables/useWishcraftStore'
 import { buildSeasonDurationPresets, getDaysBetween, getLocalToday, getSmartSeasonEndDate, isValidLocalDate, validateSeasonDateRange } from '~/utils/seasonDate'
 import { useSupabaseSync } from '~/composables/useSupabaseSync'
 import { compressImageToWebP } from '~/utils/imageCompress'
+import { GOAL_TYPE_OPTIONS } from '~/config/goalTypes'
+import {
+  AVATAR_PRESETS,
+  DEFAULT_HABIT_PRESETS,
+  TRAVELER_COLOR_PALETTE
+} from '~/config/presets'
 import type { GoalType } from '~/types/wishcraft'
 
 const emit = defineEmits<{
@@ -642,21 +648,18 @@ watch(
   { immediate: true }
 )
 
-const avatarPresets = [
-  { label: '預設插畫 A', src: '/images/avatar-a.jpg' },
-  { label: '預設插畫 B', src: '/images/avatar-b.jpg' }
-]
+const avatarPresets = AVATAR_PRESETS
 const isCustomAvatar = computed(
   () => !avatarPresets.some(p => p.src === form.avatarImage)
 )
 
-const colorPalette = ['#d96b43', '#4f8a6e', '#4a8db7', '#e59a24', '#8d6cab']
+const colorPalette = TRAVELER_COLOR_PALETTE
 
-const goalTypes: { key: GoalType; label: string; hint: string }[] = [
-  { key: 'numeric_up', label: '數值累積', hint: '往上累積的數字' },
-  { key: 'weight_loss', label: '數值遞減', hint: '往下減少的數字' },
-  { key: 'milestone_only', label: '階段事件', hint: '分 5 步完成的事' }
-]
+const goalTypes: { key: GoalType; label: string; hint: string }[] = GOAL_TYPE_OPTIONS.map(opt => ({
+  key: opt.id,
+  label: opt.label,
+  hint: opt.shortHint
+}))
 
 const milestonePlaceholders = [
   '第 1 站達成條件（例：決定主題或完成準備）',
@@ -666,16 +669,12 @@ const milestonePlaceholders = [
   '第 5 站達成條件（例：正式完成或驗收）'
 ]
 
-const habitPresets: { title: string; subtitle: string; tier: 'core' | 'bonus' }[] = [
-  { title: '喝水 1800ml', subtitle: '順順補充水分，維持精神', tier: 'core' },
-  { title: '至少一餐有滿滿蔬菜', subtitle: '用加法滋養身體', tier: 'core' },
-  { title: '飯後散步或伸展 10 分鐘', subtitle: '輕鬆不流汗也可以', tier: 'core' },
-  { title: '12 點前放下手機', subtitle: '好好睡覺才有體力', tier: 'core' },
-  { title: '今天有記帳或少買一杯含糖飲', subtitle: '輕量生活自律', tier: 'core' },
-  { title: '睡前伸展或深呼吸 5 分鐘', subtitle: '放鬆身心準備入睡', tier: 'core' },
-  { title: '有氧或肌力運動 25 分鐘', subtitle: '流汗舒壓、累積體能', tier: 'bonus' },
-  { title: '閱讀或專心學習 20 分鐘', subtitle: '每天前進一點點的長期複利', tier: 'bonus' }
-]
+const habitPresets: { title: string; subtitle: string; tier: 'core' | 'bonus' }[] =
+  DEFAULT_HABIT_PRESETS.map(p => ({
+    title: p.title,
+    subtitle: p.subtitle,
+    tier: p.tier
+  }))
 
 const customHabitInput = ref('')
 const customHabitTier = ref<'core' | 'bonus'>('core')
