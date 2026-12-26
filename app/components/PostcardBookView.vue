@@ -959,6 +959,17 @@ import {
   sortInteractionCards
 } from '~/utils/albumList'
 
+const props = withDefaults(
+  defineProps<{
+    initialTab?: 'postcards' | 'campfire' | 'cards' | 'wishes'
+    initialPostcardFilter?: 'all' | 'inbox' | 'sent' | 'coupons'
+  }>(),
+  {
+    initialTab: 'postcards',
+    initialPostcardFilter: 'all'
+  }
+)
+
 defineEmits<{ (e: 'openCompose'): void }>()
 
 const {
@@ -993,7 +1004,13 @@ const {
   showToast
 } = useWishcraftStore()
 
-const albumTab = ref<'postcards' | 'campfire' | 'cards' | 'wishes'>('postcards')
+const albumTab = ref<'postcards' | 'campfire' | 'cards' | 'wishes'>(props.initialTab)
+watch(
+  () => props.initialTab,
+  next => {
+    if (next) albumTab.value = next
+  }
+)
 // 停留在明信片頁時先保留「未讀」標籤方便辨認新訊息；切換頁籤或關閉紀念冊時自動標記已讀
 watch(albumTab, (_next, prev) => {
   if (prev === 'postcards') {
@@ -1036,7 +1053,13 @@ function submitNewWish() {
   newWishTitle.value = ''
   newWishNote.value = ''
 }
-const filter = ref<'all' | 'inbox' | 'sent' | 'coupons'>('all')
+const filter = ref<'all' | 'inbox' | 'sent' | 'coupons'>(props.initialPostcardFilter)
+watch(
+  () => props.initialPostcardFilter,
+  next => {
+    if (next) filter.value = next
+  }
+)
 const postcardMonth = ref<string>('all')
 watch(filter, (_next, prev) => {
   visibleCount.postcards = PAGE_SIZE

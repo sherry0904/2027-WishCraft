@@ -8,6 +8,7 @@
     >
       <button
         type="button"
+        data-gift-target="orb"
         class="map-pin-3d relative flex h-13 w-13 flex-col items-center justify-center rounded-full border-2 border-[#fcf9f2] bg-[#d96b43] text-white cursor-grab active:cursor-grabbing transition-transform hover:scale-105"
         aria-label="開啟今日營火支線"
       >
@@ -383,6 +384,14 @@ function submitChallenge() {
   draftChallengeNote.value = ''
   draftPhoto.value = ''
 }
+
+function openWithTab(tab: 'question' | 'challenge') {
+  subTab.value = tab
+  isOpen.value = true
+  markTodayOrbOpened()
+}
+
+defineExpose({ openWithTab })
 
 function goToAlbum() {
   isOpen.value = false

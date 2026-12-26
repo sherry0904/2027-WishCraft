@@ -28,7 +28,7 @@
      - 支線冊「挑戰進行中」補齊照片預覽、移除與格式錯誤提示；今日營火支線與支線冊同步補上「對方已完成／已收藏」解鎖提示；將 70 題純問答題由 `dailyChallenges.ts` 移至 `dailyQuestions.ts`（問答庫 435 題），並補上 70 題真實動手／拍照小挑戰（小挑戰庫 365 題）。
      - 旅途紀念冊（`PostcardBookView.vue` 與 `app/utils/albumList.ts`、`tests/albumList.test.mjs`）全面加入「預設顯示最新 10 筆＋查看更多」、明信片跨月動態月份下拉選單、支線冊依日期新到舊混排＋分類篩選、互動卡待回覆置頂＋分類篩選、許願池「已圓夢的心願」折疊區與照片 `loading="lazy"`。
      - 趨勢頁（`JourneyTrendView.vue`）移除 7 日平滑均線，改為附 Y 軸刻度與漸層面積的單一真實每日折線圖（摘要顯示 `目前最新`／`目前累積` 與 `較前次 +/-Δ`），並將「管理日常微習慣」移至「設定 → 我的目標」（`CampSettingsView.vue`）。
-     - 移除打卡頁與設定頁的「充電日」UI 與每週額度欄位；完成 Storage 媒體照片私有化（[20261226_private_media_bucket.sql](./supabase/migrations/20261226_private_media_bucket.sql) 將 `wishcraft-media` 改為私有 bucket 並以 RLS 限同空間活躍旅伴存取，前端以 [app/utils/mediaPath.ts](./app/utils/mediaPath.ts) 存 `storage://` 路徑並批次換取 1 小時限時 Signed URL，補上 `tests/mediaPath.test.mjs`）；補齊 PWA 專屬 App 圖示與每日 21:00 溫柔提醒推播排程（`vercel.json` + `/api/cron/daily-reminder` + `tests/dailyReminder.test.mjs`）。
+     - 移除打卡頁與設定頁的「充電日」UI 與每週額度欄位；完成 Storage 媒體照片私有化（[20261226_private_media_bucket.sql](./supabase/migrations/20261226_private_media_bucket.sql) 將 `wishcraft-media` 改為私有 bucket 並以 RLS 限同空間活躍旅伴存取，前端以 [app/utils/mediaPath.ts](./app/utils/mediaPath.ts) 存 `storage://` 路徑並批次換取 1 小時限時 Signed URL，補上 `tests/mediaPath.test.mjs`）；補齊 PWA 專屬 App 圖示、每日 21:00 溫柔提醒推播排程與獨立雙開關（`vercel.json` + `/api/cron/daily-reminder` + `tests/dailyReminder.test.mjs` + `20261226_daily_reminder_preference.sql`）；新增上線驚喜接力飛收動畫（`ArrivalGiftRelay.vue` + `app/utils/arrivalGifts.ts` + `tests/arrivalGifts.test.mjs`），並於底部「今日打卡」鈕顯示本人頭像方便辨識目前帳號。
    - **實體手機 PWA 推播與忘記密碼驗收**：請先至 Supabase SQL Editor 執行 `supabase/migrations/20261226_private_media_bucket.sql`，待本地改動 push 部署至 Vercel 後，雙機加入主畫面實測推播與照片載入並清理測試帳號即可正式啟用。
 
 6. **未來公開分享給多組朋友時的選配升級**

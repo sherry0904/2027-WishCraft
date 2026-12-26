@@ -169,9 +169,10 @@
         <!-- 紀念冊 -->
         <button
           type="button"
+          data-gift-target="album"
           class="relative flex h-11 w-11 items-center justify-center rounded-full text-white/80 hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
           aria-label="旅途紀念冊"
-          @click="activeSheet = 'postcards'"
+          @click="openAlbumSheet('postcards', 'all')"
         >
           <BookOpen class="h-5 w-5" :stroke-width="1.8" />
           <span
@@ -182,13 +183,17 @@
           </span>
         </button>
 
-        <!-- 中央主行動鈕：今日打卡與記體重 -->
+        <!-- 中央主行動鈕：今日打卡與記數值（帶出本人頭像，一眼識別目前登入帳號） -->
         <button
           type="button"
-          class="btn-tactile flex-1 inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full bg-[#4f8a6e] py-2.5 px-4 text-xs font-black text-white cursor-pointer"
+          class="btn-tactile flex-1 inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full bg-[#4f8a6e] py-2 px-3.5 text-xs font-black text-white cursor-pointer"
           @click="activeSheet = 'passport'"
         >
-          <PenLine class="h-4 w-4 shrink-0" :stroke-width="2.2" />
+          <img
+            :src="me.avatarImage"
+            :alt="me.name"
+            class="h-5.5 w-5.5 rounded-full object-cover shrink-0 ring-2 ring-white/80"
+          />
           <span>{{ meCoreTotal > 0 ? `今日打卡 · ${meCoreDone}/${meCoreTotal}` : '今日記錄' }}</span>
         </button>
 
@@ -320,7 +325,12 @@
       subtitle="明信片、現實小券與雙方支線回憶"
       @close="activeSheet = null"
     >
-      <PostcardBookView v-if="activeSheet === 'postcards'" @open-compose="activeSheet = null; isPostcardModalOpen = true" />
+      <PostcardBookView
+        v-if="activeSheet === 'postcards'"
+        :initial-tab="albumInitialTab"
+        :initial-postcard-filter="albumInitialPostcardFilter"
+        @open-compose="activeSheet = null; isPostcardModalOpen = true"
+      />
     </GameBottomSheet>
 
     <!-- 4. 體重趨勢與每日明細抽屜 -->
@@ -363,7 +373,14 @@
     <OnboardingWizard v-if="appScreen === 'onboarding'" @space-created="isInviteSheetOpen = true" />
 
     <!-- 側邊可拖曳「今日支線」懸浮圓球 -->
-    <FloatingSideQuestOrb v-if="canShowGameHud" />
+    <FloatingSideQuestOrb v-if="canShowGameHud" ref="sideQuestOrbRef" />
+
+    <!-- 上線驚喜接力飛收動畫（新明信片／小券／互動卡／支線／心願依序飄出並飛進對應按鈕） -->
+    <ArrivalGiftRelay
+      v-if="canShowGameHud"
+      :ready="activeSheet === null && !isMapWalking && !isPostcardModalOpen && !isInviteSheetOpen"
+      @open-gift="handleOpenArrivalGift"
+    />
 
     <!-- 階段抵達藏書票紀念卡（等抽屜關閉、角色沿路走到站點後再盛大登場） -->
     <StageKeepsakeModal v-if="canShowGameHud" :ready="activeSheet === null && !isMapWalking" />
@@ -426,7 +443,6 @@ import {
   BookOpen,
   Mail,
   Moon,
-  PenLine,
   SlidersHorizontal,
   Sun,
   TrendingUp,
@@ -434,6 +450,7 @@ import {
 } from 'lucide-vue-next'
 import { useWishcraftStore } from '~/composables/useWishcraftStore'
 import { useSupabaseSync } from '~/composables/useSupabaseSync'
+import type { ArrivalAlbumTab, ArrivalGiftItem } from '~/utils/arrivalGifts'
 
 const {
   appScreen,
@@ -506,8 +523,25 @@ function handleOpenPostcard() {
 
 type SheetKey = null | 'passport' | 'partner' | 'postcards' | 'journey' | 'season' | 'settings'
 const activeSheet = ref<SheetKey>(null)
+const albumInitialTab = ref<ArrivalAlbumTab>('postcards')
+const albumInitialPostcardFilter = ref<'all' | 'inbox' | 'sent' | 'coupons'>('all')
+const sideQuestOrbRef = ref<{ openWithTab: (tab: 'question' | 'challenge') => void } | null>(null)
 const isMapWalking = ref(false)
 const isPostcardModalOpen = ref(false)
+
+function openAlbumSheet(tab: ArrivalAlbumTab, postcardFilter: 'all' | 'inbox' | 'sent' | 'coupons' = 'all') {
+  albumInitialTab.value = tab
+  albumInitialPostcardFilter.value = postcardFilter
+  activeSheet.value = 'postcards'
+}
+
+function handleOpenArrivalGift(gift: ArrivalGiftItem) {
+  if (gift.target === 'orb') {
+    sideQuestOrbRef.value?.openWithTab(gift.orbTab || 'question')
+    return
+  }
+  openAlbumSheet(gift.albumTab || 'postcards', gift.postcardFilter || 'all')
+}
 const isInviteSheetOpen = ref(false)
 
 function closePrivatePanels() {
