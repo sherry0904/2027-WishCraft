@@ -9,14 +9,9 @@
       <button
         type="button"
         data-gift-target="orb"
-        class="map-pin-3d relative flex h-13 w-13 flex-col items-center justify-center rounded-full border-2 border-[#fcf9f2] bg-[#d96b43] text-white cursor-grab active:cursor-grabbing transition-transform hover:scale-105"
+        class="relative flex h-13 w-13 flex-col items-center justify-center rounded-full border-2 border-[#fcf9f2] bg-[#d96b43] text-white shadow-[0_10px_24px_rgba(24,27,36,0.38)] cursor-grab active:cursor-grabbing transition-transform hover:scale-105"
         aria-label="開啟今日營火支線"
       >
-        <span
-          v-if="showOrbAttentionDot"
-          class="pointer-events-none absolute -inset-1.5 rounded-full border-2 border-[#f6d365] animate-ping opacity-60"
-        />
-
         <Flame class="h-5 w-5" :stroke-width="2" />
         <span class="text-[8.5px] font-bold tracking-tight mt-0.5 leading-none">支線</span>
 
