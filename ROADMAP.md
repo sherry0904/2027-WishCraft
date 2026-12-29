@@ -41,6 +41,14 @@
      - 新增 3D 軟黏土全身去背小旅人角色庫 [app/config/characters.ts](./app/config/characters.ts)（4 隻全身小旅人＋保留「大頭照圓牌」，含 3 隻雙影格換腳走路圖），與「個人頭像（大頭貼）」完全分離；支援初次設定（`OnboardingWizard.vue`）與個人資料頁（`CampSettingsView.vue`）挑選，並以 Supabase `profiles.map_character_id` 雲端同步（[20261226_profile_map_character.sql](./supabase/migrations/20261226_profile_map_character.sql)）。
      - 升級地圖角色動態：腳底貼地呼吸、沿路自動左右轉身（前進上坡／倒退下坡皆自然面向行進方向）、雙影格換腳邁步＋淡金腳印尾跡、兩人幾乎同格時左右並肩＋交錯標籤＋上方輕盈愛心、抵達新階段先原地歡呼跳躍 1.5 秒並綻放暖金星星再接藏書票慶賀卡。
      - 配對邀請卡（`CampSettingsView.vue` 與 `index.vue`）新增一鍵「複製邀請碼」純 6 碼按鈕，保留 LINE 分享與複製完整連結。
+   - **頭像閃爍、捲動合成與登出狀態修正（已完成，2026-12-29）**：
+     - [app/utils/mediaPath.ts](./app/utils/mediaPath.ts) 新增 `createSignedUrlCache`（TTL 內沿用同 `?token=`、重傳失效、登出清空，補 `tests/mediaPath.test.mjs`）；[app/composables/useSupabaseSync.ts](./app/composables/useSupabaseSync.ts) 接入快取、補 250ms Realtime 防抖合併，並於 `signOut()` 重設 `bypassAuthForDemo`；[app/composables/useWishcraftStore.ts](./app/composables/useWishcraftStore.ts) 改為先簽完所有媒體再一次性寫入畫面並統一攔截無效 `storage://`；[app/assets/css/main.css](./app/assets/css/main.css) 移除 `.atlas-card` 巢狀 `backdrop-filter`，並於 [app/components/PostcardBookView.vue](./app/components/PostcardBookView.vue) 與 [app/components/GameBottomSheet.vue](./app/components/GameBottomSheet.vue) 補齊捲動穩定化。
+   - **明信片郵戳與站點標示優化（討論中，待使用者確認方案後再實作）**：
+     - **現況問題**：明信片左副標顯示 `CAMP 00 · 草原郵戳 · 寄出 YYYY-MM-DD`，右郵票框又重複顯示 `起點 / 2026`；英文代號（`CAMP 00`、`ST.01`）與「草原郵戳」和實際 3D 地圖地標脫節，也造成資訊重複。
+     - **待選兩案**：
+       - **方案 A（推薦，保留明信片儀式感）**：移除 `CAMP 00`／`ST.01` 系統編號，左副標改為對齊實際地圖 6 個地景的中文名稱（`啟程營地 → 晨霧松林 → 溪畔木屋 → 秘境溫泉 → 星空觀景台 → 雪頂終點`）；右邊虛線郵票框改為日期郵戳（如上排 `MM/DD`、下排 `起點`／`第 X 站`），左邊不再重複顯示日期。
+       - **方案 B（極簡純書信風）**：日常明信片移除郵票框與站點郵戳，只留頭像、名字與日期，僅「階段達標報喜明信片」顯示站點紀念章。
+     - **接手提醒**：動工前先請使用者選定方案 A 或 B；調整 `STATION_BIOMES`（`useWishcraftStore.ts`）與 `PostcardBookView.vue` 時，須相容資料庫中已存的舊版 `postmark_label`，且**切勿影響互動卡使用的 `TRUTH ·`／`DARE ·` 前綴判斷**。
    - **實體手機 PWA 推播與忘記密碼驗收**：請先至 Supabase SQL Editor 執行 `supabase/migrations/20261226_private_media_bucket.sql`、`supabase/migrations/20261226_daily_reminder_preference.sql` 與 `supabase/migrations/20261226_profile_map_character.sql`，部署至 Vercel 後雙機加入主畫面實測推播與照片載入並清理測試帳號即可正式啟用。
 
 6. **AI 接手必讀 · 核心開發原則與維護慣例（Handoff Notes）**
