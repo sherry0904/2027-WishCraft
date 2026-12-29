@@ -43,7 +43,13 @@
      - 配對邀請卡（`CampSettingsView.vue` 與 `index.vue`）新增一鍵「複製邀請碼」純 6 碼按鈕，保留 LINE 分享與複製完整連結。
    - **實體手機 PWA 推播與忘記密碼驗收**：請先至 Supabase SQL Editor 執行 `supabase/migrations/20261226_private_media_bucket.sql`、`supabase/migrations/20261226_daily_reminder_preference.sql` 與 `supabase/migrations/20261226_profile_map_character.sql`，部署至 Vercel 後雙機加入主畫面實測推播與照片載入並清理測試帳號即可正式啟用。
 
-6. **AI 接手必讀 · 設計決策與維護慣例（Handoff Notes）**
+6. **AI 接手必讀 · 核心開發原則與維護慣例（Handoff Notes）**
+   - **核心開發原則（動工前必守，禁止急改打補丁）**：
+     1. **改源頭，不在尾端打補丁（No Tail-Patching）**：變更資料格式、權限或核心流程時，必須將上游寫入點一起整理乾淨，禁止只在函式尾端追加轉換或修補程式，避免中間態寫入畫面造成閃爍或錯亂。
+     2. **外部同步與資源預設考量「頻率與穩定性」（Stable & Coalesced Sync）**：寫 Realtime、輪詢、簽署網址或資料重載邏輯前，必須先處理短時間連觸發的防抖／合併，以及資源網址的快取與差異比對（沒變就不重寫、不換 `?token=` 觸發重抓）。
+     3. **寫 UI 必看「外層容器上下文」（Context-Aware UI）**：加動畫、毛玻璃、定位或捲動樣式時，須連同外層容器（如毛玻璃抽屜、捲動清單、固定 HUD）一起檢查，以手機實機（特別是 iOS Safari）為基準，避免雙層 `backdrop-filter` 或過度使用 `transition-all`。
+     4. **狀態轉移採「成對重置」（Complete State Transitions）**：凡涉及登入／登出、示範／正式、開季／封存等狀態切換，所有會影響 `appScreen` 狀態機的旗標必須在轉移入口成對歸零，避免跨路徑操作殘留舊狀態。
+     5. **驗收必走「非預設的真實路徑」（Test Real Paths, Not Just Defaults）**：單元測試只保底純邏輯；凡涉及檔案上傳、私有權限、即時同步、身分切換或手機捲動，驗收不可只用預設靜態資料走快樂路徑，必須實測真實使用路徑。
    - **單一真相設定檔**：新增或調整目標類型請改 [app/config/goalTypes.ts](./app/config/goalTypes.ts)；預設頭像／代表色／微習慣請改 [app/config/presets.ts](./app/config/presets.ts)；地圖主題與路徑請改 [app/config/mapThemes.ts](./app/config/mapThemes.ts)；3D 軟黏土小旅人造型請改 [app/config/characters.ts](./app/config/characters.ts)；數值顯示與步進請一律透過 [app/utils/formatMetric.ts](./app/utils/formatMetric.ts)。
    - **地圖座標與造型原則**：地圖背景採「療癒微縮 3D 軟黏土等角模型風」，舞台固定鎖定 9:16 滿版置中（避免 `object-cover` 造成細長手機座標偏移），小人以腳底（`-translate-y-full`）對齊道路；個人大頭照（HUD／明信片／打卡鈕）與地圖小旅人分開設定，外觀 ID 統一存 Supabase `profiles.map_character_id`（不用 `localStorage`）。
    - **資料隔離紅線**：`metric_logs` 同時服務數值紀錄與階段小記（`note`），寫入小記時絕不可覆蓋既有 `value`；`recomputeMapProgress()` 以 `t.currentValue` 計算達標，避免歷史或小記資料污染進度。
@@ -52,8 +58,9 @@
      - Realtime 訂閱不可在每次 `hydrateFromSupabase` 重建同 topic channel（會觸發 `cannot add postgres_changes callbacks after subscribe()`）。
      - `useSupabaseClient()` 回傳 `{ client, isConfigured }`，勿當作 `SupabaseClient` 直接呼叫。
      - `CampSettingsView` 在 `index.vue` 必須保留 `v-if="activeSheet === 'settings'"`，確保開啟設定時表單與雲端同步。
+     - 私有媒體 `storage://` 須先經 `createSignedUrlCache`（[app/utils/mediaPath.ts](./app/utils/mediaPath.ts)）完成批次簽署與快取命中後再一次性寫入畫面；`subscribeSpaceRealtime` 保留 250ms 防抖合併；`signOut()` 須一併重設 `bypassAuthForDemo`；`GameBottomSheet` 內捲動卡片勿疊加 `backdrop-filter`。
    - **產品共識**：已移除「充電日」機制；頂部狀態條保持簡潔（以底部「今日打卡」按鈕內的迷你頭像辨識本人帳號）；地圖角色氣泡顯示實質進度而非重複 `%`；媒體採私有 bucket ＋ 1 小時 Signed URL（DB 僅存 `storage://`）；推播採「即時推播」與「每日 21:00 提醒」獨立雙開關（`vercel.json` 使用現代 `schedules` 語法）。
-   - **開發與驗證流程**：目前共有 **61 項單元測試**，每次修改請執行 `node --test tests/*.test.mjs` 與 `HOME=/tmp NUXT_TELEMETRY_DISABLED=1 npm run build` 驗證；日常修改先留本地，**等使用者確認沒問題再 `git push`**；遇到視覺或互動設計取捨先簡短討論再動手。
+   - **開發與驗證流程**：目前共有 **62 項單元測試**，每次修改請執行 `node --test tests/*.test.mjs` 與 `HOME=/tmp NUXT_TELEMETRY_DISABLED=1 npm run build` 驗證；日常修改先留本地，**等使用者確認沒問題再 `git push`**；遇到視覺或互動設計取捨先簡短討論再動手。
 
 7. **未來公開分享給多組朋友時的選配升級**
    - 如未來有大量註冊／忘記密碼寄信需求（超過 Supabase 內建免費每小時 2 封），可在 Supabase 串接 Resend 免費 SMTP（每月 3,000 封免費）。
