@@ -10,6 +10,7 @@ import { calculateGoalProgress } from '~/utils/goalProgress'
 import { resolveAppScreen, type AppScreen } from '~/utils/appScreen'
 import { extractPrivateMediaPath, toStoredMediaValue } from '~/utils/mediaPath'
 import { buildEvenlySpacedStages, formatStageTargetLabel, getGoalTypeConfig } from '~/config/goalTypes'
+import { getThemeStation } from '~/config/mapThemes'
 import type {
   BiomeStation,
   DailyChallengeRecord,
@@ -24,75 +25,6 @@ import type {
   TravelerProfile,
   WishPoolItem
 } from '~/types/wishcraft'
-
-export const BIOME_STATIONS: BiomeStation[] = [
-  {
-    index: 0,
-    name: '草原起點營地',
-    subtitle: '出發！溫柔對待自己的第一天',
-    postmarkLabel: 'CAMP 00 · 草原郵戳',
-    borderAccent: '#4f8a6e',
-    emoji: '⛺',
-    accent: '#4f8a6e',
-    x: 24,
-    y: 86
-  },
-  {
-    index: 1,
-    name: '晨露森林站',
-    subtitle: '第 1 階段 · 建立舒服的節奏',
-    postmarkLabel: 'ST.01 · 晨霧松林郵戳',
-    borderAccent: '#5b9a72',
-    emoji: '🌲',
-    accent: '#5b9a72',
-    x: 70,
-    y: 79
-  },
-  {
-    index: 2,
-    name: '溪畔木屋站',
-    subtitle: '第 2 階段 · 身體開始覺得輕盈',
-    postmarkLabel: 'ST.02 · 溪橋木屋郵戳',
-    borderAccent: '#4a8db7',
-    emoji: '🏡',
-    accent: '#4a8db7',
-    x: 22,
-    y: 55
-  },
-  {
-    index: 3,
-    name: '霧林溫泉站',
-    subtitle: '第 3 階段 · 突破停滯、穩穩前進',
-    postmarkLabel: 'ST.03 · 秘境溫泉郵戳',
-    borderAccent: '#d96b43',
-    emoji: '♨️',
-    accent: '#d96b43',
-    x: 79,
-    y: 39
-  },
-  {
-    index: 4,
-    name: '星空營火站',
-    subtitle: '第 4 階段 · 習慣已經變成日常',
-    postmarkLabel: 'ST.04 · 星空營火郵戳',
-    borderAccent: '#e59a24',
-    emoji: '🔥',
-    accent: '#e59a24',
-    x: 23,
-    y: 28
-  },
-  {
-    index: 5,
-    name: '2027 榮耀山頂',
-    subtitle: '終點站 · 一起實現年度大心願',
-    postmarkLabel: 'SUMMIT · 雪頂榮耀郵戳',
-    borderAccent: '#8d6cab',
-    emoji: '🏔️',
-    accent: '#8d6cab',
-    x: 56,
-    y: 12
-  }
-]
 
 function getRecentDate(daysAgo: number): string {
   const d = new Date()
@@ -297,7 +229,7 @@ function createInitialState() {
         toId: 'A',
         stationIndex: 2,
         stationName: '溪畔木屋站',
-        postmarkLabel: 'ST.02 · 溪橋木屋郵戳',
+        postmarkLabel: '溪畔木屋',
         stampEmoji: '🌲',
         theme: 'sky',
         message: '看到你已經穩定通過第 1 站 -2kg 了超厲害！我先在前面的溪畔木屋幫你生好營火，慢慢走完全沒關係，週末想吃什麼我請客 💛',
@@ -312,7 +244,7 @@ function createInitialState() {
         toId: 'B',
         stationIndex: 1,
         stationName: '晨露森林站',
-        postmarkLabel: 'ST.01 · 晨霧松林郵戳',
+        postmarkLabel: '晨霧松林',
         stampEmoji: '🔥',
         theme: 'sage',
         message: '你也跑太快了吧快破 120 公里了！記得跑完要好好拉筋喔，幫你送上一張肩頸放鬆券 ✨',
@@ -1424,11 +1356,11 @@ export function useWishcraftStore() {
     }
     syncMyStagesToSupabase(me.value)
     if (shouldNotifyPartner) {
-      const biome = BIOME_STATIONS[st.index]
-      const stationLabel = biome?.name || st.title
+      const biome = getThemeStation(mapStyle.value, st.index)
+      const stationLabel = biome.name || st.title
       sendPostcard({
         message: `我已經順利抵達【${stationLabel}】囉！完成第 ${st.index} 階段目標（${st.targetLabel}），一起繼續往前走！`,
-        stampEmoji: biome?.emoji || '',
+        stampEmoji: biome.emoji || '',
         theme: 'sage',
         stationIndexOverride: st.index,
         customToast: `已向 ${partner.value.name} 報喜並寄出【第 ${st.index} 站】紀念明信片！`,
@@ -1809,7 +1741,7 @@ export function useWishcraftStore() {
       typeof payload.stationIndexOverride === 'number'
         ? payload.stationIndexOverride
         : getStationIndexFromProgress(sender.mapProgress)
-    const station = BIOME_STATIONS[stationIdx] || BIOME_STATIONS[0]
+    const station = getThemeStation(mapStyle.value, stationIdx)
 
     const card: PostcardItem = {
       id: `pc-${Date.now()}`,
@@ -1817,7 +1749,7 @@ export function useWishcraftStore() {
       toId: receiver.id,
       stationIndex: station.index,
       stationName: station.name,
-      postmarkLabel: station.postmarkLabel,
+      postmarkLabel: station.name,
       stampEmoji: payload.stampEmoji,
       theme: payload.theme,
       message: payload.message.trim(),
@@ -1830,7 +1762,7 @@ export function useWishcraftStore() {
     postcards.value.unshift(card)
 
     fireWarmConfetti()
-    showToast(payload.customToast || `已蓋上【${station.postmarkLabel}】寄給 ${receiver.name}！`)
+    showToast(payload.customToast || `已蓋上【${station.name}】郵戳寄給 ${receiver.name}！`)
     notifyPartnerBg(
       payload.customPushTitle || `${sender.name} 從【${station.name}】寄了一張明信片給你！`,
       card.message.slice(0, 60)
@@ -1846,7 +1778,7 @@ export function useWishcraftStore() {
           to_user_id: toUid,
           station_index: station.index,
           station_name: station.name,
-          postmark_label: station.postmarkLabel,
+          postmark_label: station.name,
           message: card.message,
           coupon_title: card.couponTitle || null,
           coupon_status: card.couponStatus || null

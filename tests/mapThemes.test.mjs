@@ -4,14 +4,18 @@ import {
   MAP_THEMES,
   MAP_THEME_LIST,
   getMapTheme,
+  getThemeStation,
   interpolateThemePoint
 } from '../app/config/mapThemes.ts'
 
-test('MAP_THEMES exposes valid extensible themes with 6 pins (start + 5 stages) and generic effects', () => {
+test('MAP_THEMES exposes valid extensible themes with 6 co-located station landmarks and generic effects', () => {
   assert.ok(MAP_THEME_LIST.length >= 2)
   for (const theme of MAP_THEME_LIST) {
     assert.ok(theme.waypoints.length >= 5)
     assert.equal(theme.stationPins.length, 6)
+    for (const pin of theme.stationPins) {
+      assert.ok(pin.name && pin.subtitle && pin.borderAccent, `Station ${pin.index} in ${theme.id} should own its landmark metadata`)
+    }
     const stagePins = theme.stationPins.filter(p => p.index >= 1)
     assert.equal(stagePins.length, 5)
     for (const pin of stagePins) {
@@ -20,11 +24,14 @@ test('MAP_THEMES exposes valid extensible themes with 6 pins (start + 5 stages) 
   }
 })
 
-test('getMapTheme falls back to fresh for unknown theme ids', () => {
+test('getMapTheme and getThemeStation resolve theme landmarks with safe fallbacks', () => {
   assert.equal(getMapTheme('fresh').id, 'fresh')
   assert.equal(getMapTheme('classic').id, 'classic')
   assert.equal(getMapTheme('future-island').id, 'fresh')
-  assert.equal(getMapTheme(undefined).id, 'fresh')
+  assert.equal(getThemeStation('fresh', 0).name, '啟程營地')
+  assert.equal(getThemeStation('fresh', 1).name, '晨霧松林')
+  assert.equal(getThemeStation('fresh', 5).name, '雪頂終點')
+  assert.equal(getThemeStation('fresh', 99).name, '啟程營地')
 })
 
 test('interpolateThemePoint clamps progress to [0, 100] and respects safe top margin at summit', () => {

@@ -147,7 +147,7 @@
           {{
             filter === 'coupons'
               ? '寄明信片時順手填寫「附贈一張現實小券」，就會收錄在這裡方便查詢與蓋章紀念。'
-              : '在不同站點寄出的明信片，會自動蓋上該站專屬郵戳與邊框色。'
+              : '寄出的明信片會自動蓋上當下站點郵戳，並換上寄件人的專屬代表色邊框。'
           }}
         </p>
       </div>
@@ -157,7 +157,7 @@
           v-for="card in visiblePostcards"
           :key="card.id"
           class="postcard-frame rounded-3xl p-5 transition-colors overflow-hidden"
-          :style="{ borderTopWidth: '5px', borderTopColor: getStationBorderColor(card.stationIndex) }"
+          :style="{ borderTopWidth: '5px', borderTopColor: travelers[card.fromId].color }"
           @click="card.toId === activePlayerId && !card.read && markPostcardRead(card.id)"
         >
           <div class="flex items-start justify-between gap-3 pb-3 border-b border-dashed border-[var(--border-strong)]">
@@ -193,18 +193,17 @@
                   </span>
                 </div>
                 <div class="text-[11px] font-bold mt-0.5 flex flex-wrap items-center gap-x-1" :style="{ color: getStationBorderColor(card.stationIndex) }">
-                  <span>{{ card.postmarkLabel || card.stationName }}</span>
-                  <span class="whitespace-nowrap">· 寄出 {{ card.createdAt }}</span>
+                  <span>{{ formatPostcardLocationLabel({ stationIndex: card.stationIndex, postmarkLabel: card.postmarkLabel, fallbackLandmark: getStationLandmark(card.stationIndex) }) }}</span>
                 </div>
               </div>
             </div>
 
-            <div class="stamp-perforated flex h-11 min-w-11 px-1.5 flex-col items-center justify-center rounded-lg shrink-0 text-[var(--ink-secondary)]">
-              <span class="text-[10px] font-black leading-tight whitespace-nowrap">
-                {{ card.stationIndex === 0 ? '起點' : `第 ${card.stationIndex} 站` }}
+            <div class="stamp-perforated flex h-11 min-w-12 px-1.5 flex-col items-center justify-center rounded-lg shrink-0 text-[var(--ink-secondary)]">
+              <span class="font-display text-[9px] font-bold text-[var(--ink-muted)] leading-none whitespace-nowrap">
+                {{ parsePostcardStampDate(card.createdAt).year }}
               </span>
-              <span class="text-[8.5px] font-display text-[var(--ink-muted)] mt-0.5">
-                {{ (card.createdAt || '').slice(0, 4) || new Date().getFullYear() }}
+              <span class="font-display text-[11px] font-black leading-tight whitespace-nowrap text-[var(--ink-primary)] mt-0.5">
+                {{ parsePostcardStampDate(card.createdAt).monthDay }}
               </span>
             </div>
           </div>
@@ -955,7 +954,12 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { Bell, Camera, Check, CheckCircle2, ChevronDown, Clock, Flame, Heart, Mail, PenLine, Sparkles, Ticket } from 'lucide-vue-next'
-import { BIOME_STATIONS, useWishcraftStore } from '~/composables/useWishcraftStore'
+import { useWishcraftStore } from '~/composables/useWishcraftStore'
+import { getThemeStation } from '~/config/mapThemes'
+import {
+  formatPostcardLocationLabel,
+  parsePostcardStampDate
+} from '~/utils/postcardPostmark'
 import { compressImageToWebP } from '~/utils/imageCompress'
 import {
   buildMonthOptions,
@@ -979,6 +983,7 @@ defineEmits<{ (e: 'openCompose'): void }>()
 
 const {
   activePlayerId,
+  mapStyle,
   partner,
   travelers,
   regularPostcards,
@@ -1156,7 +1161,11 @@ const visiblePostcards = computed(() =>
 )
 
 function getStationBorderColor(stationIndex: number) {
-  return BIOME_STATIONS[stationIndex]?.borderAccent || '#d96b43'
+  return getThemeStation(mapStyle.value, stationIndex).borderAccent || '#d96b43'
+}
+
+function getStationLandmark(stationIndex: number) {
+  return getThemeStation(mapStyle.value, stationIndex).name
 }
 
 function submitPendingQuestion(id: string) {

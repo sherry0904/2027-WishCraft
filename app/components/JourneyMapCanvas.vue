@@ -50,8 +50,8 @@
         type="button"
         class="group absolute z-20 -translate-x-1/2 -translate-y-1/2 cursor-pointer focus:outline-none"
         :style="{ left: `${pin.left}%`, top: `${pin.top}%` }"
-        :aria-label="BIOME_STATIONS[pin.index].name"
-        @click="selectedStation = BIOME_STATIONS[pin.index]"
+        :aria-label="pin.name"
+        @click="selectedStation = pin"
       >
         <div class="relative flex flex-col items-center transition-transform duration-200 group-hover:scale-110 active:scale-95">
           <!-- 通用站點特效積木（解鎖後常駐微動態，剛抵達時綻放慶祝） -->
@@ -353,12 +353,12 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { BIOME_STATIONS, useWishcraftStore } from '~/composables/useWishcraftStore'
+import { useWishcraftStore } from '~/composables/useWishcraftStore'
 import { useSupabaseSync } from '~/composables/useSupabaseSync'
 import { getMapCharacter } from '~/config/characters'
-import { getMapTheme, interpolateThemePoint, isTrailHeadingLeft } from '~/config/mapThemes'
+import { getMapTheme, interpolateThemePoint, isTrailHeadingLeft, type MapStationPinConfig } from '~/config/mapThemes'
 import { formatMetricCompact } from '~/utils/formatMetric'
-import type { BiomeStation, TravelerProfile } from '~/types/wishcraft'
+import type { TravelerProfile } from '~/types/wishcraft'
 
 const props = defineProps<{
   sheetOpen?: boolean
@@ -375,7 +375,7 @@ const { appScreen, me, partner, theme, mapStyle, hasCompletedOnboarding, toggleS
 const { authUser, partnerUserId } = useSupabaseSync()
 const isWaitingForPartner = computed(() => Boolean(authUser.value && !partnerUserId.value))
 
-const selectedStation = ref<BiomeStation | null>(null)
+const selectedStation = ref<MapStationPinConfig | null>(null)
 
 // 關閉抽屜後才沿路播放角色推進動畫（切換視角時直接定位，絕不誤觸動畫）
 const displayMeProgress = ref(me.value.mapProgress)

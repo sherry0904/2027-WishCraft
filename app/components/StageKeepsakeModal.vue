@@ -111,7 +111,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import confetti from 'canvas-confetti'
-import { BIOME_STATIONS, useWishcraftStore } from '~/composables/useWishcraftStore'
+import { useWishcraftStore } from '~/composables/useWishcraftStore'
+import { getThemeStation } from '~/config/mapThemes'
 
 const props = withDefaults(
   defineProps<{
@@ -120,7 +121,7 @@ const props = withDefaults(
   { ready: true }
 )
 
-const { me, partner, pendingCelebrationStage, dismissStageCelebration } = useWishcraftStore()
+const { me, partner, mapStyle, pendingCelebrationStage, dismissStageCelebration } = useWishcraftStore()
 
 // 等抽屜完全關掉、角色走完步數後停頓 260ms 再跳出慶賀卡＋彩帶，讓抵達感自然連貫
 const isVisible = ref(false)
@@ -186,8 +187,8 @@ onBeforeUnmount(() => {
 })
 
 const stationBiome = computed(() => {
-  if (!pendingCelebrationStage.value) return BIOME_STATIONS[1]
-  return BIOME_STATIONS[pendingCelebrationStage.value.index] || BIOME_STATIONS[1]
+  const idx = pendingCelebrationStage.value?.index ?? 1
+  return getThemeStation(mapStyle.value, idx)
 })
 
 const stationName = computed(() => stationBiome.value.name)
