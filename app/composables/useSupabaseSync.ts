@@ -181,6 +181,7 @@ export function useSupabaseSync() {
     }
     setAuthUser(null)
     clearRealtimeDebounce()
+    bypassAuthForDemo.value = false
     currentSpaceId.value = null
     partnerUserId.value = null
     partnerStatus.value = 'none'

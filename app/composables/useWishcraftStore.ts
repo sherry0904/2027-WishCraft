@@ -920,25 +920,21 @@ export function useWishcraftStore() {
     const signedMediaMap = await sync.resolveSignedMediaUrls(mediaRawCandidates)
     if (!isCurrentSession()) return
 
-    const resolveDisplayUrl = (val?: string | null): string => {
-      if (!val) return ''
+    const resolveDisplayUrl = (val?: string | null, fallback = ''): string => {
+      if (!val) return fallback
       const path = extractPrivateMediaPath(val)
-      return path && signedMediaMap.has(path) ? signedMediaMap.get(path)! : val
+      if (path && signedMediaMap.has(path)) return signedMediaMap.get(path)!
+      // 若私有路徑暫時簽署失敗，絕不把無效的 storage:// 寫進 DOM
+      if (val.startsWith('storage://')) return fallback
+      return val
     }
 
-    const resolveAvatarDisplayUrl = (raw: string, fallback: string): string => {
-      if (!raw) return fallback
-      const resolved = resolveDisplayUrl(raw)
-      if (resolved.startsWith('storage://')) return fallback
-      return resolved || fallback
-    }
-
-    const nextAvatarA = resolveAvatarDisplayUrl(rawAvatarA, travelers.value.A.avatarImage)
+    const nextAvatarA = resolveDisplayUrl(rawAvatarA, travelers.value.A.avatarImage)
     if (nextAvatarA && travelers.value.A.avatarImage !== nextAvatarA) {
       travelers.value.A.avatarImage = nextAvatarA
     }
     if (partnerMember) {
-      const nextAvatarB = resolveAvatarDisplayUrl(rawAvatarB, travelers.value.B.avatarImage || '/images/avatar-b.jpg')
+      const nextAvatarB = resolveDisplayUrl(rawAvatarB, travelers.value.B.avatarImage || '/images/avatar-b.jpg')
       if (nextAvatarB && travelers.value.B.avatarImage !== nextAvatarB) {
         travelers.value.B.avatarImage = nextAvatarB
       }
@@ -946,8 +942,12 @@ export function useWishcraftStore() {
 
     if (rawSeasonHistory) {
       for (const rec of rawSeasonHistory) {
-        if (rec.players?.A?.avatarImage) rec.players.A.avatarImage = resolveDisplayUrl(rec.players.A.avatarImage)
-        if (rec.players?.B?.avatarImage) rec.players.B.avatarImage = resolveDisplayUrl(rec.players.B.avatarImage)
+        if (rec.players?.A?.avatarImage) {
+          rec.players.A.avatarImage = resolveDisplayUrl(rec.players.A.avatarImage, '/images/avatar-a.jpg')
+        }
+        if (rec.players?.B?.avatarImage) {
+          rec.players.B.avatarImage = resolveDisplayUrl(rec.players.B.avatarImage, '/images/avatar-b.jpg')
+        }
       }
       seasonHistory.value = rawSeasonHistory
     }

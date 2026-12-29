@@ -575,7 +575,8 @@
               <img
                 :src="travelers[card.fromId].avatarImage"
                 :alt="travelers[card.fromId].name"
-                class="h-6 w-6 rounded-full object-cover border border-[var(--border-strong)]"
+                decoding="async"
+                class="h-6 w-6 shrink-0 rounded-full object-cover border border-[var(--border-strong)] transform-gpu [backface-visibility:hidden]"
               />
               <span class="text-xs font-black text-[var(--ink-primary)]">
                 {{ travelers[card.fromId].name }} → {{ travelers[card.toId].name }}
@@ -646,7 +647,8 @@
                 <img
                   :src="travelers[card.toId].avatarImage"
                   :alt="travelers[card.toId].name"
-                  class="h-5 w-5 rounded-full object-cover"
+                  decoding="async"
+                  class="h-5 w-5 shrink-0 rounded-full object-cover transform-gpu [backface-visibility:hidden]"
                 />
                 <span class="text-xs font-bold" :style="{ color: travelers[card.toId].color }">
                   {{ travelers[card.toId].name }} 的回覆
@@ -755,7 +757,8 @@
               <img
                 :src="travelers[wish.authorId].avatarImage"
                 :alt="travelers[wish.authorId].name"
-                class="h-7 w-7 rounded-full object-cover shrink-0 mt-0.5 border border-[var(--border-strong)]"
+                decoding="async"
+                class="h-7 w-7 rounded-full object-cover shrink-0 mt-0.5 border border-[var(--border-strong)] transform-gpu [backface-visibility:hidden]"
               />
               <div class="min-w-0">
                 <div class="flex flex-wrap items-center gap-1.5">
@@ -890,7 +893,8 @@
                 <img
                   :src="travelers[wish.authorId].avatarImage"
                   :alt="travelers[wish.authorId].name"
-                  class="h-7 w-7 rounded-full object-cover shrink-0 mt-0.5 border border-[var(--border-strong)]"
+                  decoding="async"
+                  class="h-7 w-7 rounded-full object-cover shrink-0 mt-0.5 border border-[var(--border-strong)] transform-gpu [backface-visibility:hidden]"
                 />
                 <div class="min-w-0">
                   <div class="flex flex-wrap items-center gap-1.5">
