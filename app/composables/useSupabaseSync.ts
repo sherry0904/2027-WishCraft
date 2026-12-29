@@ -2,7 +2,13 @@ import { ref } from 'vue'
 import type { RealtimeChannel, User } from '@supabase/supabase-js'
 import { useSupabaseClient } from '~/composables/useSupabaseClient'
 import { joinExistingSpace } from '~/utils/joinExistingSpace'
-import { STORAGE_MEDIA_BUCKET, extractPrivateMediaPath, toStorageRef } from '~/utils/mediaPath'
+import {
+  STORAGE_MEDIA_BUCKET,
+  createSignedUrlCache,
+  extractPrivateMediaPath,
+  normalizeMediaPath,
+  toStorageRef
+} from '~/utils/mediaPath'
 import type { GoalType, StageMilestone } from '~/types/wishcraft'
 
 const authUser = ref<User | null>(null)
@@ -22,10 +28,22 @@ let realtimeChannel: RealtimeChannel | null = null
 let realtimeSpaceId: string | null = null
 let realtimeChangeHandler: (() => void) | null = null
 let realtimeChannelSeq = 0
+let realtimeDebounceTimer: ReturnType<typeof setTimeout> | null = null
 let authRevision = 0
+const signedUrlCache = createSignedUrlCache()
+
+function clearRealtimeDebounce() {
+  if (realtimeDebounceTimer) {
+    clearTimeout(realtimeDebounceTimer)
+    realtimeDebounceTimer = null
+  }
+}
 
 function setAuthUser(user: User | null) {
-  if (authUser.value?.id !== user?.id) authRevision++
+  if (authUser.value?.id !== user?.id) {
+    authRevision++
+    signedUrlCache.clear()
+  }
   authUser.value = user
 }
 
@@ -162,6 +180,7 @@ export function useSupabaseSync() {
       throw new Error('登入狀態已改變，請重新確認。')
     }
     setAuthUser(null)
+    clearRealtimeDebounce()
     currentSpaceId.value = null
     partnerUserId.value = null
     partnerStatus.value = 'none'
@@ -176,15 +195,20 @@ export function useSupabaseSync() {
       return { ok: false, storageRef: dataUrl, displayUrl: dataUrl }
     }
     try {
+      const cleanPath = normalizeMediaPath(path)
       const blob = dataUrlToBlob(dataUrl)
       const { error } = await client.storage
         .from(STORAGE_MEDIA_BUCKET)
-        .upload(path, blob, { upsert: true, contentType: blob.type })
+        .upload(cleanPath, blob, { upsert: true, contentType: blob.type })
       if (error) return { ok: false, storageRef: dataUrl, displayUrl: dataUrl }
-      const storageRef = toStorageRef(path)
+      signedUrlCache.invalidate(cleanPath)
+      const storageRef = toStorageRef(cleanPath)
       const { data: signed } = await client.storage
         .from(STORAGE_MEDIA_BUCKET)
-        .createSignedUrl(path, 60 * 60)
+        .createSignedUrl(cleanPath, 60 * 60)
+      if (signed?.signedUrl) {
+        signedUrlCache.set(cleanPath, signed.signedUrl)
+      }
       return {
         ok: true,
         storageRef,
@@ -210,13 +234,25 @@ export function useSupabaseSync() {
     )
     if (!uniquePaths.length) return result
 
+    const missingPaths: string[] = []
+    for (const path of uniquePaths) {
+      const cached = signedUrlCache.get(path)
+      if (cached) {
+        result.set(path, cached)
+      } else {
+        missingPaths.push(path)
+      }
+    }
+    if (!missingPaths.length) return result
+
     try {
       const { data, error } = await client.storage
         .from(STORAGE_MEDIA_BUCKET)
-        .createSignedUrls(uniquePaths, 60 * 60)
+        .createSignedUrls(missingPaths, 60 * 60)
       if (!error && Array.isArray(data)) {
         for (const item of data) {
           if (item.path && item.signedUrl) {
+            signedUrlCache.set(item.path, item.signedUrl)
             result.set(item.path, item.signedUrl)
           }
         }
@@ -422,8 +458,11 @@ export function useSupabaseSync() {
     partnerStatus.value = 'none'
     isCloudSynced.value = false
     if (realtimeChannel) {
+      clearRealtimeDebounce()
       client.removeChannel(realtimeChannel)
       realtimeChannel = null
+      realtimeSpaceId = null
+      realtimeChangeHandler = null
     }
     return { ok: true, archived: Boolean(row?.archived) }
   }
@@ -448,6 +487,7 @@ export function useSupabaseSync() {
     partnerStatus.value = 'none'
     isCloudSynced.value = false
     if (realtimeChannel) {
+      clearRealtimeDebounce()
       client.removeChannel(realtimeChannel)
       realtimeChannel = null
       realtimeSpaceId = null
@@ -466,6 +506,7 @@ export function useSupabaseSync() {
     }
 
     if (realtimeChannel) {
+      clearRealtimeDebounce()
       client.removeChannel(realtimeChannel)
       realtimeChannel = null
       realtimeSpaceId = null
@@ -486,7 +527,12 @@ export function useSupabaseSync() {
         'postgres_changes',
         { event: '*', schema: 'public', table, filter: `space_id=eq.${spaceId}` },
         () => {
-          realtimeChangeHandler?.()
+          // 合併短時間內連續多筆 DB 異動（例如批次已讀多張明信片），避免連環重跑 hydrate 導致畫面重繪閃爍
+          clearRealtimeDebounce()
+          realtimeDebounceTimer = setTimeout(() => {
+            realtimeDebounceTimer = null
+            realtimeChangeHandler?.()
+          }, 250)
         }
       )
     }

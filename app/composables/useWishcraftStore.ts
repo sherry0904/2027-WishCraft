@@ -630,9 +630,10 @@ export function useWishcraftStore() {
     if (!isCurrentSession()) return
 
     const profileCompletedOnboarding = Boolean(myProfile?.has_completed_onboarding)
+    // 私有頭像路徑先暫存，等批次換成（快取的）Signed URL 後再寫入畫面，避免短暫出現無效 storage:// 造成頭像閃爍
+    const rawAvatarA = myProfile?.avatar_url || ''
     if (myProfile) {
       travelers.value.A.name = myProfile.display_name || travelers.value.A.name
-      travelers.value.A.avatarImage = myProfile.avatar_url || travelers.value.A.avatarImage
       travelers.value.A.mapCharacterId = myProfile.map_character_id || travelers.value.A.mapCharacterId || 'traveler-beret'
       travelers.value.A.color = myProfile.accent_color || travelers.value.A.color
       travelers.value.A.softColor = `${travelers.value.A.color}24`
@@ -709,10 +710,16 @@ export function useWishcraftStore() {
         seasonStartDate: startDate,
         seasonEndDate: endDate
       }
-      if (Array.isArray(sp.season_history)) {
-        seasonHistory.value = sp.season_history as SeasonRecord[]
-      }
     }
+    const rawSeasonHistory: SeasonRecord[] | null = Array.isArray(sp?.season_history)
+      ? (sp.season_history as SeasonRecord[]).map(rec => ({
+          ...rec,
+          players: {
+            A: rec.players?.A ? { ...rec.players.A } : rec.players?.A,
+            B: rec.players?.B ? { ...rec.players.B } : rec.players?.B
+          }
+        }))
+      : null
 
     const partnerMember = (members || []).find(m => m.user_id !== uid)
     sync.partnerUserId.value = partnerMember?.user_id || null
@@ -724,6 +731,7 @@ export function useWishcraftStore() {
       sync.partnerStatus.value = 'active'
     }
 
+    let rawAvatarB = ''
     if (partnerMember) {
       const { data: pProf } = await sync.client
         .from('profiles')
@@ -734,7 +742,7 @@ export function useWishcraftStore() {
 
       if (pProf) {
         travelers.value.B.name = pProf.display_name || '旅伴'
-        travelers.value.B.avatarImage = pProf.avatar_url || '/images/avatar-b.jpg'
+        rawAvatarB = pProf.avatar_url || ''
         travelers.value.B.mapCharacterId = pProf.map_character_id || 'traveler-beanie'
         travelers.value.B.color = pProf.accent_color || '#4a8db7'
         travelers.value.B.softColor = `${travelers.value.B.color}24`
@@ -805,24 +813,24 @@ export function useWishcraftStore() {
 
     const idToSlot = (id: string): 'A' | 'B' => (id === uid ? 'A' : 'B')
 
-    if (allPostcards) {
-      postcards.value = allPostcards.map(p => ({
-        id: p.id,
-        fromId: idToSlot(p.from_user_id),
-        toId: idToSlot(p.to_user_id),
-        stationIndex: p.station_index ?? 0,
-        stationName: p.station_name,
-        postmarkLabel: p.postmark_label,
-        stampEmoji: '',
-        theme: 'terracotta',
-        message: p.message,
-        couponTitle: p.coupon_title || undefined,
-        couponStatus: p.coupon_status || undefined,
-        couponVerifiedAt: p.coupon_verified_at ? String(p.coupon_verified_at).slice(0, 10) : undefined,
-        createdAt: String(p.created_at).slice(0, 10),
-        read: Boolean(p.read_at)
-      }))
-    }
+    const nextPostcards: Postcard[] | null = allPostcards
+      ? allPostcards.map(p => ({
+          id: p.id,
+          fromId: idToSlot(p.from_user_id),
+          toId: idToSlot(p.to_user_id),
+          stationIndex: p.station_index ?? 0,
+          stationName: p.station_name,
+          postmarkLabel: p.postmark_label,
+          stampEmoji: '',
+          theme: 'terracotta',
+          message: p.message,
+          couponTitle: p.coupon_title || undefined,
+          couponStatus: p.coupon_status || undefined,
+          couponVerifiedAt: p.coupon_verified_at ? String(p.coupon_verified_at).slice(0, 10) : undefined,
+          createdAt: String(p.created_at).slice(0, 10),
+          read: Boolean(p.read_at)
+        }))
+      : null
 
     if (allWishes) {
       wishPool.value = allWishes.map(w => ({
@@ -863,11 +871,13 @@ export function useWishcraftStore() {
       savedQuestions.value = mappedQ.filter(q => q.date !== todayStr)
     }
 
+    let nextTodayChallenge: DailyChallengeRecord | null = null
+    let nextSavedChallenges: DailyChallengeRecord[] | null = null
     if (allChallenges) {
       const mappedC: DailyChallengeRecord[] = allChallenges.map(c => {
         const submissions: DailyChallengeRecord['submissions'] = {}
         for (const [k, v] of Object.entries((c.submissions || {}) as Record<string, any>)) {
-          submissions[idToSlot(k)] = v
+          submissions[idToSlot(k)] = v ? { ...v } : v
         }
         return {
           id: c.id,
@@ -877,22 +887,19 @@ export function useWishcraftStore() {
           submissions
         }
       })
-      const todayRow = mappedC.find(c => c.date === todayStr)
-      if (todayRow) {
-        todayChallenge.value = todayRow
-      }
-      savedChallenges.value = mappedC.filter(c => c.date !== todayStr)
+      nextTodayChallenge = mappedC.find(c => c.date === todayStr) || null
+      nextSavedChallenges = mappedC.filter(c => c.date !== todayStr)
     }
 
-    // 批次將私有 Storage 路徑（含舊版 public URL）換成 1 小時限時 Signed URL 供畫面顯示
+    // 先批次換成快取的 1 小時限時 Signed URL，再一次性寫入畫面狀態（絕不讓 storage:// 閃現進 <img>）
     const mediaRawCandidates: Array<string | undefined | null> = [
-      travelers.value.A.avatarImage,
-      travelers.value.B.avatarImage
+      rawAvatarA || travelers.value.A.avatarImage,
+      rawAvatarB || travelers.value.B.avatarImage
     ]
-    for (const rec of seasonHistory.value) {
+    for (const rec of rawSeasonHistory || seasonHistory.value) {
       mediaRawCandidates.push(rec.players?.A?.avatarImage, rec.players?.B?.avatarImage)
     }
-    for (const card of postcards.value) {
+    for (const card of nextPostcards || postcards.value) {
       if (card.couponTitle?.startsWith(TD_REPLY_PREFIX)) {
         try {
           const parsed = JSON.parse(card.couponTitle.slice(TD_REPLY_PREFIX.length))
@@ -902,7 +909,11 @@ export function useWishcraftStore() {
         }
       }
     }
-    for (const ch of [todayChallenge.value, ...savedChallenges.value]) {
+    const challengesToResolve = [
+      ...(nextTodayChallenge ? [nextTodayChallenge] : [todayChallenge.value]),
+      ...(nextSavedChallenges || savedChallenges.value)
+    ]
+    for (const ch of challengesToResolve) {
       mediaRawCandidates.push(ch.submissions.A?.photoDataUrl, ch.submissions.B?.photoDataUrl)
     }
 
@@ -915,38 +926,68 @@ export function useWishcraftStore() {
       return path && signedMediaMap.has(path) ? signedMediaMap.get(path)! : val
     }
 
-    if (travelers.value.A.avatarImage) {
-      travelers.value.A.avatarImage = resolveDisplayUrl(travelers.value.A.avatarImage)
+    const resolveAvatarDisplayUrl = (raw: string, fallback: string): string => {
+      if (!raw) return fallback
+      const resolved = resolveDisplayUrl(raw)
+      if (resolved.startsWith('storage://')) return fallback
+      return resolved || fallback
     }
-    if (travelers.value.B.avatarImage) {
-      travelers.value.B.avatarImage = resolveDisplayUrl(travelers.value.B.avatarImage)
+
+    const nextAvatarA = resolveAvatarDisplayUrl(rawAvatarA, travelers.value.A.avatarImage)
+    if (nextAvatarA && travelers.value.A.avatarImage !== nextAvatarA) {
+      travelers.value.A.avatarImage = nextAvatarA
     }
-    for (const rec of seasonHistory.value) {
-      if (rec.players?.A?.avatarImage) rec.players.A.avatarImage = resolveDisplayUrl(rec.players.A.avatarImage)
-      if (rec.players?.B?.avatarImage) rec.players.B.avatarImage = resolveDisplayUrl(rec.players.B.avatarImage)
+    if (partnerMember) {
+      const nextAvatarB = resolveAvatarDisplayUrl(rawAvatarB, travelers.value.B.avatarImage || '/images/avatar-b.jpg')
+      if (nextAvatarB && travelers.value.B.avatarImage !== nextAvatarB) {
+        travelers.value.B.avatarImage = nextAvatarB
+      }
     }
-    for (const card of postcards.value) {
-      if (card.couponTitle?.startsWith(TD_REPLY_PREFIX)) {
-        try {
-          const parsed = JSON.parse(card.couponTitle.slice(TD_REPLY_PREFIX.length))
-          if (parsed?.photo) {
-            const resolved = resolveDisplayUrl(parsed.photo)
-            if (resolved !== parsed.photo) {
-              card.couponTitle = `${TD_REPLY_PREFIX}${JSON.stringify({ ...parsed, photo: resolved })}`
+
+    if (rawSeasonHistory) {
+      for (const rec of rawSeasonHistory) {
+        if (rec.players?.A?.avatarImage) rec.players.A.avatarImage = resolveDisplayUrl(rec.players.A.avatarImage)
+        if (rec.players?.B?.avatarImage) rec.players.B.avatarImage = resolveDisplayUrl(rec.players.B.avatarImage)
+      }
+      seasonHistory.value = rawSeasonHistory
+    }
+    if (nextPostcards) {
+      for (const card of nextPostcards) {
+        if (card.couponTitle?.startsWith(TD_REPLY_PREFIX)) {
+          try {
+            const parsed = JSON.parse(card.couponTitle.slice(TD_REPLY_PREFIX.length))
+            if (parsed?.photo) {
+              const resolved = resolveDisplayUrl(parsed.photo)
+              if (resolved !== parsed.photo) {
+                card.couponTitle = `${TD_REPLY_PREFIX}${JSON.stringify({ ...parsed, photo: resolved })}`
+              }
             }
+          } catch {
+            // ignore
           }
-        } catch {
-          // ignore
         }
       }
+      postcards.value = nextPostcards
     }
-    for (const ch of [todayChallenge.value, ...savedChallenges.value]) {
-      if (ch.submissions.A?.photoDataUrl) {
-        ch.submissions.A.photoDataUrl = resolveDisplayUrl(ch.submissions.A.photoDataUrl)
+    if (nextTodayChallenge) {
+      if (nextTodayChallenge.submissions.A?.photoDataUrl) {
+        nextTodayChallenge.submissions.A.photoDataUrl = resolveDisplayUrl(nextTodayChallenge.submissions.A.photoDataUrl)
       }
-      if (ch.submissions.B?.photoDataUrl) {
-        ch.submissions.B.photoDataUrl = resolveDisplayUrl(ch.submissions.B.photoDataUrl)
+      if (nextTodayChallenge.submissions.B?.photoDataUrl) {
+        nextTodayChallenge.submissions.B.photoDataUrl = resolveDisplayUrl(nextTodayChallenge.submissions.B.photoDataUrl)
       }
+      todayChallenge.value = nextTodayChallenge
+    }
+    if (nextSavedChallenges) {
+      for (const ch of nextSavedChallenges) {
+        if (ch.submissions.A?.photoDataUrl) {
+          ch.submissions.A.photoDataUrl = resolveDisplayUrl(ch.submissions.A.photoDataUrl)
+        }
+        if (ch.submissions.B?.photoDataUrl) {
+          ch.submissions.B.photoDataUrl = resolveDisplayUrl(ch.submissions.B.photoDataUrl)
+        }
+      }
+      savedChallenges.value = nextSavedChallenges
     }
 
     sync.isCloudSynced.value = true

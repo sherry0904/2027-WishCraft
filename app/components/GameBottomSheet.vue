@@ -39,7 +39,7 @@
             </div>
           </div>
 
-          <div class="flex-1 overflow-y-auto overscroll-contain px-5 pt-5 pb-[max(2.5rem,env(safe-area-inset-bottom))] no-scrollbar">
+          <div class="flex-1 overflow-y-auto overscroll-contain isolate px-5 pt-5 pb-[max(2.5rem,env(safe-area-inset-bottom))] no-scrollbar">
             <slot />
           </div>
         </div>

@@ -56,3 +56,51 @@ export function toStoredMediaValue(value?: string | null): string {
   const path = extractPrivateMediaPath(value)
   return path ? toStorageRef(path) : value
 }
+
+export interface SignedUrlCacheOptions {
+  ttlMs?: number
+  refreshBufferMs?: number
+}
+
+export interface SignedUrlCache {
+  get: (path: string, now?: number) => string | null
+  set: (path: string, url: string, now?: number, ttlMs?: number) => void
+  invalidate: (path: string) => void
+  clear: () => void
+}
+
+/**
+ * 記憶體內 Signed URL 快取：在有效期內沿用同一組 signedUrl（保留相同 ?token=），
+ * 避免每次 Realtime 同步都重簽新網址導致 <img> 重新下載閃爍。
+ */
+export function createSignedUrlCache(options: SignedUrlCacheOptions = {}): SignedUrlCache {
+  const defaultTtlMs = options.ttlMs ?? 60 * 60 * 1000
+  const refreshBufferMs = options.refreshBufferMs ?? 10 * 60 * 1000
+  const entries = new Map<string, { url: string; expiresAt: number }>()
+
+  return {
+    get(path: string, now = Date.now()): string | null {
+      const clean = normalizeMediaPath(path)
+      if (!clean) return null
+      const hit = entries.get(clean)
+      if (!hit) return null
+      if (hit.expiresAt - now <= refreshBufferMs) {
+        entries.delete(clean)
+        return null
+      }
+      return hit.url
+    },
+    set(path: string, url: string, now = Date.now(), ttlMs = defaultTtlMs) {
+      const clean = normalizeMediaPath(path)
+      if (!clean || !url) return
+      entries.set(clean, { url, expiresAt: now + ttlMs })
+    },
+    invalidate(path: string) {
+      const clean = normalizeMediaPath(path)
+      if (clean) entries.delete(clean)
+    },
+    clear() {
+      entries.clear()
+    }
+  }
+}

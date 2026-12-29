@@ -156,7 +156,7 @@
         <article
           v-for="card in visiblePostcards"
           :key="card.id"
-          class="postcard-frame rounded-3xl p-5 transition-all overflow-hidden"
+          class="postcard-frame rounded-3xl p-5 transition-colors overflow-hidden"
           :style="{ borderTopWidth: '5px', borderTopColor: getStationBorderColor(card.stationIndex) }"
           @click="card.toId === activePlayerId && !card.read && markPostcardRead(card.id)"
         >
@@ -165,7 +165,8 @@
               <img
                 :src="travelers[card.fromId].avatarImage"
                 :alt="travelers[card.fromId].name"
-                class="h-10 w-10 rounded-full object-cover border border-[var(--border-strong)]"
+                decoding="async"
+                class="h-10 w-10 shrink-0 rounded-full object-cover border border-[var(--border-strong)] transform-gpu [backface-visibility:hidden]"
               />
               <div>
                 <div class="flex items-center gap-2">
