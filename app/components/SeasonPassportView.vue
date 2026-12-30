@@ -209,7 +209,7 @@
           <div class="pt-1">
             <MapThemePicker
               v-model="nextForm.nextMapTheme"
-              label="選擇新一季旅行目的地（點「預覽」看全圖）"
+              label="選擇新一季旅行目的地"
             />
           </div>
 

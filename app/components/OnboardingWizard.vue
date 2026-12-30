@@ -330,7 +330,7 @@
                 <div class="pt-1">
                   <MapThemePicker
                     v-model="form.mapTheme"
-                    label="選擇第一季旅行目的地（點「預覽」看全圖）"
+                    label="選擇第一季旅行目的地"
                   />
                 </div>
               </div>

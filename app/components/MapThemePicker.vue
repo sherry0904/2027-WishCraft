@@ -1,15 +1,15 @@
 <template>
-  <div class="space-y-2">
-    <div class="flex items-center justify-between gap-2">
-      <label class="text-[11px] font-bold text-[var(--ink-secondary)]">
+  <div class="space-y-2.5">
+    <div class="space-y-0.5">
+      <label class="block text-xs font-bold text-[var(--ink-primary)]">
         {{ label }}
       </label>
-      <span class="text-[10px] font-bold text-[var(--ink-muted)]">
-        開季後鎖定，下季可換新風景
-      </span>
+      <p class="text-[11px] text-[var(--ink-muted)]">
+        點右上角「預覽」看全圖；開季後鎖定本季風景，開啟下一季時可更換新目的地
+      </p>
     </div>
 
-    <div class="grid grid-cols-2 gap-2">
+    <div class="grid grid-cols-2 gap-2.5">
       <div
         v-for="theme in MAP_THEME_LIST"
         :key="theme.id"
@@ -21,19 +21,19 @@
         "
         @click="$emit('update:modelValue', theme.id)"
       >
-        <div class="relative h-24 w-full overflow-hidden bg-[#1b2232]">
+        <div class="relative h-36 w-full overflow-hidden bg-[#1b2232]">
           <img
             :src="theme.image"
             :alt="theme.name"
             loading="lazy"
-            class="h-full w-full object-cover object-center"
+            class="h-full w-full object-cover object-[50%_22%]"
           />
-          <div class="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-black/55 to-transparent" />
+          <div class="pointer-events-none absolute inset-x-0 bottom-0 h-11 bg-gradient-to-t from-black/60 to-transparent" />
 
           <!-- 右上角放大預覽按鈕 -->
           <button
             type="button"
-            class="absolute top-1.5 right-1.5 inline-flex items-center gap-0.5 rounded-full bg-[#181b24]/75 px-2 py-0.5 text-[10px] font-bold text-white hover:bg-[#181b24] cursor-pointer transition-colors"
+            class="absolute top-1.5 right-1.5 inline-flex items-center gap-0.5 rounded-full bg-[#181b24]/78 px-2 py-0.5 text-[10px] font-bold text-white hover:bg-[#181b24] cursor-pointer transition-colors"
             :aria-label="`預覽 ${theme.name}`"
             @click.stop="previewTheme = theme"
           >
@@ -49,7 +49,7 @@
             <Check class="h-3 w-3" :stroke-width="3" />
           </span>
 
-          <span class="absolute bottom-1.5 left-2 rounded-full bg-black/45 px-2 py-0.5 text-[9.5px] font-bold text-white/95">
+          <span class="absolute bottom-1.5 left-2 rounded-full bg-black/48 px-2 py-0.5 text-[9.5px] font-bold text-white/95">
             {{ theme.badge }}
           </span>
         </div>

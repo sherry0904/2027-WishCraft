@@ -9,9 +9,9 @@ import {
   interpolateThemePoint
 } from '../app/config/mapThemes.ts'
 
-test('MAP_THEMES exposes 4 seasonal 3D themes with existing assets, 6 co-located landmarks, and generic effects', () => {
-  assert.equal(MAP_THEME_LIST.length, 4)
-  for (const id of ['fresh', 'island', 'autumn', 'desert']) {
+test('MAP_THEMES exposes 3 distinct seasonal 3D themes with existing assets, 6 co-located landmarks, and generic effects', () => {
+  assert.equal(MAP_THEME_LIST.length, 3)
+  for (const id of ['fresh', 'autumn', 'desert']) {
     assert.ok(MAP_THEMES[id], `Missing expected seasonal theme: ${id}`)
   }
   for (const theme of MAP_THEME_LIST) {
@@ -30,18 +30,17 @@ test('MAP_THEMES exposes 4 seasonal 3D themes with existing assets, 6 co-located
   }
 })
 
-test('getMapTheme and getThemeStation resolve all 4 seasonal themes with safe fallbacks', () => {
+test('getMapTheme and getThemeStation resolve active seasonal themes with safe fallbacks', () => {
   assert.equal(getMapTheme('fresh').id, 'fresh')
-  assert.equal(getMapTheme('island').id, 'island')
   assert.equal(getMapTheme('autumn').id, 'autumn')
   assert.equal(getMapTheme('desert').id, 'desert')
+  assert.equal(getMapTheme('island').id, 'fresh')
   assert.equal(getMapTheme('storybook').id, 'fresh')
   assert.equal(getMapTheme('classic').id, 'fresh')
   assert.equal(getMapTheme('future-unknown').id, 'fresh')
   assert.equal(getThemeStation('fresh', 0).name, '啟程營地')
-  assert.equal(getThemeStation('island', 5).name, '海角燈塔')
   assert.equal(getThemeStation('autumn', 5).name, '秋山展望塔')
-  assert.equal(getThemeStation('desert', 5).name, '星空天文台')
+  assert.equal(getThemeStation('desert', 5).name, '暮光天文台')
   assert.equal(getThemeStation('fresh', 99).name, '啟程營地')
 })
 

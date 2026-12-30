@@ -164,90 +164,10 @@ export const MAP_THEMES: Record<string, MapThemeConfig> = {
       }
     ]
   },
-  island: {
-    id: 'island',
-    name: '海島燈塔步道',
-    badge: '陽光・海岸',
-    description: '沙灘營地 → 椰林步道 → 碧海木屋 → 珊瑚淺灣 → 懸崖咖啡台 → 海角燈塔',
-    image: '/images/journey-map-island.jpg',
-    waypoints: SHARED_ISOMETRIC_WAYPOINTS,
-    stationPins: [
-      {
-        index: 0,
-        name: '沙灘營地',
-        subtitle: '吹著海風出發的第一天',
-        emoji: '🏖️',
-        left: 54,
-        top: 84,
-        accent: '#4f8a6e',
-        borderAccent: '#4f8a6e'
-      },
-      {
-        index: 1,
-        name: '椰林步道',
-        subtitle: '第 1 階段 · 踩出輕鬆的夏日步調',
-        emoji: '🌴',
-        left: 77,
-        top: 65.5,
-        accent: '#4f8a6e',
-        borderAccent: '#4f8a6e',
-        effect: 'petals',
-        effectOffset: { x: 0, y: -14 }
-      },
-      {
-        index: 2,
-        name: '碧海木屋',
-        subtitle: '第 2 階段 · 越走越清爽自在',
-        emoji: '🏡',
-        left: 21,
-        top: 53,
-        accent: '#3b8db8',
-        borderAccent: '#3b8db8',
-        effect: 'steam',
-        effectOffset: { x: -4, y: -22 }
-      },
-      {
-        index: 3,
-        name: '珊瑚淺灣',
-        subtitle: '第 3 階段 · 閃閃發光的里程碑',
-        emoji: '🐚',
-        left: 79,
-        top: 41,
-        accent: '#3b8db8',
-        borderAccent: '#3b8db8',
-        effect: 'sparkles',
-        effectOffset: { x: 4, y: -14 }
-      },
-      {
-        index: 4,
-        name: '懸崖咖啡台',
-        subtitle: '第 4 階段 · 喝口冰飲眺望海平線',
-        emoji: '⛱️',
-        left: 25,
-        top: 30,
-        accent: '#e59a24',
-        borderAccent: '#e59a24',
-        effect: 'stars',
-        effectOffset: { x: 2, y: -20 }
-      },
-      {
-        index: 5,
-        name: '海角燈塔',
-        subtitle: '終點站 · 點亮這趟海島冒險',
-        emoji: '🗼',
-        left: 63,
-        top: 24.5,
-        accent: '#d96b43',
-        borderAccent: '#d96b43',
-        effect: 'flag_firework',
-        effectOffset: { x: 0, y: -24 }
-      }
-    ]
-  },
   autumn: {
     id: 'autumn',
-    name: '秋日楓葉鐵道',
-    badge: '紅葉・鐵道',
+    name: '秋日楓紅山城',
+    badge: '紅葉・茶亭',
     description: '楓葉小站 → 紅楓林道 → 紅橋木屋 → 銀杏茶亭 → 楓嶺鳥居 → 秋山展望塔',
     image: '/images/journey-map-autumn.jpg',
     waypoints: SHARED_ISOMETRIC_WAYPOINTS,
@@ -326,9 +246,9 @@ export const MAP_THEMES: Record<string, MapThemeConfig> = {
   },
   desert: {
     id: 'desert',
-    name: '星空沙漠營地',
-    badge: '暮光・綠洲',
-    description: '綠洲帳篷 → 仙人掌石拱 → 沙丘土屋 → 熱氣球驛站 → 紅岩營火台 → 星空天文台',
+    name: '暮光熱氣球綠洲',
+    badge: '夕陽・熱氣球',
+    description: '綠洲帳篷 → 仙人掌石拱 → 沙丘土屋 → 熱氣球驛站 → 紅岩營火台 → 暮光天文台',
     image: '/images/journey-map-desert.jpg',
     waypoints: SHARED_ISOMETRIC_WAYPOINTS,
     stationPins: [
@@ -392,8 +312,8 @@ export const MAP_THEMES: Record<string, MapThemeConfig> = {
       },
       {
         index: 5,
-        name: '星空天文台',
-        subtitle: '終點站 · 一起見證滿天星斗',
+        name: '暮光天文台',
+        subtitle: '終點站 · 在月牙與晚霞下慶祝',
         emoji: '🔭',
         left: 63,
         top: 24.5,
