@@ -549,12 +549,19 @@ const annualDuoTitle = computed(() =>
 )
 
 const annualPosterInput = computed<AnnualPosterInput>(() => {
-  const theme = getMapTheme(space.value.mapTheme || mapStyle.value)
+  const visitedIds =
+    selectedRecap.value.mapThemeIds.length > 0
+      ? selectedRecap.value.mapThemeIds
+      : [space.value.mapTheme || mapStyle.value || 'fresh']
+  const visitedThemes = visitedIds.map(id => getMapTheme(id))
+  const primaryTheme = visitedThemes[visitedThemes.length - 1] || getMapTheme('fresh')
   return {
     year: selectedRecap.value.year,
     spaceName: space.value.name,
-    mapImage: theme.image,
-    mapThemeName: theme.name,
+    mapImage: primaryTheme.image,
+    mapThemeName: primaryTheme.name,
+    mapImages: visitedThemes.map(t => t.image),
+    mapThemeNames: visitedThemes.map(t => t.name),
     totalSeasons: selectedRecap.value.totalSeasons,
     seasonNames: selectedRecap.value.seasonNames,
     isWaitingForPartner: isWaitingForPartner.value,
@@ -563,7 +570,8 @@ const annualPosterInput = computed<AnnualPosterInput>(() => {
       color: selectedRecap.value.playerA.color,
       avatarImage: me.value.avatarImage,
       headline: selectedRecap.value.playerA.headline,
-      detail: selectedRecap.value.playerA.detail
+      detail: selectedRecap.value.playerA.detailShort,
+      unlockedStages: selectedRecap.value.playerA.unlockedStages
     },
     playerB: isWaitingForPartner.value
       ? undefined
@@ -572,7 +580,8 @@ const annualPosterInput = computed<AnnualPosterInput>(() => {
           color: selectedRecap.value.playerB.color,
           avatarImage: partner.value.avatarImage,
           headline: selectedRecap.value.playerB.headline,
-          detail: selectedRecap.value.playerB.detail
+          detail: selectedRecap.value.playerB.detailShort,
+          unlockedStages: selectedRecap.value.playerB.unlockedStages
         },
     totalPostcards: selectedRecap.value.totalPostcards,
     totalSideQuests: selectedRecap.value.totalSideQuests,

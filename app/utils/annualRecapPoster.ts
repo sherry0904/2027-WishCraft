@@ -10,6 +10,7 @@ export interface AnnualPosterPlayer {
   avatarImage?: string
   headline: string
   detail: string
+  unlockedStages?: number
 }
 
 export interface AnnualPosterInput {
@@ -17,6 +18,8 @@ export interface AnnualPosterInput {
   spaceName: string
   mapImage: string
   mapThemeName: string
+  mapImages?: string[]
+  mapThemeNames?: string[]
   totalSeasons: number
   seasonNames: string[]
   isWaitingForPartner: boolean
@@ -157,6 +160,12 @@ function drawCircularAvatar(
   borderColor: string,
   fallbackLetter: string
 ) {
+  // 外層奶油色保護環（讓頭像疊在風景圖邊緣時層次俐落、不混色）
+  ctx.beginPath()
+  ctx.arc(cx, cy, radius + 7, 0, Math.PI * 2)
+  ctx.fillStyle = '#f8f2e4'
+  ctx.fill()
+
   ctx.save()
   ctx.beginPath()
   ctx.arc(cx, cy, radius, 0, Math.PI * 2)
@@ -183,9 +192,29 @@ function drawCircularAvatar(
 
   ctx.beginPath()
   ctx.arc(cx, cy, radius, 0, Math.PI * 2)
-  ctx.lineWidth = 6
+  ctx.lineWidth = 5
   ctx.strokeStyle = borderColor
   ctx.stroke()
+}
+
+function drawFittedText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  y: number,
+  maxWidth: number,
+  weight: number,
+  maxPx: number,
+  minPx: number,
+  fontStack: string
+) {
+  let size = maxPx
+  ctx.font = `${weight} ${size}px ${fontStack}`
+  while (size > minPx && ctx.measureText(text).width > maxWidth) {
+    size -= 0.5
+    ctx.font = `${weight} ${size}px ${fontStack}`
+  }
+  ctx.fillText(text, x, y)
 }
 
 /**
@@ -210,11 +239,13 @@ export async function renderAnnualRecapPosterDataUrl(input: AnnualPosterInput): 
     totalUnlockedStages: input.totalUnlockedStages
   })
 
-  const [mapImg, avatarA, avatarB] = await Promise.all([
-    loadImageSafe(input.mapImage),
+  const mapSrcList = (input.mapImages && input.mapImages.length > 0 ? input.mapImages : [input.mapImage]).slice(0, 3)
+  const [loadedMaps, avatarA, avatarB] = await Promise.all([
+    Promise.all(mapSrcList.map(src => loadImageSafe(src))),
     loadImageSafe(input.playerA.avatarImage),
     input.isWaitingForPartner ? Promise.resolve(null) : loadImageSafe(input.playerB?.avatarImage)
   ])
+  const validMaps = loadedMaps.filter((m): m is HTMLImageElement => Boolean(m && m.naturalWidth > 0))
 
   // 1. 暖奶油手作紙感漸層底色 + 細膩點狀紙紋
   const bgGrad = ctx.createLinearGradient(0, 0, 0, H)
@@ -247,80 +278,108 @@ export async function renderAnnualRecapPosterDataUrl(input: AnnualPosterInput): 
   ctx.setLineDash([])
 
   // 3. 頂部年份徽章與主標
-  const pillW = 360
-  drawRoundedRect(ctx, (W - pillW) / 2, 108, pillW, 54, 27)
+  const pillW = 350
+  drawRoundedRect(ctx, (W - pillW) / 2, 102, pillW, 52, 26)
   ctx.fillStyle = '#2d2a26'
   ctx.fill()
   ctx.fillStyle = '#fcf9f2'
-  ctx.font = `800 22px ${fontStack}`
+  ctx.font = `800 21px ${fontStack}`
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
-  ctx.fillText(`${input.year}  ANNUAL RECAP`, W / 2, 136)
+  ctx.fillText(`${input.year}  ANNUAL RECAP`, W / 2, 129)
 
   ctx.fillStyle = '#2d2a26'
   ctx.font = `900 54px ${fontStack}`
-  ctx.fillText(`這一年，並肩走了 ${input.totalSeasons} 季`, W / 2, 224)
+  ctx.fillText(`這一年，並肩走了 ${input.totalSeasons} 季`, W / 2, 210)
 
+  const themeNames = input.mapThemeNames && input.mapThemeNames.length > 0 ? input.mapThemeNames : [input.mapThemeName]
+  const headerSub =
+    input.totalSeasons > 1 && themeNames.length > 1
+      ? `足跡遍及 ${themeNames.slice(0, 3).join(' · ')}`
+      : `${input.spaceName} · ${themeNames[0]}`
   ctx.fillStyle = '#686055'
-  ctx.font = `700 26px ${fontStack}`
-  ctx.fillText(truncateText(ctx, `${input.spaceName} · ${input.mapThemeName}`, W - 200), W / 2, 282)
+  ctx.font = `700 25px ${fontStack}`
+  ctx.fillText(truncateText(ctx, headerSub, W - 200), W / 2, 268)
 
-  // 4. 3D 旅途風景插畫卡片（圓角裁切＋雙人頭像疊合在底部中央）
+  // 4. 3D 旅途風景插畫卡片（多季不同地圖時自動拼貼成風景長卷，完全不被文字遮擋）
   const heroX = 96
-  const heroY = 338
+  const heroY = 316
   const heroW = W - 192
-  const heroH = 420
+  const heroH = 380
   ctx.save()
   drawRoundedRect(ctx, heroX, heroY, heroW, heroH, 34)
   ctx.clip()
-  if (mapImg && mapImg.naturalWidth > 0) {
-    const scale = Math.max(heroW / mapImg.naturalWidth, heroH / mapImg.naturalHeight)
-    const dw = mapImg.naturalWidth * scale
-    const dh = mapImg.naturalHeight * scale
-    ctx.drawImage(mapImg, heroX + (heroW - dw) / 2, heroY - dh * 0.14, dw, dh)
+
+  if (validMaps.length >= 2) {
+    const panelCount = validMaps.length
+    const dividerW = 6
+    const panelW = (heroW - dividerW * (panelCount - 1)) / panelCount
+    validMaps.forEach((img, idx) => {
+      const px = heroX + idx * (panelW + dividerW)
+      ctx.save()
+      ctx.beginPath()
+      ctx.rect(px, heroY, panelW, heroH)
+      ctx.clip()
+      const scale = Math.max(panelW / img.naturalWidth, heroH / img.naturalHeight)
+      const dw = img.naturalWidth * scale
+      const dh = img.naturalHeight * scale
+      ctx.drawImage(img, px + (panelW - dw) / 2, heroY - dh * 0.14, dw, dh)
+      ctx.restore()
+      if (idx > 0) {
+        ctx.fillStyle = '#f8f2e4'
+        ctx.fillRect(px - dividerW, heroY, dividerW, heroH)
+      }
+    })
+  } else if (validMaps.length === 1) {
+    const img = validMaps[0]
+    const scale = Math.max(heroW / img.naturalWidth, heroH / img.naturalHeight)
+    const dw = img.naturalWidth * scale
+    const dh = img.naturalHeight * scale
+    ctx.drawImage(img, heroX + (heroW - dw) / 2, heroY - dh * 0.14, dw, dh)
   } else {
     ctx.fillStyle = '#d9cbb3'
     ctx.fillRect(heroX, heroY, heroW, heroH)
   }
-  const heroShade = ctx.createLinearGradient(0, heroY + heroH * 0.45, 0, heroY + heroH)
+
+  // 底部極輕微暖影過渡，襯托頭像徽章
+  const heroShade = ctx.createLinearGradient(0, heroY + heroH * 0.72, 0, heroY + heroH)
   heroShade.addColorStop(0, 'rgba(24, 27, 36, 0)')
-  heroShade.addColorStop(1, 'rgba(24, 27, 36, 0.76)')
+  heroShade.addColorStop(1, 'rgba(24, 27, 36, 0.24)')
   ctx.fillStyle = heroShade
   ctx.fillRect(heroX, heroY, heroW, heroH)
   ctx.restore()
 
   drawRoundedRect(ctx, heroX, heroY, heroW, heroH, 34)
-  ctx.strokeStyle = 'rgba(93, 76, 56, 0.28)'
+  ctx.strokeStyle = 'rgba(93, 76, 56, 0.26)'
   ctx.lineWidth = 4
   ctx.stroke()
 
-  // 年度雙人稱號徽章（浮在風景卡底部）
-  ctx.fillStyle = '#ffe28a'
-  ctx.font = `800 22px ${fontStack}`
-  ctx.textAlign = 'center'
-  ctx.fillText(`✦  ${duoTitle.badge}  ✦`, W / 2, heroY + heroH - 102)
-
-  ctx.fillStyle = '#ffffff'
-  ctx.font = `900 44px ${fontStack}`
-  ctx.fillText(duoTitle.title, W / 2, heroY + heroH - 52)
-
-  // 雙人頭像疊合在風景卡底緣正中央
-  const avatarY = heroY + heroH + 6
+  // 雙人頭像疊合在風景卡底緣正中央（與下方稱號保持充裕間距，完全不重疊）
+  const avatarY = heroY + heroH
   if (input.isWaitingForPartner || !input.playerB) {
-    drawCircularAvatar(ctx, avatarA, W / 2, avatarY, 54, input.playerA.color || '#d96b43', input.playerA.name.slice(0, 1))
+    drawCircularAvatar(ctx, avatarA, W / 2, avatarY, 50, input.playerA.color || '#d96b43', input.playerA.name.slice(0, 1))
   } else {
-    drawCircularAvatar(ctx, avatarA, W / 2 - 44, avatarY, 54, input.playerA.color || '#d96b43', input.playerA.name.slice(0, 1))
-    drawCircularAvatar(ctx, avatarB, W / 2 + 44, avatarY, 54, input.playerB.color || '#4a8db7', input.playerB.name.slice(0, 1))
+    drawCircularAvatar(ctx, avatarA, W / 2 - 44, avatarY, 50, input.playerA.color || '#d96b43', input.playerA.name.slice(0, 1))
+    drawCircularAvatar(ctx, avatarB, W / 2 + 44, avatarY, 50, input.playerB.color || '#4a8db7', input.playerB.name.slice(0, 1))
   }
+
+  // 年度雙人稱號區塊（清晰置於頭像下方奶油紙面上）
+  ctx.textAlign = 'center'
+  ctx.fillStyle = '#b97724'
+  ctx.font = `800 21px ${fontStack}`
+  ctx.fillText(`✦  ${duoTitle.badge}  ✦`, W / 2, avatarY + 86)
+
+  ctx.fillStyle = '#2d2a26'
+  ctx.font = `900 46px ${fontStack}`
+  ctx.fillText(duoTitle.title, W / 2, avatarY + 138)
 
   ctx.fillStyle = '#686055'
   ctx.font = `700 24px ${fontStack}`
-  ctx.textAlign = 'center'
-  ctx.fillText(duoTitle.subtitle, W / 2, avatarY + 96)
+  ctx.fillText(truncateText(ctx, duoTitle.subtitle, heroW), W / 2, avatarY + 186)
 
-  // 5. 雙人全年累積亮點卡
-  const cardTop = 900
-  const cardH = 228
+  // 5. 雙人全年累積亮點卡（專屬「共解鎖 X 站」膠囊，多季長目標名也不截斷）
+  const cardTop = 924
+  const cardH = 248
   const gap = 24
   const players = input.isWaitingForPartner || !input.playerB ? [input.playerA] : [input.playerA, input.playerB]
   const cardW = players.length === 1 ? heroW : (heroW - gap) / 2
@@ -335,27 +394,39 @@ export async function renderAnnualRecapPosterDataUrl(input: AnnualPosterInput): 
     ctx.stroke()
 
     // 頂部代表色細條
-    drawRoundedRect(ctx, cx + 26, cardTop + 26, 56, 8, 4)
+    drawRoundedRect(ctx, cx + 26, cardTop + 24, 52, 7, 4)
     ctx.fillStyle = p.color || '#d96b43'
     ctx.fill()
 
     ctx.textAlign = 'left'
     ctx.fillStyle = p.color || '#d96b43'
-    ctx.font = `800 24px ${fontStack}`
-    ctx.fillText(truncateText(ctx, `${p.name} · 全年累積`, cardW - 56), cx + 26, cardTop + 68)
+    ctx.font = `800 23px ${fontStack}`
+    ctx.fillText(truncateText(ctx, `${p.name} · 全年累積`, cardW - 52), cx + 26, cardTop + 62)
 
     ctx.fillStyle = '#2d2a26'
     ctx.font = `900 40px ${fontStack}`
-    ctx.fillText(truncateText(ctx, p.headline, cardW - 56), cx + 26, cardTop + 128)
+    ctx.fillText(truncateText(ctx, p.headline, cardW - 52), cx + 26, cardTop + 118)
 
     ctx.fillStyle = '#686055'
-    ctx.font = `700 22px ${fontStack}`
-    ctx.fillText(truncateText(ctx, p.detail, cardW - 56), cx + 26, cardTop + 182)
+    ctx.font = `700 21px ${fontStack}`
+    ctx.fillText(truncateText(ctx, p.detail, cardW - 52), cx + 26, cardTop + 166)
+
+    // 底部獨立解鎖站數徽章
+    if (typeof p.unlockedStages === 'number') {
+      const stageLabel = `共解鎖 ${p.unlockedStages} 站`
+      ctx.font = `800 19px ${fontStack}`
+      const badgeW = Math.min(cardW - 52, ctx.measureText(stageLabel).width + 30)
+      drawRoundedRect(ctx, cx + 26, cardTop + 194, badgeW, 34, 17)
+      ctx.fillStyle = '#f2ead9'
+      ctx.fill()
+      ctx.fillStyle = '#5d5347'
+      ctx.fillText(stageLabel, cx + 41, cardTop + 212)
+    }
   })
 
   // 6. 四宮格情感互動統計
-  const statTop = 1164
-  const statH = 166
+  const statTop = 1200
+  const statH = 156
   const statGap = 18
   const statW = (heroW - statGap * 3) / 4
   const statItems = [
@@ -376,17 +447,17 @@ export async function renderAnnualRecapPosterDataUrl(input: AnnualPosterInput): 
 
     ctx.textAlign = 'center'
     ctx.fillStyle = item.color
-    ctx.font = `900 50px ${fontStack}`
-    ctx.fillText(item.value, sx + statW / 2, statTop + 74)
+    ctx.font = `900 48px ${fontStack}`
+    ctx.fillText(item.value, sx + statW / 2, statTop + 68)
 
     ctx.fillStyle = '#686055'
-    ctx.font = `700 23px ${fontStack}`
-    ctx.fillText(item.label, sx + statW / 2, statTop + 128)
+    ctx.font = `700 22px ${fontStack}`
+    ctx.fillText(item.label, sx + statW / 2, statTop + 120)
   })
 
-  // 7. 圓夢慶功心願清單
-  const wishTop = 1368
-  const wishH = 290
+  // 7. 旅途篇章 ＋ 圓夢慶功心願卡（上下分層，單季或少心願也飽滿不留大空白）
+  const wishTop = 1384
+  const wishH = 266
   drawRoundedRect(ctx, heroX, wishTop, heroW, wishH, 30)
   ctx.fillStyle = '#fcf9f2'
   ctx.fill()
@@ -394,38 +465,81 @@ export async function renderAnnualRecapPosterDataUrl(input: AnnualPosterInput): 
   ctx.lineWidth = 3
   ctx.stroke()
 
+  // 上半部：本年度走過的篇章膠囊
   ctx.textAlign = 'left'
+  ctx.fillStyle = '#8b6f4e'
+  ctx.font = `800 22px ${fontStack}`
+  ctx.fillText('✦  本年度旅途篇章', heroX + 34, wishTop + 44)
+
+  const chapters = input.seasonNames.length > 0 ? input.seasonNames : [input.spaceName]
+  const visibleChapters = chapters.slice(0, 3)
+  let chipX = heroX + 34
+  const chipY = wishTop + 66
+  const maxChipRight = heroX + heroW - 34
+  ctx.font = `700 20px ${fontStack}`
+  visibleChapters.forEach((name, idx) => {
+    const rawLabel = `S${idx + 1} · ${name}`
+    const maxW = Math.min(270, maxChipRight - chipX - 16)
+    if (maxW < 90) return
+    const fitted = truncateText(ctx, rawLabel, maxW - 28)
+    const cw = ctx.measureText(fitted).width + 28
+    drawRoundedRect(ctx, chipX, chipY, cw, 38, 19)
+    ctx.fillStyle = '#f2ead9'
+    ctx.fill()
+    ctx.fillStyle = '#474037'
+    ctx.fillText(fitted, chipX + 14, chipY + 20)
+    chipX += cw + 10
+  })
+  if (chapters.length > 3 && chipX + 76 <= maxChipRight) {
+    const moreLabel = `+${chapters.length - 3} 季`
+    const mw = ctx.measureText(moreLabel).width + 24
+    drawRoundedRect(ctx, chipX, chipY, mw, 38, 19)
+    ctx.fillStyle = '#e7dcc5'
+    ctx.fill()
+    ctx.fillStyle = '#5d5347'
+    ctx.fillText(moreLabel, chipX + 12, chipY + 20)
+  }
+
+  // 分隔線
+  ctx.beginPath()
+  ctx.moveTo(heroX + 34, wishTop + 124)
+  ctx.lineTo(heroX + heroW - 34, wishTop + 124)
+  ctx.strokeStyle = 'rgba(93, 76, 56, 0.14)'
+  ctx.lineWidth = 2
+  ctx.stroke()
+
+  // 下半部：慶功心願清單
   ctx.fillStyle = '#4f8a6e'
-  ctx.font = `800 25px ${fontStack}`
+  ctx.font = `800 22px ${fontStack}`
   ctx.fillText(
     input.fulfilledWishTitles.length > 0 ? '✓  這一年一起實現的心願' : '✦  正在一起奔赴的慶功心願',
     heroX + 34,
-    wishTop + 56
+    wishTop + 158
   )
 
   const displayWishes =
     input.fulfilledWishTitles.length > 0
-      ? input.fulfilledWishTitles.slice(0, 3)
+      ? input.fulfilledWishTitles.slice(0, 2)
       : [input.sharedWishFallback || '一起走完這趟雙人冒險，好好慶祝一場']
 
   displayWishes.forEach((wishText, idx) => {
-    const wy = wishTop + 114 + idx * 60
+    const wy = wishTop + 204 + idx * 42
     ctx.fillStyle = '#2d2a26'
-    ctx.font = `700 27px ${fontStack}`
+    ctx.font = `700 25px ${fontStack}`
     const prefix = input.fulfilledWishTitles.length > 0 ? '●  ' : '○  '
     ctx.fillText(truncateText(ctx, `${prefix}${wishText}`, heroW - 68), heroX + 34, wy)
   })
 
-  // 8. 底部郵戳印章落款
-  const stampY = 1756
+  // 8. 底部郵戳印章落款（加大圓徑＋自動縮放字級，保證 WISHCRAFT 完整落在虛線圈內）
+  const stampY = 1742
   ctx.beginPath()
-  ctx.arc(W / 2, stampY, 54, 0, Math.PI * 2)
+  ctx.arc(W / 2, stampY, 62, 0, Math.PI * 2)
   ctx.strokeStyle = 'rgba(217, 107, 67, 0.55)'
   ctx.lineWidth = 4
   ctx.stroke()
 
   ctx.beginPath()
-  ctx.arc(W / 2, stampY, 44, 0, Math.PI * 2)
+  ctx.arc(W / 2, stampY, 52, 0, Math.PI * 2)
   ctx.setLineDash([6, 5])
   ctx.lineWidth = 2
   ctx.stroke()
@@ -433,10 +547,9 @@ export async function renderAnnualRecapPosterDataUrl(input: AnnualPosterInput): 
 
   ctx.textAlign = 'center'
   ctx.fillStyle = '#d96b43'
-  ctx.font = `900 20px ${fontStack}`
-  ctx.fillText('WISHCRAFT', W / 2, stampY - 10)
-  ctx.font = `800 22px ${fontStack}`
-  ctx.fillText(input.year, W / 2, stampY + 18)
+  drawFittedText(ctx, 'WISHCRAFT', W / 2, stampY - 12, 86, 900, 15, 11, fontStack)
+  ctx.font = `800 23px ${fontStack}`
+  ctx.fillText(input.year, W / 2, stampY + 17)
 
   ctx.fillStyle = '#9a9082'
   ctx.font = `700 20px ${fontStack}`

@@ -179,23 +179,23 @@
       </div>
     </header>
 
-    <!-- 歲末年度回顧驚喜入口（每年 12/20 ～ 隔年 1/7 每個年份自動送達一次，點擊直達年度總回顧與海報匯出） -->
+    <!-- 歲末年度回顧驚喜入口（每年 12/20 ～ 隔年 1/7 每個年份自動送達一次；右側預留空間避開「支線」懸浮球） -->
     <div
       v-if="canShowGameHud && shouldShowAnnualSurpriseBanner"
-      class="pointer-events-none fixed bottom-[84px] left-1/2 -translate-x-1/2 z-30 w-[92%] max-w-[380px] flex justify-center"
+      class="pointer-events-none fixed bottom-[84px] left-3 right-[78px] sm:left-1/2 sm:right-auto sm:-translate-x-1/2 z-30 flex justify-start sm:justify-center"
     >
-      <div class="pointer-events-auto inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#ffe596] to-[#f6c851] border border-[#c99220] pl-3.5 pr-1.5 py-1.5 text-[#2b1f08] shadow-[0_10px_24px_-8px_rgba(32,24,16,0.42)]">
+      <div class="pointer-events-auto inline-flex max-w-full items-center gap-1.5 rounded-full bg-gradient-to-r from-[#ffe596] to-[#f6c851] border border-[#c99220] pl-3 pr-1.5 py-1.5 text-[#2b1f08] shadow-[0_10px_24px_-8px_rgba(32,24,16,0.42)]">
         <button
           type="button"
-          class="inline-flex items-center gap-1.5 text-[11.5px] font-black cursor-pointer"
+          class="inline-flex min-w-0 items-center gap-1.5 text-[11px] font-black cursor-pointer"
           @click="openAnnualSurpriseRecap"
         >
           <Sparkles class="h-3.5 w-3.5 shrink-0" />
-          <span>{{ annualSurpriseYear }} 年度旅途回顧已送達 · 查看海報 ›</span>
+          <span class="truncate">{{ annualSurpriseYear }} 年度回顧已送達 · 看海報 ›</span>
         </button>
         <button
           type="button"
-          class="flex h-5 w-5 items-center justify-center rounded-full bg-[#2b1f08]/12 text-[#2b1f08]/80 hover:bg-[#2b1f08]/20 cursor-pointer"
+          class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#2b1f08]/12 text-[#2b1f08]/80 hover:bg-[#2b1f08]/20 cursor-pointer"
           aria-label="關閉年度回顧提醒"
           @click="dismissAnnualSurprise"
         >

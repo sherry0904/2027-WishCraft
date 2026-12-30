@@ -2637,27 +2637,37 @@ export function useWishcraftStore() {
         snapshots.every(s => s.goalType !== 'milestone_only' && s.unit && s.unit === snapshots[0].unit)
 
       if (allSameNumericUnit) {
+        const isCumulative = snapshots.every(s => s.goalType === 'accumulate')
         const firstStart = snapshots[0].startValue
         const latestEnd = snapshots[snapshots.length - 1].endValue
-        const delta = Math.round((latestEnd - firstStart) * 10) / 10
+        const delta = isCumulative
+          ? Math.round(snapshots.reduce((acc, s) => acc + (s.endValue - s.startValue), 0) * 10) / 10
+          : Math.round((latestEnd - firstStart) * 10) / 10
         const sign = delta > 0 ? '+' : ''
+        const detailSummary =
+          isCumulative && snapshots.length > 1
+            ? `橫跨 ${snapshots.length} 季累積完成`
+            : `${firstStart} → ${latestEnd} ${snapshots[0].unit}`
         return {
           mode: 'numeric' as const,
           name: current.name,
           color: current.color,
           headline: `${sign}${delta} ${snapshots[0].unit}`,
-          detail: `${firstStart} → ${latestEnd} ${snapshots[0].unit}（共解鎖 ${totalUnlockedStages} 站）`,
+          detail: `${detailSummary}（共解鎖 ${totalUnlockedStages} 站）`,
+          detailShort: detailSummary,
           seasonsCount: snapshots.length,
           unlockedStages: totalUnlockedStages
         }
       }
       const titles = snapshots.map(s => s.goalTitle).filter(Boolean)
+      const shortTitles = titles.length > 0 ? titles.join(' · ') : '—'
       return {
         mode: 'multi' as const,
         name: current.name,
         color: current.color,
         headline: snapshots.length > 0 ? `走過 ${snapshots.length} 季目標` : '尚無該年度賽季紀錄',
-        detail: snapshots.length > 0 ? `${titles.join(' · ')}（共解鎖 ${totalUnlockedStages} 站）` : '—',
+        detail: snapshots.length > 0 ? `${shortTitles}（共解鎖 ${totalUnlockedStages} 站）` : '—',
+        detailShort: shortTitles,
         seasonsCount: snapshots.length,
         unlockedStages: totalUnlockedStages
       }
@@ -2677,14 +2687,20 @@ export function useWishcraftStore() {
     const playerA = summarizePlayer('A')
     const playerB = summarizePlayer('B')
     const seasonNames = [
-      ...pastInYear.map(s => s.name),
+      ...pastInYear.slice().reverse().map(s => s.name),
       ...(currentInYear ? [space.value.name] : [])
     ].filter(Boolean)
+    const rawThemeIds = [
+      ...pastInYear.slice().reverse().map(s => s.mapTheme || 'fresh'),
+      ...(currentInYear ? [space.value.mapTheme || mapStyle.value || 'fresh'] : [])
+    ].filter(Boolean)
+    const mapThemeIds = [...new Set(rawThemeIds)]
 
     return {
       year,
       totalSeasons: pastInYear.length + (currentInYear ? 1 : 0),
       seasonNames,
+      mapThemeIds,
       playerA,
       playerB,
       totalUnlockedStages: playerA.unlockedStages + playerB.unlockedStages,
