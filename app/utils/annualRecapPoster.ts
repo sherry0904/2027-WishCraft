@@ -4,13 +4,149 @@ export interface AnnualDuoTitle {
   subtitle: string
 }
 
+export interface AnnualSeasonSnapshotInput {
+  goalTitle: string
+  goalType: 'weight_loss' | 'accumulate' | 'target_number' | 'milestone_only' | string
+  startValue: number
+  endValue: number
+  unit: string
+  unlockedStages: number
+}
+
+export interface AnnualPlayerSummary {
+  mode: 'numeric' | 'multi'
+  headline: string
+  detail: string
+  detailShort: string
+  highlights: string[]
+  seasonsCount: number
+  distinctGoalsCount: number
+  unlockedStages: number
+}
+
 export interface AnnualPosterPlayer {
   name: string
   color: string
   avatarImage?: string
   headline: string
   detail: string
+  highlights?: string[]
   unlockedStages?: number
+}
+
+/**
+ * 跨季目標歸納邏輯（核心原則：必須「目標名稱 + 單位 + 目標類型」皆一致才合併）：
+ * - 避免「跑步 km」與「騎腳踏車 km」因單位相同而被錯誤加總
+ * - 5 季中若有 2 季同為「閱讀 本」，會自動合併成「閱讀 +22 本（2季）」，其餘 3 季各自獨立呈現
+ */
+export function summarizeAnnualPlayerSeasons(snapshots: AnnualSeasonSnapshotInput[]): AnnualPlayerSummary {
+  const totalUnlockedStages = snapshots.reduce((acc, s) => acc + (s.unlockedStages || 0), 0)
+  if (snapshots.length === 0) {
+    return {
+      mode: 'multi',
+      headline: '尚無該年度賽季紀錄',
+      detail: '—',
+      detailShort: '—',
+      highlights: [],
+      seasonsCount: 0,
+      distinctGoalsCount: 0,
+      unlockedStages: 0
+    }
+  }
+
+  interface GroupedGoal {
+    key: string
+    title: string
+    goalType: string
+    unit: string
+    items: AnnualSeasonSnapshotInput[]
+  }
+
+  const groupMap = new Map<string, GroupedGoal>()
+  for (const snap of snapshots) {
+    const cleanTitle = (snap.goalTitle || '').trim() || '旅途目標'
+    const normTitle = cleanTitle.toLowerCase().replace(/\s+/g, '')
+    const cleanUnit = (snap.unit || '').trim()
+    const normUnit = cleanUnit.toLowerCase()
+    const key = `${snap.goalType}::${normTitle}::${normUnit}`
+    const existing = groupMap.get(key)
+    if (existing) {
+      existing.items.push(snap)
+    } else {
+      groupMap.set(key, {
+        key,
+        title: cleanTitle,
+        goalType: snap.goalType,
+        unit: cleanUnit,
+        items: [snap]
+      })
+    }
+  }
+
+  const groups = [...groupMap.values()]
+
+  const formatDelta = (group: GroupedGoal): { delta: number; sign: string; isCumulative: boolean } => {
+    const isCumulative = group.goalType === 'accumulate'
+    const firstStart = group.items[0].startValue
+    const latestEnd = group.items[group.items.length - 1].endValue
+    const delta = isCumulative
+      ? Math.round(group.items.reduce((acc, s) => acc + (s.endValue - s.startValue), 0) * 10) / 10
+      : Math.round((latestEnd - firstStart) * 10) / 10
+    const sign = delta > 0 ? '+' : ''
+    return { delta, sign, isCumulative }
+  }
+
+  const formatNumber = (val: number) => val.toLocaleString('en-US', { maximumFractionDigits: 1 })
+
+  // 情境 A：全年所有賽季都是「完全同一個數值目標」（同名＋同單位＋同類型）
+  if (groups.length === 1 && groups[0].goalType !== 'milestone_only' && groups[0].unit) {
+    const g = groups[0]
+    const { delta, sign, isCumulative } = formatDelta(g)
+    const firstStart = g.items[0].startValue
+    const latestEnd = g.items[g.items.length - 1].endValue
+    const detailShort =
+      isCumulative && g.items.length > 1
+        ? `${g.title} · 橫跨 ${g.items.length} 季累積`
+        : `${g.title} · ${formatNumber(firstStart)} → ${formatNumber(latestEnd)} ${g.unit}`
+    return {
+      mode: 'numeric',
+      headline: `${sign}${formatNumber(delta)} ${g.unit}`,
+      detail: `${detailShort}（共解鎖 ${totalUnlockedStages} 站）`,
+      detailShort,
+      highlights: [detailShort],
+      seasonsCount: snapshots.length,
+      distinctGoalsCount: 1,
+      unlockedStages: totalUnlockedStages
+    }
+  }
+
+  // 情境 B：跨季換了不同目標（或包含純階段里程碑），依「目標名＋單位＋類型」分組呈現
+  const orderedGroups = groups.slice().sort((a, b) => b.items.length - a.items.length)
+  const highlights = orderedGroups.map(g => {
+    const seasonTag = g.items.length > 1 ? `（${g.items.length}季）` : ''
+    if (g.goalType === 'milestone_only' || !g.unit) {
+      return `${g.title}${seasonTag}`
+    }
+    const { delta, sign } = formatDelta(g)
+    return `${g.title} ${sign}${formatNumber(delta)} ${g.unit}${seasonTag}`
+  })
+
+  const headline =
+    groups.length === 1
+      ? `走過 ${snapshots.length} 季里程碑`
+      : `走過 ${snapshots.length} 季 · ${groups.length} 項目標`
+
+  const detailShort = highlights.join(' · ')
+  return {
+    mode: 'multi',
+    headline,
+    detail: `${detailShort}（共解鎖 ${totalUnlockedStages} 站）`,
+    detailShort,
+    highlights,
+    seasonsCount: snapshots.length,
+    distinctGoalsCount: groups.length,
+    unlockedStages: totalUnlockedStages
+  }
 }
 
 export interface AnnualPosterInput {
@@ -377,9 +513,9 @@ export async function renderAnnualRecapPosterDataUrl(input: AnnualPosterInput): 
   ctx.font = `700 24px ${fontStack}`
   ctx.fillText(truncateText(ctx, duoTitle.subtitle, heroW), W / 2, avatarY + 186)
 
-  // 5. 雙人全年累積亮點卡（專屬「共解鎖 X 站」膠囊，多季長目標名也不截斷）
-  const cardTop = 924
-  const cardH = 248
+  // 5. 雙人全年累積亮點卡（支援單目標大數字，或多目標分組條列＋底部獨立「共解鎖 X 站」膠囊）
+  const cardTop = 918
+  const cardH = 268
   const gap = 24
   const players = input.isWaitingForPartner || !input.playerB ? [input.playerA] : [input.playerA, input.playerB]
   const cardW = players.length === 1 ? heroW : (heroW - gap) / 2
@@ -394,39 +530,51 @@ export async function renderAnnualRecapPosterDataUrl(input: AnnualPosterInput): 
     ctx.stroke()
 
     // 頂部代表色細條
-    drawRoundedRect(ctx, cx + 26, cardTop + 24, 52, 7, 4)
+    drawRoundedRect(ctx, cx + 26, cardTop + 22, 52, 7, 4)
     ctx.fillStyle = p.color || '#d96b43'
     ctx.fill()
 
     ctx.textAlign = 'left'
     ctx.fillStyle = p.color || '#d96b43'
-    ctx.font = `800 23px ${fontStack}`
-    ctx.fillText(truncateText(ctx, `${p.name} · 全年累積`, cardW - 52), cx + 26, cardTop + 62)
+    ctx.font = `800 22px ${fontStack}`
+    ctx.fillText(truncateText(ctx, `${p.name} · 全年累積`, cardW - 52), cx + 26, cardTop + 56)
 
+    const multiLines = p.highlights && p.highlights.length > 1 ? p.highlights : null
     ctx.fillStyle = '#2d2a26'
-    ctx.font = `900 40px ${fontStack}`
-    ctx.fillText(truncateText(ctx, p.headline, cardW - 52), cx + 26, cardTop + 118)
+    ctx.font = `900 ${multiLines ? 30 : 38}px ${fontStack}`
+    ctx.fillText(truncateText(ctx, p.headline, cardW - 52), cx + 26, cardTop + 102)
 
-    ctx.fillStyle = '#686055'
-    ctx.font = `700 21px ${fontStack}`
-    ctx.fillText(truncateText(ctx, p.detail, cardW - 52), cx + 26, cardTop + 166)
+    if (multiLines) {
+      const visibleLines = multiLines.slice(0, 3)
+      ctx.fillStyle = '#5c5347'
+      ctx.font = `700 19px ${fontStack}`
+      visibleLines.forEach((line, lineIdx) => {
+        const suffix = lineIdx === 2 && multiLines.length > 3 ? `…（共${multiLines.length}項）` : ''
+        const text = `• ${line}${suffix}`
+        ctx.fillText(truncateText(ctx, text, cardW - 52), cx + 26, cardTop + 138 + lineIdx * 26)
+      })
+    } else {
+      ctx.fillStyle = '#686055'
+      ctx.font = `700 21px ${fontStack}`
+      ctx.fillText(truncateText(ctx, p.detail, cardW - 52), cx + 26, cardTop + 154)
+    }
 
     // 底部獨立解鎖站數徽章
     if (typeof p.unlockedStages === 'number') {
       const stageLabel = `共解鎖 ${p.unlockedStages} 站`
-      ctx.font = `800 19px ${fontStack}`
-      const badgeW = Math.min(cardW - 52, ctx.measureText(stageLabel).width + 30)
-      drawRoundedRect(ctx, cx + 26, cardTop + 194, badgeW, 34, 17)
+      ctx.font = `800 18px ${fontStack}`
+      const badgeW = Math.min(cardW - 52, ctx.measureText(stageLabel).width + 28)
+      drawRoundedRect(ctx, cx + 26, cardTop + cardH - 48, badgeW, 32, 16)
       ctx.fillStyle = '#f2ead9'
       ctx.fill()
       ctx.fillStyle = '#5d5347'
-      ctx.fillText(stageLabel, cx + 41, cardTop + 212)
+      ctx.fillText(stageLabel, cx + 40, cardTop + cardH - 31)
     }
   })
 
   // 6. 四宮格情感互動統計
-  const statTop = 1200
-  const statH = 156
+  const statTop = 1210
+  const statH = 152
   const statGap = 18
   const statW = (heroW - statGap * 3) / 4
   const statItems = [
@@ -447,17 +595,17 @@ export async function renderAnnualRecapPosterDataUrl(input: AnnualPosterInput): 
 
     ctx.textAlign = 'center'
     ctx.fillStyle = item.color
-    ctx.font = `900 48px ${fontStack}`
-    ctx.fillText(item.value, sx + statW / 2, statTop + 68)
+    ctx.font = `900 46px ${fontStack}`
+    ctx.fillText(item.value, sx + statW / 2, statTop + 66)
 
     ctx.fillStyle = '#686055'
     ctx.font = `700 22px ${fontStack}`
-    ctx.fillText(item.label, sx + statW / 2, statTop + 120)
+    ctx.fillText(item.label, sx + statW / 2, statTop + 118)
   })
 
   // 7. 旅途篇章 ＋ 圓夢慶功心願卡（上下分層，單季或少心願也飽滿不留大空白）
-  const wishTop = 1384
-  const wishH = 266
+  const wishTop = 1388
+  const wishH = 262
   drawRoundedRect(ctx, heroX, wishTop, heroW, wishH, 30)
   ctx.fillStyle = '#fcf9f2'
   ctx.fill()

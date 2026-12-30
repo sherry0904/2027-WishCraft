@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   getAnnualRecapSurpriseYear,
-  pickAnnualDuoTitle
+  pickAnnualDuoTitle,
+  summarizeAnnualPlayerSeasons
 } from '../app/utils/annualRecapPoster.ts'
 
 test('getAnnualRecapSurpriseYear activates Dec 20-31 for current year and Jan 1-7 for previous year', () => {
@@ -78,4 +79,54 @@ test('pickAnnualDuoTitle awards distinct warm titles based on yearly activity', 
     }).title,
     '溫柔啟程旅伴'
   )
+})
+
+
+test('summarizeAnnualPlayerSeasons never merges different goals that share the same unit', () => {
+  const res = summarizeAnnualPlayerSeasons([
+    { goalTitle: '晨間慢跑', goalType: 'accumulate', startValue: 0, endValue: 80, unit: 'km', unlockedStages: 4 },
+    { goalTitle: '河濱騎車', goalType: 'accumulate', startValue: 0, endValue: 120, unit: 'km', unlockedStages: 4 }
+  ])
+  assert.equal(res.mode, 'multi')
+  assert.equal(res.headline, '走過 2 季 · 2 項目標')
+  assert.equal(res.unlockedStages, 8)
+  assert.deepEqual(res.highlights, ['晨間慢跑 +80 km', '河濱騎車 +120 km'])
+})
+
+test('summarizeAnnualPlayerSeasons merges only matching goalTitle + unit + goalType in a 5-season year', () => {
+  const res = summarizeAnnualPlayerSeasons([
+    { goalTitle: '深度閱讀', goalType: 'accumulate', startValue: 0, endValue: 10, unit: '本', unlockedStages: 5 },
+    { goalTitle: '晨間慢跑', goalType: 'accumulate', startValue: 0, endValue: 80, unit: 'km', unlockedStages: 4 },
+    { goalTitle: '深度閱讀', goalType: 'accumulate', startValue: 0, endValue: 12, unit: '本', unlockedStages: 5 },
+    { goalTitle: '河濱騎車', goalType: 'accumulate', startValue: 0, endValue: 120, unit: 'km', unlockedStages: 4 },
+    { goalTitle: '健康減重', goalType: 'weight_loss', startValue: 72, endValue: 68, unit: 'kg', unlockedStages: 4 }
+  ])
+  assert.equal(res.mode, 'multi')
+  assert.equal(res.headline, '走過 5 季 · 4 項目標')
+  assert.equal(res.distinctGoalsCount, 4)
+  assert.equal(res.unlockedStages, 22)
+  assert.deepEqual(res.highlights, [
+    '深度閱讀 +22 本（2季）',
+    '晨間慢跑 +80 km',
+    '河濱騎車 +120 km',
+    '健康減重 -4 kg'
+  ])
+})
+
+test('summarizeAnnualPlayerSeasons sums same accumulate goal and tracks continuous state for weight_loss', () => {
+  const acc = summarizeAnnualPlayerSeasons([
+    { goalTitle: '閱讀', goalType: 'accumulate', startValue: 0, endValue: 10, unit: '本', unlockedStages: 5 },
+    { goalTitle: '閱讀', goalType: 'accumulate', startValue: 0, endValue: 15, unit: '本', unlockedStages: 5 }
+  ])
+  assert.equal(acc.mode, 'numeric')
+  assert.equal(acc.headline, '+25 本')
+  assert.equal(acc.detailShort, '閱讀 · 橫跨 2 季累積')
+
+  const wl = summarizeAnnualPlayerSeasons([
+    { goalTitle: '健康減重', goalType: 'weight_loss', startValue: 65, endValue: 62, unit: 'kg', unlockedStages: 4 },
+    { goalTitle: '健康減重', goalType: 'weight_loss', startValue: 62, endValue: 58.5, unit: 'kg', unlockedStages: 4 }
+  ])
+  assert.equal(wl.mode, 'numeric')
+  assert.equal(wl.headline, '-6.5 kg')
+  assert.equal(wl.detailShort, '健康減重 · 65 → 58.5 kg')
 })

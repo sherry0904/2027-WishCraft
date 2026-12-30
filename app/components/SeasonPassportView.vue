@@ -386,6 +386,13 @@
           </button>
         </div>
 
+        <div
+          v-if="isMultiPreviewMode"
+          class="rounded-2xl bg-[var(--amber-soft)] border border-[var(--amber)]/45 px-3 py-2 text-[11px] font-bold text-[var(--ink-primary)] text-center"
+        >
+          ✦ 5 季跨目標範例預覽（不會更動你的真實雲端資料）
+        </div>
+
         <div class="text-center space-y-1.5 pb-3 border-b border-[var(--border-warm)]">
           <span class="inline-block rounded-full bg-[var(--ink-primary)] text-[var(--bg-paper)] px-3 py-0.5 font-display text-[10px] font-bold tracking-widest">
             {{ selectedRecap.year }} ANNUAL RECAP
@@ -401,31 +408,69 @@
           </p>
         </div>
 
-        <div class="grid gap-2.5" :class="isWaitingForPartner ? 'grid-cols-1' : 'grid-cols-2'">
-          <div class="rounded-2xl bg-[var(--bg-paper)] border border-[var(--border-warm)] p-3.5 space-y-1">
-            <div class="text-[11px] font-bold" :style="{ color: selectedRecap.playerA.color }">
-              {{ selectedRecap.playerA.name }} · 全年累積
+        <div class="grid gap-2.5" :class="isWaitingForPartner && !isMultiPreviewMode ? 'grid-cols-1' : 'grid-cols-2'">
+          <div class="rounded-2xl bg-[var(--bg-paper)] border border-[var(--border-warm)] p-3.5 flex flex-col justify-between gap-2">
+            <div class="space-y-1">
+              <div class="text-[11px] font-bold" :style="{ color: selectedRecap.playerA.color }">
+                {{ selectedRecap.playerA.name }} · 全年累積
+              </div>
+              <div
+                class="font-display font-black text-[var(--ink-primary)] leading-snug"
+                :class="selectedRecap.playerA.highlights.length > 1 ? 'text-[14px]' : 'text-lg'"
+              >
+                {{ selectedRecap.playerA.headline }}
+              </div>
+              <ul v-if="selectedRecap.playerA.highlights.length > 1" class="space-y-0.5 pt-0.5">
+                <li
+                  v-for="(line, i) in selectedRecap.playerA.highlights.slice(0, 4)"
+                  :key="i"
+                  class="text-[10.5px] font-semibold text-[var(--ink-secondary)] leading-snug"
+                >
+                  • {{ line }}
+                </li>
+              </ul>
+              <div v-else class="text-[11px] text-[var(--ink-secondary)] leading-snug">
+                {{ selectedRecap.playerA.detailShort }}
+              </div>
             </div>
-            <div class="font-display text-lg font-black text-[var(--ink-primary)]">
-              {{ selectedRecap.playerA.headline }}
-            </div>
-            <div class="text-[11px] text-[var(--ink-secondary)] leading-snug">
-              {{ selectedRecap.playerA.detail }}
+            <div>
+              <span class="inline-block rounded-full bg-[var(--bg-paper-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--ink-secondary)]">
+                共解鎖 {{ selectedRecap.playerA.unlockedStages }} 站
+              </span>
             </div>
           </div>
 
           <div
-            v-if="!isWaitingForPartner"
-            class="rounded-2xl bg-[var(--bg-paper)] border border-[var(--border-warm)] p-3.5 space-y-1"
+            v-if="!isWaitingForPartner || isMultiPreviewMode"
+            class="rounded-2xl bg-[var(--bg-paper)] border border-[var(--border-warm)] p-3.5 flex flex-col justify-between gap-2"
           >
-            <div class="text-[11px] font-bold" :style="{ color: selectedRecap.playerB.color }">
-              {{ selectedRecap.playerB.name }} · 全年累積
+            <div class="space-y-1">
+              <div class="text-[11px] font-bold" :style="{ color: selectedRecap.playerB.color }">
+                {{ selectedRecap.playerB.name }} · 全年累積
+              </div>
+              <div
+                class="font-display font-black text-[var(--ink-primary)] leading-snug"
+                :class="selectedRecap.playerB.highlights.length > 1 ? 'text-[14px]' : 'text-lg'"
+              >
+                {{ selectedRecap.playerB.headline }}
+              </div>
+              <ul v-if="selectedRecap.playerB.highlights.length > 1" class="space-y-0.5 pt-0.5">
+                <li
+                  v-for="(line, i) in selectedRecap.playerB.highlights.slice(0, 4)"
+                  :key="i"
+                  class="text-[10.5px] font-semibold text-[var(--ink-secondary)] leading-snug"
+                >
+                  • {{ line }}
+                </li>
+              </ul>
+              <div v-else class="text-[11px] text-[var(--ink-secondary)] leading-snug">
+                {{ selectedRecap.playerB.detailShort }}
+              </div>
             </div>
-            <div class="font-display text-lg font-black text-[var(--ink-primary)]">
-              {{ selectedRecap.playerB.headline }}
-            </div>
-            <div class="text-[11px] text-[var(--ink-secondary)] leading-snug">
-              {{ selectedRecap.playerB.detail }}
+            <div>
+              <span class="inline-block rounded-full bg-[var(--bg-paper-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--ink-secondary)]">
+                共解鎖 {{ selectedRecap.playerB.unlockedStages }} 站
+              </span>
             </div>
           </div>
         </div>
@@ -476,7 +521,7 @@ import { buildSeasonDurationPresets, getDaysBetween, getLocalToday, getSmartSeas
 import { useSupabaseSync } from '~/composables/useSupabaseSync'
 import { GOAL_TYPE_OPTIONS } from '~/config/goalTypes'
 import { getMapTheme } from '~/config/mapThemes'
-import { pickAnnualDuoTitle, type AnnualPosterInput } from '~/utils/annualRecapPoster'
+import { pickAnnualDuoTitle, summarizeAnnualPlayerSeasons, type AnnualPosterInput } from '~/utils/annualRecapPoster'
 import type { GoalType } from '~/types/wishcraft'
 
 const props = withDefaults(
@@ -536,7 +581,44 @@ watch(availableRecapYears, years => {
   }
 })
 
-const selectedRecap = computed(() => getAnnualRecapForYear(selectedRecapYear.value))
+const isMultiPreviewMode = computed(() => {
+  if (!import.meta.client) return false
+  return new URLSearchParams(window.location.search).get('recapPreview') === 'multi5'
+})
+
+const selectedRecap = computed(() => {
+  if (isMultiPreviewMode.value) {
+    const playerASummary = summarizeAnnualPlayerSeasons([
+      { goalTitle: '深度閱讀', goalType: 'accumulate', startValue: 0, endValue: 10, unit: '本', unlockedStages: 5 },
+      { goalTitle: '晨間慢跑', goalType: 'accumulate', startValue: 0, endValue: 80, unit: 'km', unlockedStages: 4 },
+      { goalTitle: '深度閱讀', goalType: 'accumulate', startValue: 0, endValue: 12, unit: '本', unlockedStages: 5 },
+      { goalTitle: '河濱騎車', goalType: 'accumulate', startValue: 0, endValue: 120, unit: 'km', unlockedStages: 4 },
+      { goalTitle: '健康減重', goalType: 'weight_loss', startValue: 72, endValue: 68, unit: 'kg', unlockedStages: 4 }
+    ])
+    const playerBSummary = summarizeAnnualPlayerSeasons([
+      { goalTitle: '健康減重', goalType: 'weight_loss', startValue: 65, endValue: 62, unit: 'kg', unlockedStages: 4 },
+      { goalTitle: '存旅遊基金', goalType: 'accumulate', startValue: 0, endValue: 15000, unit: '元', unlockedStages: 5 },
+      { goalTitle: '健康減重', goalType: 'weight_loss', startValue: 62, endValue: 60, unit: 'kg', unlockedStages: 4 },
+      { goalTitle: '存旅遊基金', goalType: 'accumulate', startValue: 0, endValue: 20000, unit: '元', unlockedStages: 5 },
+      { goalTitle: '健康減重', goalType: 'weight_loss', startValue: 60, endValue: 58.5, unit: 'kg', unlockedStages: 3 }
+    ])
+    return {
+      year: '2026',
+      totalSeasons: 5,
+      seasonNames: ['春季森林遠征', '初夏楓紅跑旅', '盛夏沙漠閱讀', '秋日河濱騎行', '冬日輕盈衝刺'],
+      mapThemeIds: ['fresh', 'autumn', 'desert'],
+      playerA: { ...playerASummary, name: me.value.name || 'Partner', color: me.value.color || '#d96b43' },
+      playerB: { ...playerBSummary, name: partner.value.name || 'Tester', color: partner.value.color || '#4a8db7' },
+      totalUnlockedStages: playerASummary.unlockedStages + playerBSummary.unlockedStages,
+      totalPostcards: 24,
+      totalSideQuests: 18,
+      totalInteractionCards: 9,
+      totalFulfilledWishes: 3,
+      fulfilledWishTitles: ['京都楓葉溫泉五日遊', '一起吃頓慶功燒肉大餐', '週末看海露營微旅行']
+    }
+  }
+  return getAnnualRecapForYear(selectedRecapYear.value)
+})
 const annualDuoTitle = computed(() =>
   pickAnnualDuoTitle({
     totalSeasons: selectedRecap.value.totalSeasons,
@@ -564,25 +646,28 @@ const annualPosterInput = computed<AnnualPosterInput>(() => {
     mapThemeNames: visitedThemes.map(t => t.name),
     totalSeasons: selectedRecap.value.totalSeasons,
     seasonNames: selectedRecap.value.seasonNames,
-    isWaitingForPartner: isWaitingForPartner.value,
+    isWaitingForPartner: isWaitingForPartner.value && !isMultiPreviewMode.value,
     playerA: {
       name: selectedRecap.value.playerA.name,
       color: selectedRecap.value.playerA.color,
       avatarImage: me.value.avatarImage,
       headline: selectedRecap.value.playerA.headline,
       detail: selectedRecap.value.playerA.detailShort,
+      highlights: selectedRecap.value.playerA.highlights,
       unlockedStages: selectedRecap.value.playerA.unlockedStages
     },
-    playerB: isWaitingForPartner.value
-      ? undefined
-      : {
-          name: selectedRecap.value.playerB.name,
-          color: selectedRecap.value.playerB.color,
-          avatarImage: partner.value.avatarImage,
-          headline: selectedRecap.value.playerB.headline,
-          detail: selectedRecap.value.playerB.detailShort,
-          unlockedStages: selectedRecap.value.playerB.unlockedStages
-        },
+    playerB:
+      isWaitingForPartner.value && !isMultiPreviewMode.value
+        ? undefined
+        : {
+            name: selectedRecap.value.playerB.name,
+            color: selectedRecap.value.playerB.color,
+            avatarImage: partner.value.avatarImage,
+            headline: selectedRecap.value.playerB.headline,
+            detail: selectedRecap.value.playerB.detailShort,
+            highlights: selectedRecap.value.playerB.highlights,
+            unlockedStages: selectedRecap.value.playerB.unlockedStages
+          },
     totalPostcards: selectedRecap.value.totalPostcards,
     totalSideQuests: selectedRecap.value.totalSideQuests,
     totalInteractionCards: selectedRecap.value.totalInteractionCards,

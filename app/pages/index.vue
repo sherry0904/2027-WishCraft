@@ -722,6 +722,13 @@ watch(
       isInviteSheetOpen.value = true
       shouldOpenInviteModal.value = false
     }
+    if (screen === 'ready' && import.meta.client) {
+      const preview = new URLSearchParams(window.location.search).get('recapPreview')
+      if (preview === 'multi5' && activeSheet.value !== 'season') {
+        seasonSheetInitialTab.value = 'recap'
+        activeSheet.value = 'season'
+      }
+    }
   },
   { immediate: true }
 )

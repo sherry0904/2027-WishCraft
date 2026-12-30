@@ -12,6 +12,7 @@ import { extractPrivateMediaPath, toStoredMediaValue } from '~/utils/mediaPath'
 import { buildEvenlySpacedStages, formatStageTargetLabel, getGoalTypeConfig } from '~/config/goalTypes'
 import { hasDuplicateHabitTitle } from '~/config/presets'
 import { getMapTheme, getThemeStation } from '~/config/mapThemes'
+import { summarizeAnnualPlayerSeasons } from '~/utils/annualRecapPoster'
 import type {
   BiomeStation,
   DailyChallengeRecord,
@@ -2631,45 +2632,11 @@ export function useWishcraftStore() {
           .filter((p): p is SeasonPlayerSnapshot => Boolean(p)),
         ...(currentInYear ? [current] : [])
       ]
-      const totalUnlockedStages = snapshots.reduce((acc, s) => acc + s.unlockedStages, 0)
-      const allSameNumericUnit =
-        snapshots.length > 0 &&
-        snapshots.every(s => s.goalType !== 'milestone_only' && s.unit && s.unit === snapshots[0].unit)
-
-      if (allSameNumericUnit) {
-        const isCumulative = snapshots.every(s => s.goalType === 'accumulate')
-        const firstStart = snapshots[0].startValue
-        const latestEnd = snapshots[snapshots.length - 1].endValue
-        const delta = isCumulative
-          ? Math.round(snapshots.reduce((acc, s) => acc + (s.endValue - s.startValue), 0) * 10) / 10
-          : Math.round((latestEnd - firstStart) * 10) / 10
-        const sign = delta > 0 ? '+' : ''
-        const detailSummary =
-          isCumulative && snapshots.length > 1
-            ? `橫跨 ${snapshots.length} 季累積完成`
-            : `${firstStart} → ${latestEnd} ${snapshots[0].unit}`
-        return {
-          mode: 'numeric' as const,
-          name: current.name,
-          color: current.color,
-          headline: `${sign}${delta} ${snapshots[0].unit}`,
-          detail: `${detailSummary}（共解鎖 ${totalUnlockedStages} 站）`,
-          detailShort: detailSummary,
-          seasonsCount: snapshots.length,
-          unlockedStages: totalUnlockedStages
-        }
-      }
-      const titles = snapshots.map(s => s.goalTitle).filter(Boolean)
-      const shortTitles = titles.length > 0 ? titles.join(' · ') : '—'
+      const summary = summarizeAnnualPlayerSeasons(snapshots)
       return {
-        mode: 'multi' as const,
+        ...summary,
         name: current.name,
-        color: current.color,
-        headline: snapshots.length > 0 ? `走過 ${snapshots.length} 季目標` : '尚無該年度賽季紀錄',
-        detail: snapshots.length > 0 ? `${shortTitles}（共解鎖 ${totalUnlockedStages} 站）` : '—',
-        detailShort: shortTitles,
-        seasonsCount: snapshots.length,
-        unlockedStages: totalUnlockedStages
+        color: current.color
       }
     }
 
