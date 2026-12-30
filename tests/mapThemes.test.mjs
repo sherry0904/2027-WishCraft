@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { existsSync, readFileSync } from 'node:fs'
 import {
   MAP_THEMES,
   MAP_THEME_LIST,
@@ -8,10 +9,15 @@ import {
   interpolateThemePoint
 } from '../app/config/mapThemes.ts'
 
-test('MAP_THEMES exposes valid extensible themes with 6 co-located station landmarks and generic effects', () => {
-  assert.ok(MAP_THEME_LIST.length >= 1)
+test('MAP_THEMES exposes 4 seasonal 3D themes with existing assets, 6 co-located landmarks, and generic effects', () => {
+  assert.equal(MAP_THEME_LIST.length, 4)
+  for (const id of ['fresh', 'island', 'autumn', 'desert']) {
+    assert.ok(MAP_THEMES[id], `Missing expected seasonal theme: ${id}`)
+  }
   for (const theme of MAP_THEME_LIST) {
-    assert.ok(theme.waypoints.length >= 5)
+    assert.ok(theme.badge && theme.name && theme.description)
+    assert.equal(existsSync(new URL(`../public${theme.image}`, import.meta.url)), true, `Missing map image: ${theme.image}`)
+    assert.ok(theme.waypoints.length >= 25)
     assert.equal(theme.stationPins.length, 6)
     for (const pin of theme.stationPins) {
       assert.ok(pin.name && pin.subtitle && pin.borderAccent, `Station ${pin.index} in ${theme.id} should own its landmark metadata`)
@@ -24,15 +30,25 @@ test('MAP_THEMES exposes valid extensible themes with 6 co-located station landm
   }
 })
 
-test('getMapTheme and getThemeStation resolve theme landmarks with safe fallbacks', () => {
+test('getMapTheme and getThemeStation resolve all 4 seasonal themes with safe fallbacks', () => {
   assert.equal(getMapTheme('fresh').id, 'fresh')
+  assert.equal(getMapTheme('island').id, 'island')
+  assert.equal(getMapTheme('autumn').id, 'autumn')
+  assert.equal(getMapTheme('desert').id, 'desert')
   assert.equal(getMapTheme('storybook').id, 'fresh')
   assert.equal(getMapTheme('classic').id, 'fresh')
-  assert.equal(getMapTheme('future-island').id, 'fresh')
+  assert.equal(getMapTheme('future-unknown').id, 'fresh')
   assert.equal(getThemeStation('fresh', 0).name, '啟程營地')
-  assert.equal(getThemeStation('fresh', 1).name, '晨霧松林')
-  assert.equal(getThemeStation('fresh', 5).name, '雪頂終點')
+  assert.equal(getThemeStation('island', 5).name, '海角燈塔')
+  assert.equal(getThemeStation('autumn', 5).name, '秋山展望塔')
+  assert.equal(getThemeStation('desert', 5).name, '星空天文台')
   assert.equal(getThemeStation('fresh', 99).name, '啟程營地')
+})
+
+test('space map_theme SQL migration adds idempotent spaces.map_theme column', () => {
+  const sql = readFileSync(new URL('../supabase/migrations/20261230_space_map_theme.sql', import.meta.url), 'utf8')
+  assert.match(sql, /alter table public\.spaces/i)
+  assert.match(sql, /add column if not exists map_theme text not null default 'fresh'/i)
 })
 
 test('interpolateThemePoint clamps progress to [0, 100] and respects safe top margin at summit', () => {

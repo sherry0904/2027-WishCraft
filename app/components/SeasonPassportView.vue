@@ -205,6 +205,14 @@
             </div>
           </div>
 
+          <!-- 選擇新一季共同旅行目的地（可放大預覽，開季後鎖定直到再下一季） -->
+          <div class="pt-1">
+            <MapThemePicker
+              v-model="nextForm.nextMapTheme"
+              label="選擇新一季旅行目的地（點「預覽」看全圖）"
+            />
+          </div>
+
           <div class="pt-2 border-t border-[var(--border-warm)] space-y-2.5">
             <label class="block text-[11px] font-bold text-[var(--ink-secondary)]">
               我的新一季目標（已帶入目前數值，也可直接換新類型）
@@ -453,6 +461,7 @@ import type { GoalType } from '~/types/wishcraft'
 
 const {
   space,
+  mapStyle,
   seasonHistory,
   seasonDaysUntilStart,
   seasonDaysRemaining,
@@ -492,6 +501,7 @@ const goalTypes: { key: GoalType; label: string }[] = GOAL_TYPE_OPTIONS.map(opt 
 const nextForm = reactive({
   nextName: '',
   nextSharedWish: '',
+  nextMapTheme: 'fresh',
   nextStartDate: getLocalToday(),
   nextEndDate: getSmartSeasonEndDate(getLocalToday(), 90),
   goalType: me.value.goalType as GoalType,
@@ -520,6 +530,7 @@ function openNextSeasonForm() {
   const today = getLocalToday()
   nextForm.nextName = `第 ${nextNum} 季旅途`
   nextForm.nextSharedWish = space.value.sharedWish
+  nextForm.nextMapTheme = space.value.mapTheme || mapStyle.value || 'fresh'
   nextForm.nextStartDate = today
   nextForm.nextEndDate = getSmartSeasonEndDate(today, 90)
   nextForm.goalType = me.value.goalType
@@ -535,6 +546,7 @@ function confirmStartNextSeason() {
   settleAndStartNextSeason({
     nextName: nextForm.nextName,
     nextSharedWish: nextForm.nextSharedWish,
+    nextMapTheme: nextForm.nextMapTheme,
     nextStartDate: nextForm.nextStartDate,
     nextEndDate: nextForm.nextEndDate,
     goalTitle: nextForm.goalTitle,

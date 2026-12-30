@@ -20,15 +20,28 @@ export default defineEventHandler(async (event) => {
     auth: { persistSession: false, autoRefreshToken: false }
   })
 
-  // 只回傳該邀請碼對應的公開旅程摘要（名稱、區間、慶功心願、發起人暱稱、目前人數），不回傳任何私密紀錄或信箱
-  const { data: space, error } = await supabase
+  // 只回傳該邀請碼對應的公開旅程摘要（名稱、區間、慶功心願、地圖主題、發起人暱稱、目前人數），不回傳任何私密紀錄或信箱
+  let space: any = null
+  const primaryRes = await supabase
     .from('spaces')
-    .select('id, name, shared_wish, season_number, season_start_date, season_end_date, created_by, status')
+    .select('id, name, shared_wish, map_theme, season_number, season_start_date, season_end_date, created_by, status')
     .eq('invite_code', rawCode)
     .eq('status', 'active')
     .maybeSingle()
 
-  if (error || !space) {
+  if (primaryRes.error && primaryRes.error.message?.includes('map_theme')) {
+    const fallbackRes = await supabase
+      .from('spaces')
+      .select('id, name, shared_wish, season_number, season_start_date, season_end_date, created_by, status')
+      .eq('invite_code', rawCode)
+      .eq('status', 'active')
+      .maybeSingle()
+    space = fallbackRes.data
+  } else {
+    space = primaryRes.data
+  }
+
+  if (!space) {
     return { ok: false, reason: 'not_found' }
   }
 
@@ -48,6 +61,7 @@ export default defineEventHandler(async (event) => {
     preview: {
       name: space.name || '雙人冒險',
       sharedWish: space.shared_wish || '',
+      mapTheme: space.map_theme || 'fresh',
       seasonNumber: space.season_number || 1,
       seasonStartDate: space.season_start_date || '',
       seasonEndDate: space.season_end_date || '',

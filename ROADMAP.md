@@ -53,9 +53,9 @@
      - 微習慣預設單一真相與去重（[app/config/presets.ts](./app/config/presets.ts)、[tests/presets.test.mjs](./tests/presets.test.mjs)）：移除造成開局頁與設定頁分裂的 `shortTitle` 與多餘 `subtitle`，重寫 9 項單一動作、清晰有生活感的推薦微習慣；設定頁已加入項目顯示森綠鎖定態 `✓ 項目名` 防重複點擊，Store 層 `addHabit()` 補齊同名去重提示，打卡頁與引導頁同步改為俐落單行微習慣。
    - **下一階段分期規劃（2026-12-30 討論定案，依序分階段實作）**：
      - **階段一 · 補齊 3D 小旅人外觀與雙影格步態（已完成，2026-12-30）**：已補齊 `traveler-1b.png`（毛帽登山客換腳步態圖），並新增 2 隻同風格 3D 軟黏土男生小旅人「連帽慢跑客（`traveler-5.png`／`5b.png`）」與「牛仔外套旅人（`traveler-6.png`／`6b.png`）」，6 隻全身小旅人皆具完整雙影格換腳走路與去背透明 PNG（[app/config/characters.ts](./app/config/characters.ts)、[tests/presets.test.mjs](./tests/presets.test.mjs)）。
-     - **階段二 · 4 款同風格 3D 季節地圖 ＋「開季前可預覽、開季後鎖定」機制**：在現有「森林雪山秘境（`fresh`）」外新增 3 款同為 3D 軟黏土等角模型風的不同地貌地圖（建議：海島燈塔步道、秋日楓葉鐵道、星空沙漠營地；每張皆精準取樣 30+ 道路點、6 個專屬地景名稱／郵戳與站點特效）；將地圖歸屬由個人 `profiles.map_style` 升格為**雙人空間每季共同目的地**（開新冒險／開下一季時支援縮圖預覽挑選，開季後鎖定該季風景，直到開啟下一季才能更換，並記錄進 `season_history` 與同步補 SQL migration）。
+     - **階段二 · 4 款同風格 3D 季節地圖 ＋「開季前可預覽、開季後鎖定」機制（已完成，2026-12-30）**：在現有「森林雪山秘境（`fresh`）」外新增 3 款同風格 9:16 3D 軟黏土季節地圖——**海島燈塔步道（`island`）**、**秋日楓葉鐵道（`autumn`）**、**星空沙漠營地（`desert`）**（共 4 套完整主題與 24 個專屬地景／郵戳，皆經疊圖驗證 31 道路中心點，集中於 [app/config/mapThemes.ts](./app/config/mapThemes.ts)）；新增共用預覽挑選元件 [app/components/MapThemePicker.vue](./app/components/MapThemePicker.vue)（支援 9:16 全圖燈箱預覽），串接於開新冒險（`OnboardingWizard.vue`）與開啟下一季（`SeasonPassportView.vue`）；地圖歸屬升格為雙人空間 `spaces.map_theme`（[20261230_space_map_theme.sql](./supabase/migrations/20261230_space_map_theme.sql)），開季後於設定頁鎖定顯示，直到開啟下一季才能更換新風景，並同步寫入 `season_history` 與邀請碼預覽 API（[tests/mapThemes.test.mjs](./tests/mapThemes.test.mjs)）。
      - **階段三 · 年度旅途紀念海報（Spotify Wrapped 風格一鍵匯出）**：以日曆年（`1/1～12/31`，不綁單一賽季結算日）彙整該年度所有紀錄（走過幾季與風景、解鎖站數、合力打卡天數、最常完成的微習慣 Top 1、互寄明信片／互動卡／小券實現統計、已圓夢慶功心願、自動頒發年度趣味稱號），於「旅程護照 → 年度總回顧」提供純前端 Canvas 生成 9:16 繪本風長圖並一鍵存進手機相簿。
-   - **實體手機 PWA 推播與忘記密碼驗收**：請先至 Supabase SQL Editor 執行 `supabase/migrations/20261226_private_media_bucket.sql`、`supabase/migrations/20261226_daily_reminder_preference.sql` 與 `supabase/migrations/20261226_profile_map_character.sql`，部署至 Vercel 後雙機加入主畫面實測推播與照片載入並清理測試帳號即可正式啟用。
+   - **實體手機 PWA 推播與忘記密碼驗收**：請先至 Supabase SQL Editor 執行 `supabase/migrations/20261226_private_media_bucket.sql`、`supabase/migrations/20261226_daily_reminder_preference.sql`、`supabase/migrations/20261226_profile_map_character.sql` 與 `supabase/migrations/20261230_space_map_theme.sql`，部署至 Vercel 後雙機加入主畫面實測推播與照片載入並清理測試帳號即可正式啟用。
 
 6. **AI 接手必讀 · 核心開發原則與維護慣例（Handoff Notes）**
    - **核心開發原則（動工前必守，禁止急改打補丁）**：
@@ -65,7 +65,7 @@
      4. **狀態轉移採「成對重置」（Complete State Transitions）**：凡涉及登入／登出、示範／正式、開季／封存等狀態切換，所有會影響 `appScreen` 狀態機的旗標必須在轉移入口成對歸零，避免跨路徑操作殘留舊狀態。
      5. **驗收必走「非預設的真實路徑」（Test Real Paths, Not Just Defaults）**：單元測試只保底純邏輯；凡涉及檔案上傳、私有權限、即時同步、身分切換或手機捲動，驗收不可只用預設靜態資料走快樂路徑，必須實測真實使用路徑。
      6. **資料隨主題歸位、正式上線前不留過渡相容（Domain Co-location & Zero Pre-Launch Legacy）**：屬於同一主題的設定（如地圖底圖、路徑、站點地景名稱、配色與特效）必須集中在同一份主題設定檔（`mapThemes.ts`），不可拆散寫死；正式上線前調整格式一律直接改源頭並清理測試資料，不在程式碼堆疊舊格式相容補丁；跨年紀念資訊一律保留年份，文案須以玩家畫面上看得到的名詞（如 `起點／第 X 站`）作為認知橋樑。
-   - **單一真相設定檔**：新增或調整目標類型請改 [app/config/goalTypes.ts](./app/config/goalTypes.ts)；預設頭像／代表色／微習慣請改 [app/config/presets.ts](./app/config/presets.ts)；地圖主題與路徑請改 [app/config/mapThemes.ts](./app/config/mapThemes.ts)（目前僅啟用 `fresh`，未來新增第 2 張同風格 3D 地圖時，`CampSettingsView` 會自動顯示風格切換鈕，並記得同步以 SQL 放寬 `profiles.map_style` 的 CHECK 限制）；3D 軟黏土小旅人造型請改 [app/config/characters.ts](./app/config/characters.ts)；數值顯示與步進請一律透過 [app/utils/formatMetric.ts](./app/utils/formatMetric.ts)。
+   - **單一真相設定檔**：新增或調整目標類型請改 [app/config/goalTypes.ts](./app/config/goalTypes.ts)；預設頭像／代表色／微習慣請改 [app/config/presets.ts](./app/config/presets.ts)；地圖主題與路徑請改 [app/config/mapThemes.ts](./app/config/mapThemes.ts)（目前共有 `fresh`／`island`／`autumn`／`desert` 4 款 3D 季節地圖，開季前透過 `MapThemePicker.vue` 預覽挑選並存於 `spaces.map_theme`，開季後整季鎖定直到下一季）；3D 軟黏土小旅人造型請改 [app/config/characters.ts](./app/config/characters.ts)；數值顯示與步進請一律透過 [app/utils/formatMetric.ts](./app/utils/formatMetric.ts)。
    - **地圖座標與造型原則**：地圖背景採「療癒微縮 3D 軟黏土等角模型風」，舞台固定鎖定 9:16 滿版置中（避免 `object-cover` 造成細長手機座標偏移），小人以腳底（`-translate-y-full`）對齊道路；個人大頭照（HUD／明信片／打卡鈕）與地圖小旅人分開設定，外觀 ID 統一存 Supabase `profiles.map_character_id`（不用 `localStorage`）。
    - **資料隔離紅線**：`metric_logs` 同時服務數值紀錄與階段小記（`note`），寫入小記時絕不可覆蓋既有 `value`；`recomputeMapProgress()` 以 `t.currentValue` 計算達標，避免歷史或小記資料污染進度。
    - **已知避坑紀錄（勿回退）**：
@@ -75,7 +75,7 @@
      - `CampSettingsView` 在 `index.vue` 必須保留 `v-if="activeSheet === 'settings'"`，確保開啟設定時表單與雲端同步。
      - 私有媒體 `storage://` 須先經 `createSignedUrlCache`（[app/utils/mediaPath.ts](./app/utils/mediaPath.ts)）完成批次簽署與快取命中後再一次性寫入畫面；`subscribeSpaceRealtime` 保留 250ms 防抖合併；`signOut()` 須一併重設 `bypassAuthForDemo`；`GameBottomSheet` 內捲動卡片勿疊加 `backdrop-filter`；圓形／膠囊徽章（`.map-pin-3d`）勿加無模糊的 `inset 0 1.5px 0` 頂緣內光以免出現月牙錯位縫。
    - **產品共識**：已移除「充電日」機制；頂部狀態條保持簡潔（以底部「今日打卡」按鈕內的迷你頭像辨識本人帳號）；地圖角色氣泡顯示實質進度而非重複 `%`；媒體採私有 bucket ＋ 1 小時 Signed URL（DB 僅存 `storage://`）；推播採「即時推播」與「每日 21:00 提醒」獨立雙開關（`vercel.json` 使用現代 `schedules` 語法）。
-   - **開發與驗證流程**：目前共有 **68 項單元測試**，每次修改請執行 `node --test tests/*.test.mjs` 與 `HOME=/tmp NUXT_TELEMETRY_DISABLED=1 npm run build` 驗證；日常修改先留本地，**等使用者確認沒問題再 `git push`**；遇到視覺或互動設計取捨先簡短討論再動手。
+   - **開發與驗證流程**：目前共有 **69 項單元測試**，每次修改請執行 `node --test tests/*.test.mjs` 與 `HOME=/tmp NUXT_TELEMETRY_DISABLED=1 npm run build` 驗證；日常修改先留本地，**等使用者確認沒問題再 `git push`**；遇到視覺或互動設計取捨先簡短討論再動手。
 
 7. **未來公開分享給多組朋友時的選配升級**
    - 如未來有大量註冊／忘記密碼寄信需求（超過 Supabase 內建免費每小時 2 封），可在 Supabase 串接 Resend 免費 SMTP（每月 3,000 封免費）。

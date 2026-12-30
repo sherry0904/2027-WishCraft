@@ -130,6 +130,7 @@ export interface SeasonRecord {
   id: string
   number: number
   name: string
+  mapTheme?: string
   startDate: string
   endDate: string
   sharedWish: string
@@ -151,6 +152,7 @@ export interface SpaceInfo {
   name: string
   inviteCode: string
   sharedWish: string
+  mapTheme?: string
   seasonNumber: number
   seasonStartDate: string
   seasonEndDate: string

@@ -644,23 +644,25 @@
       </div>
 
       <div class="space-y-4 pb-4">
-        <div v-if="MAP_THEME_LIST.length > 1">
-          <label class="block text-xs font-bold text-[var(--ink-primary)] mb-1.5">地圖視覺風格</label>
-          <div class="grid grid-cols-2 gap-2">
-            <button
-              v-for="themeOpt in MAP_THEME_LIST"
-              :key="themeOpt.id"
-              type="button"
-              class="rounded-xl py-2 px-3 text-xs font-bold border cursor-pointer transition-colors"
-              :class="
-                mapStyle === themeOpt.id
-                  ? 'bg-[var(--ink-primary)] text-[var(--bg-paper)] border-[var(--ink-primary)]'
-                  : 'bg-[var(--bg-paper-soft)] text-[var(--ink-secondary)] border-[var(--border-warm)]'
-              "
-              @click="updateSpaceMeta({ mapStyle: themeOpt.id })"
-            >
-              {{ themeOpt.name }}
-            </button>
+        <div>
+          <label class="block text-xs font-bold text-[var(--ink-primary)] mb-1.5">本季旅行目的地（已鎖定）</label>
+          <div class="flex items-center gap-3 rounded-2xl bg-[var(--bg-paper-soft)] border border-[var(--border-warm)] p-2.5">
+            <img
+              :src="currentMapTheme.image"
+              :alt="currentMapTheme.name"
+              class="h-14 w-11 shrink-0 rounded-xl object-cover border border-[var(--border-strong)]"
+            />
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-1.5">
+                <span class="text-xs font-black text-[var(--ink-primary)] truncate">{{ currentMapTheme.name }}</span>
+                <span class="rounded-full bg-[var(--bg-paper)] px-2 py-0.5 text-[9.5px] font-bold text-[var(--ink-secondary)] shrink-0">
+                  {{ currentMapTheme.badge }}
+                </span>
+              </div>
+              <p class="text-[11px] text-[var(--ink-muted)] mt-1 leading-snug">
+                開季後會鎖定本季風景與專屬郵戳，開啟下一季時可在「旅程護照」預覽並更換新地圖。
+              </p>
+            </div>
           </div>
         </div>
 
@@ -786,7 +788,7 @@ import {
   hasDuplicateHabitTitle
 } from '~/config/presets'
 import { MAP_CHARACTER_OPTIONS } from '~/config/characters'
-import { MAP_THEME_LIST } from '~/config/mapThemes'
+import { getMapTheme } from '~/config/mapThemes'
 import type { GoalType, StageMilestone } from '~/types/wishcraft'
 
 const { isConfigured, authUser, bypassAuthForDemo, currentSpaceId, partnerStatus, signOut } = useSupabaseSync()
@@ -1088,6 +1090,7 @@ async function handleTogglePush() {
 
 const editSeasonDateCheck = computed(() => validateSeasonDateRange(editSeasonStart.value, editSeasonEnd.value))
 const isPairedWithActivePartner = computed(() => Boolean(authUser.value && partnerStatus.value === 'active'))
+const currentMapTheme = computed(() => getMapTheme(space.value.mapTheme || mapStyle.value))
 
 function toggleSeasonDateEditor() {
   showSeasonDateEditor.value = !showSeasonDateEditor.value

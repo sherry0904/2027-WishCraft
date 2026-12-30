@@ -325,6 +325,14 @@
                     </span>
                   </div>
                 </div>
+
+                <!-- 選擇第一季共同旅行目的地（可放大預覽，開季後鎖定直到下一季） -->
+                <div class="pt-1">
+                  <MapThemePicker
+                    v-model="form.mapTheme"
+                    label="選擇第一季旅行目的地（點「預覽」看全圖）"
+                  />
+                </div>
               </div>
 
               <div v-if="pendingAdventureMode === 'join'" class="space-y-3">
@@ -351,6 +359,9 @@
                   </div>
                   <div v-if="invitePreview.sharedWish" class="text-[11px] text-[var(--ink-secondary)]">
                     兩人慶功心願：{{ invitePreview.sharedWish }}
+                  </div>
+                  <div v-if="invitePreview.mapTheme" class="text-[11px] text-[var(--ink-secondary)]">
+                    本季旅行目的地：<span class="font-bold text-[var(--ink-primary)]">{{ getMapTheme(invitePreview.mapTheme).name }}</span>
                   </div>
                   <div v-if="invitePreview.isFull" class="text-[11px] font-bold text-[var(--terracotta)] pt-0.5">
                     這趟冒險目前已滿 2 人，請確認邀請碼是否正確。
@@ -624,6 +635,7 @@ import {
   hasDuplicateHabitTitle
 } from '~/config/presets'
 import { MAP_CHARACTER_OPTIONS } from '~/config/characters'
+import { getMapTheme } from '~/config/mapThemes'
 import type { GoalType } from '~/types/wishcraft'
 
 const emit = defineEmits<{
@@ -644,6 +656,7 @@ const partnerCodeInput = ref(pendingInviteCode.value || '')
 interface InviteSpacePreview {
   name: string
   sharedWish: string
+  mapTheme?: string
   seasonNumber: number
   seasonStartDate: string
   seasonEndDate: string
@@ -757,6 +770,7 @@ const form = reactive({
   unit: '',
   customMilestoneTitles: ['', '', '', '', ''],
   sharedWish: '',
+  mapTheme: 'fresh',
   seasonStartDate: getLocalToday(),
   seasonEndDate: getSmartSeasonEndDate(getLocalToday(), 90),
   selectedHabits: [] as { title: string; subtitle: string; tier: 'core' | 'bonus' }[]
@@ -1020,6 +1034,7 @@ async function finish() {
       customMilestoneTitles: normalizedMilestones,
       partnerInviteCode: pendingAdventureMode.value === 'join' ? partnerCodeInput.value || pendingInviteCode.value : undefined,
       sharedWish: form.sharedWish,
+      mapTheme: form.mapTheme,
       seasonStartDate: form.seasonStartDate,
       seasonEndDate: form.seasonEndDate,
       selectedHabits: form.selectedHabits

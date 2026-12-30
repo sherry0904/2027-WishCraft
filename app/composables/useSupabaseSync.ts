@@ -9,6 +9,7 @@ import {
   normalizeMediaPath,
   toStorageRef
 } from '~/utils/mediaPath'
+import { getMapTheme } from '~/config/mapThemes'
 import type { GoalType, StageMilestone } from '~/types/wishcraft'
 
 const authUser = ref<User | null>(null)
@@ -276,6 +277,7 @@ export function useSupabaseSync() {
     targetValue: number
     unit: string
     sharedWish: string
+    mapTheme?: string
     seasonStartDate?: string
     seasonEndDate?: string
     partnerInviteCode?: string
@@ -327,6 +329,14 @@ export function useSupabaseSync() {
       }
       spaceId = createdSpace.space_id as string
       inviteCode = (createdSpace.invite_code as string) || ''
+
+      // 儲存本季共同地圖目的地（若尚未執行 20261230_space_map_theme.sql 遷移則靜默略過，不阻斷開局）
+      const resolvedTheme = getMapTheme(payload.mapTheme).id
+      await client
+        .from('spaces')
+        .update({ map_theme: resolvedTheme })
+        .eq('id', spaceId)
+        .then(() => {})
     }
 
     if (!spaceId) throw new Error('無法取得旅途資料，請稍後再試。')

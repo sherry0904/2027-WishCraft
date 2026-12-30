@@ -648,14 +648,17 @@ export function useWishcraftStore() {
     if (sp) {
       const startDate = sp.season_start_date ? String(sp.season_start_date).slice(0, 10) : todayStr
       const endDate = sp.season_end_date ? String(sp.season_end_date).slice(0, 10) : getSmartSeasonEndDate(startDate, 90)
+      const resolvedTheme = getMapTheme(sp.map_theme || space.value.mapTheme).id
       space.value = {
         name: sp.name,
         inviteCode: sp.invite_code,
         sharedWish: sp.shared_wish,
+        mapTheme: resolvedTheme,
         seasonNumber: Number(sp.season_number ?? 1),
         seasonStartDate: startDate,
         seasonEndDate: endDate
       }
+      mapStyle.value = resolvedTheme
     }
     const rawSeasonHistory: SeasonRecord[] | null = Array.isArray(sp?.season_history)
       ? (sp.season_history as SeasonRecord[]).map(rec => ({
@@ -2426,6 +2429,7 @@ export function useWishcraftStore() {
     customMilestoneTitles?: string[]
     partnerInviteCode?: string
     sharedWish: string
+    mapTheme?: string
     seasonStartDate?: string
     seasonEndDate?: string
     selectedHabits: { title: string; subtitle: string; tier: 'core' | 'bonus' }[]
@@ -2493,6 +2497,11 @@ export function useWishcraftStore() {
       if (payload.sharedWish.trim()) {
         space.value.sharedWish = payload.sharedWish.trim()
       }
+      if (payload.mapTheme) {
+        const resolvedTheme = getMapTheme(payload.mapTheme).id
+        space.value.mapTheme = resolvedTheme
+        mapStyle.value = resolvedTheme
+      }
       const startStr = payload.seasonStartDate || getRecentDate(0)
       space.value.seasonNumber = space.value.seasonNumber || 1
       space.value.seasonStartDate = startStr
@@ -2518,6 +2527,7 @@ export function useWishcraftStore() {
             targetValue: t.targetValue,
             unit: t.unit,
             sharedWish: space.value.sharedWish,
+            mapTheme: space.value.mapTheme || mapStyle.value,
             seasonStartDate: space.value.seasonStartDate,
             seasonEndDate: space.value.seasonEndDate,
             partnerInviteCode: payload.partnerInviteCode,
@@ -2697,6 +2707,7 @@ export function useWishcraftStore() {
   function settleAndStartNextSeason(payload: {
     nextName: string
     nextSharedWish: string
+    nextMapTheme?: string
     nextStartDate?: string
     nextEndDate: string
     goalTitle: string
@@ -2714,6 +2725,7 @@ export function useWishcraftStore() {
       id: `season-${space.value.seasonNumber}-${Date.now()}`,
       number: space.value.seasonNumber,
       name: space.value.name,
+      mapTheme: space.value.mapTheme || mapStyle.value,
       startDate: space.value.seasonStartDate,
       endDate: space.value.seasonEndDate,
       sharedWish: space.value.sharedWish,
@@ -2730,9 +2742,12 @@ export function useWishcraftStore() {
     // 2. 開啟下一季（明信片、支線、互動卡、許願池、微習慣積分、體重歷史全部永久保留！）
     const nextNumber = space.value.seasonNumber + 1
     const nextStart = payload.nextStartDate || today
+    const nextTheme = getMapTheme(payload.nextMapTheme || space.value.mapTheme || mapStyle.value).id
     space.value.seasonNumber = nextNumber
     space.value.name = payload.nextName.trim() || `第 ${nextNumber} 季旅途`
     space.value.sharedWish = payload.nextSharedWish.trim() || space.value.sharedWish
+    space.value.mapTheme = nextTheme
+    mapStyle.value = nextTheme
     space.value.seasonStartDate = nextStart
     space.value.seasonEndDate =
       payload.nextEndDate && payload.nextEndDate > nextStart
@@ -2782,13 +2797,29 @@ export function useWishcraftStore() {
         .update({
           name: space.value.name,
           shared_wish: space.value.sharedWish,
+          map_theme: space.value.mapTheme || mapStyle.value,
           season_number: space.value.seasonNumber,
           season_start_date: space.value.seasonStartDate,
           season_end_date: space.value.seasonEndDate,
           season_history: seasonHistory.value
         })
         .eq('id', spaceId)
-        .then(() => {})
+        .then(({ error }) => {
+          if (error && error.message?.includes('map_theme')) {
+            sync.client
+              ?.from('spaces')
+              .update({
+                name: space.value.name,
+                shared_wish: space.value.sharedWish,
+                season_number: space.value.seasonNumber,
+                season_start_date: space.value.seasonStartDate,
+                season_end_date: space.value.seasonEndDate,
+                season_history: seasonHistory.value
+              })
+              .eq('id', spaceId)
+              .then(() => {})
+          }
+        })
 
       sync.client
         .from('space_members')
