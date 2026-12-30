@@ -229,7 +229,7 @@
                   v-for="preset in rematchGoalPresets"
                   :key="preset.key"
                   type="button"
-                  class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold border cursor-pointer transition-colors"
+                  class="inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-bold border cursor-pointer transition-colors"
                   :class="
                     activeRematchKey === preset.key
                       ? 'bg-[var(--terracotta)] text-white border-[var(--terracotta)]'
@@ -239,18 +239,6 @@
                 >
                   <span>{{ preset.goalTitle }}</span>
                   <span v-if="preset.unit" class="opacity-75 text-[10px]">({{ preset.unit }})</span>
-                  <span
-                    class="rounded-full px-1.5 py-0.2 text-[9px] font-black"
-                    :class="
-                      activeRematchKey === preset.key
-                        ? 'bg-white/22 text-white'
-                        : preset.badge === '進階再戰'
-                          ? 'bg-[var(--sage-soft)] text-[var(--sage)]'
-                          : 'bg-[var(--amber-soft)] text-[#9a6310]'
-                    "
-                  >
-                    {{ preset.badge }}
-                  </span>
                 </button>
               </div>
             </div>
