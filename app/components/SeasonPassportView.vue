@@ -394,9 +394,9 @@
     <!-- ============ 分頁 2：年度總回顧（支援跨年年份切換） ============ -->
     <template v-else>
       <section class="rounded-3xl bg-[var(--bg-paper-soft)] border border-[var(--border-strong)] p-5 space-y-4">
-        <div v-if="availableRecapYears.length > 1" class="flex items-center justify-center gap-1.5">
+        <div v-if="displayRecapYears.length > 1" class="flex items-center justify-center gap-1.5">
           <button
-            v-for="yr in availableRecapYears"
+            v-for="yr in displayRecapYears"
             :key="yr"
             type="button"
             class="rounded-full px-3 py-1 font-display text-xs font-bold border cursor-pointer transition-colors"
@@ -415,7 +415,7 @@
           v-if="isMultiPreviewMode"
           class="rounded-2xl bg-[var(--amber-soft)] border border-[var(--amber)]/45 px-3 py-2 text-[11px] font-bold text-[var(--ink-primary)] text-center"
         >
-          ✦ 5 季跨目標範例預覽（不會更動你的真實雲端資料）
+          ✦ 跨年度＆多季範例預覽（可點上方「2027 年 / 2026 年」切換，不動真實資料）
         </div>
 
         <div class="text-center space-y-1.5 pb-3 border-b border-[var(--border-warm)]">
@@ -619,8 +619,46 @@ const isMultiPreviewMode = computed(() => {
   return new URLSearchParams(window.location.search).get('recapPreview') === 'multi5'
 })
 
+const displayRecapYears = computed(() =>
+  isMultiPreviewMode.value ? ['2027', '2026'] : availableRecapYears.value
+)
+
+watch(
+  displayRecapYears,
+  years => {
+    if (years.length > 0 && !years.includes(selectedRecapYear.value)) {
+      selectedRecapYear.value = years[0]
+    }
+  },
+  { immediate: true }
+)
+
 const selectedRecap = computed(() => {
   if (isMultiPreviewMode.value) {
+    if (selectedRecapYear.value === '2027') {
+      const playerA2027 = summarizeAnnualPlayerSeasons([
+        { goalTitle: '晨間慢跑', goalType: 'accumulate', startValue: 0, endValue: 75, unit: 'km', unlockedStages: 5 },
+        { goalTitle: '晨間慢跑', goalType: 'accumulate', startValue: 0, endValue: 65, unit: 'km', unlockedStages: 4 }
+      ])
+      const playerB2027 = summarizeAnnualPlayerSeasons([
+        { goalTitle: '日文檢定 N3', goalType: 'milestone_only', startValue: 0, endValue: 100, unit: '', unlockedStages: 5 },
+        { goalTitle: '存旅遊基金', goalType: 'accumulate', startValue: 0, endValue: 25000, unit: '元', unlockedStages: 4 }
+      ])
+      return {
+        year: '2027',
+        totalSeasons: 2,
+        seasonNames: ['2027 新年楓紅開跑', '盛夏森林長跑'],
+        mapThemeIds: ['autumn', 'fresh'],
+        playerA: { ...playerA2027, name: me.value.name || 'Partner', color: me.value.color || '#d96b43' },
+        playerB: { ...playerB2027, name: partner.value.name || 'Tester', color: partner.value.color || '#4a8db7' },
+        totalUnlockedStages: playerA2027.unlockedStages + playerB2027.unlockedStages,
+        totalPostcards: 11,
+        totalSideQuests: 14,
+        totalInteractionCards: 6,
+        totalFulfilledWishes: 1,
+        fulfilledWishTitles: ['北海道夏日自駕避暑之旅']
+      }
+    }
     const playerASummary = summarizeAnnualPlayerSeasons([
       { goalTitle: '深度閱讀', goalType: 'accumulate', startValue: 0, endValue: 10, unit: '本', unlockedStages: 5 },
       { goalTitle: '晨間慢跑', goalType: 'accumulate', startValue: 0, endValue: 80, unit: 'km', unlockedStages: 4 },
