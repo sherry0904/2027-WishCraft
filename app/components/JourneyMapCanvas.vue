@@ -33,11 +33,11 @@
         style="background: linear-gradient(0deg, rgba(16, 18, 24, 0.52) 0%, rgba(16, 18, 24, 0) 100%);"
       />
 
-      <!-- 夜間星空營火光暈 -->
+      <!-- 夜間星空地標光暈（由 mapThemes.ts 各主題獨立設定座標與色溫） -->
       <div
-        v-if="theme === 'night'"
+        v-if="theme === 'night' && nightGlowBackground"
         class="pointer-events-none absolute inset-0 z-10 transition-opacity duration-700"
-        style="background: radial-gradient(circle at 23% 28%, rgba(255, 174, 66, 0.4) 0%, transparent 28%), radial-gradient(circle at 79% 39%, rgba(255, 200, 110, 0.24) 0%, transparent 24%);"
+        :style="{ background: nightGlowBackground }"
       />
 
       <!-- 輕量 Canvas 2D 環境氛圍粒子（白天微風光點／夜晚營火火星） -->
@@ -579,6 +579,11 @@ watch(
 
 const activeTheme = computed(() => getMapTheme(mapStyle.value))
 const MAP_PINS = computed(() => activeTheme.value.stationPins)
+const nightGlowBackground = computed(() => {
+  const glows = activeTheme.value.nightGlows
+  if (!glows?.length) return ''
+  return glows.map(g => `radial-gradient(circle at ${g.left}% ${g.top}%, ${g.color} 0%, transparent ${g.radius}%)`).join(', ')
+})
 const meCharacter = computed(() => getMapCharacter(me.value.mapCharacterId))
 const meActiveSprite = computed(() => {
   if (!meCharacter.value.spriteImage) return null

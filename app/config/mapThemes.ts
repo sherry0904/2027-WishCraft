@@ -28,6 +28,13 @@ export interface MapStationPinConfig {
   effectOffset?: { x: number; y: number }
 }
 
+export interface MapNightGlow {
+  left: number
+  top: number
+  color: string
+  radius: number
+}
+
 export interface MapThemeConfig {
   id: string
   name: string
@@ -35,6 +42,8 @@ export interface MapThemeConfig {
   badge: string
   description: string
   image: string
+  /** 夜間模式地標暖光光暈（隨各主題地標位置獨立設定） */
+  nightGlows?: MapNightGlow[]
   /** 0% 到 100% 沿路均勻取樣的座標點 */
   waypoints: MapCoordinate[]
   /** 起點與 5 個階段站點的座標與通用特效設定 */
@@ -90,6 +99,10 @@ export const MAP_THEMES: Record<string, MapThemeConfig> = {
     badge: '山林・雪頂',
     description: '營地 → 松林 → 溪畔木屋 → 秘境溫泉 → 星空觀景台 → 雪頂終點',
     image: '/images/journey-map-fresh.jpg',
+    nightGlows: [
+      { left: 23, top: 28, color: 'rgba(255, 174, 66, 0.4)', radius: 28 },
+      { left: 79, top: 39, color: 'rgba(255, 200, 110, 0.24)', radius: 24 }
+    ],
     waypoints: SHARED_ISOMETRIC_WAYPOINTS,
     stationPins: [
       {
