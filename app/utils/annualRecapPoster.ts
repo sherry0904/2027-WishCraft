@@ -603,9 +603,9 @@ export async function renderAnnualRecapPosterDataUrl(input: AnnualPosterInput): 
     ctx.fillText(item.label, sx + statW / 2, statTop + 118)
   })
 
-  // 7. 旅途篇章 ＋ 圓夢慶功心願卡（上下分層，單季或少心願也飽滿不留大空白）
-  const wishTop = 1388
-  const wishH = 262
+  // 7. 旅途篇章 ＋ 圓夢慶功心願卡（上下分層，底部留足呼吸感不貼邊）
+  const wishTop = 1384
+  const wishH = 272
   drawRoundedRect(ctx, heroX, wishTop, heroW, wishH, 30)
   ctx.fillStyle = '#fcf9f2'
   ctx.fill()
@@ -617,12 +617,12 @@ export async function renderAnnualRecapPosterDataUrl(input: AnnualPosterInput): 
   ctx.textAlign = 'left'
   ctx.fillStyle = '#8b6f4e'
   ctx.font = `800 22px ${fontStack}`
-  ctx.fillText('✦  本年度旅途篇章', heroX + 34, wishTop + 44)
+  ctx.fillText('✦  本年度旅途篇章', heroX + 34, wishTop + 42)
 
   const chapters = input.seasonNames.length > 0 ? input.seasonNames : [input.spaceName]
   const visibleChapters = chapters.slice(0, 3)
   let chipX = heroX + 34
-  const chipY = wishTop + 66
+  const chipY = wishTop + 62
   const maxChipRight = heroX + heroW - 34
   ctx.font = `700 20px ${fontStack}`
   visibleChapters.forEach((name, idx) => {
@@ -650,19 +650,19 @@ export async function renderAnnualRecapPosterDataUrl(input: AnnualPosterInput): 
 
   // 分隔線
   ctx.beginPath()
-  ctx.moveTo(heroX + 34, wishTop + 124)
-  ctx.lineTo(heroX + heroW - 34, wishTop + 124)
+  ctx.moveTo(heroX + 34, wishTop + 118)
+  ctx.lineTo(heroX + heroW - 34, wishTop + 118)
   ctx.strokeStyle = 'rgba(93, 76, 56, 0.14)'
   ctx.lineWidth = 2
   ctx.stroke()
 
-  // 下半部：慶功心願清單
+  // 下半部：慶功心願清單（底部保留 36px 留白，不貼底線）
   ctx.fillStyle = '#4f8a6e'
   ctx.font = `800 22px ${fontStack}`
   ctx.fillText(
     input.fulfilledWishTitles.length > 0 ? '✓  這一年一起實現的心願' : '✦  正在一起奔赴的慶功心願',
     heroX + 34,
-    wishTop + 158
+    wishTop + 150
   )
 
   const displayWishes =
@@ -671,7 +671,7 @@ export async function renderAnnualRecapPosterDataUrl(input: AnnualPosterInput): 
       : [input.sharedWishFallback || '一起走完這趟雙人冒險，好好慶祝一場']
 
   displayWishes.forEach((wishText, idx) => {
-    const wy = wishTop + 204 + idx * 42
+    const wy = wishTop + 194 + idx * 42
     ctx.fillStyle = '#2d2a26'
     ctx.font = `700 25px ${fontStack}`
     const prefix = input.fulfilledWishTitles.length > 0 ? '●  ' : '○  '
@@ -679,15 +679,15 @@ export async function renderAnnualRecapPosterDataUrl(input: AnnualPosterInput): 
   })
 
   // 8. 底部郵戳印章落款（加大圓徑＋自動縮放字級，保證 WISHCRAFT 完整落在虛線圈內）
-  const stampY = 1742
+  const stampY = 1744
   ctx.beginPath()
-  ctx.arc(W / 2, stampY, 62, 0, Math.PI * 2)
+  ctx.arc(W / 2, stampY, 60, 0, Math.PI * 2)
   ctx.strokeStyle = 'rgba(217, 107, 67, 0.55)'
   ctx.lineWidth = 4
   ctx.stroke()
 
   ctx.beginPath()
-  ctx.arc(W / 2, stampY, 52, 0, Math.PI * 2)
+  ctx.arc(W / 2, stampY, 50, 0, Math.PI * 2)
   ctx.setLineDash([6, 5])
   ctx.lineWidth = 2
   ctx.stroke()
@@ -695,13 +695,13 @@ export async function renderAnnualRecapPosterDataUrl(input: AnnualPosterInput): 
 
   ctx.textAlign = 'center'
   ctx.fillStyle = '#d96b43'
-  drawFittedText(ctx, 'WISHCRAFT', W / 2, stampY - 12, 86, 900, 15, 11, fontStack)
-  ctx.font = `800 23px ${fontStack}`
-  ctx.fillText(input.year, W / 2, stampY + 17)
+  drawFittedText(ctx, 'WISHCRAFT', W / 2, stampY - 12, 82, 900, 14.5, 11, fontStack)
+  ctx.font = `800 22px ${fontStack}`
+  ctx.fillText(input.year, W / 2, stampY + 16)
 
   ctx.fillStyle = '#9a9082'
   ctx.font = `700 20px ${fontStack}`
-  ctx.fillText('各自努力，在同一張地圖上並肩前行', W / 2, 1838)
+  ctx.fillText('各自努力，在同一張地圖上並肩前行', W / 2, 1832)
 
   return canvas.toDataURL('image/png')
 }
