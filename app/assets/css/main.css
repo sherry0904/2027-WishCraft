@@ -68,13 +68,14 @@ body {
   padding: 0;
   background-color: var(--bg-canvas);
   color: var(--ink-primary);
-  font-family: 'Zen Maru Gothic', 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: 'Nunito', 'Zen Maru Gothic', 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
   transition: background-color 0.45s ease, color 0.35s ease;
   overscroll-behavior-y: none;
 }
 
 .font-display {
-  font-family: 'Fredoka', 'Zen Maru Gothic', sans-serif;
+  font-variant-numeric: tabular-nums;
+  font-synthesis-weight: none;
 }
 
 /* Subtle handmade paper grain overlay */
@@ -121,12 +122,11 @@ body {
   box-shadow: 0 2px 4px rgba(45, 34, 22, 0.2);
 }
 
-/* Dimensional map pin shadow */
+/* Dimensional map pin shadow（圓形／膠囊徽章不使用無模糊的 inset 頂緣白光，避免出現月牙狀錯位內距） */
 .map-pin-3d {
   box-shadow:
-    0 10px 20px -4px rgba(24, 18, 10, 0.52),
-    0 3px 0 rgba(24, 18, 10, 0.35),
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.75);
+    0 10px 20px -4px rgba(24, 18, 10, 0.48),
+    0 3px 0 rgba(24, 18, 10, 0.32);
 }
 
 /* Postcard postage stamp perforation feel */

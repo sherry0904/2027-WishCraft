@@ -391,6 +391,12 @@ const theme = ref<'day' | 'night'>('day')
 const mapStyle = ref<'fresh' | 'storybook'>('fresh')
 const dailyReminderEnabled = ref(false)
 const toastMessage = ref<string>('')
+const flightEffect = ref<{
+  id: number
+  kind: 'postcard' | 'card' | 'stamp'
+  color: string
+  label?: string
+} | null>(null)
 const initialized = ref(false)
 const isClientReady = ref(false)
 const hasCompletedOnboarding = ref<boolean>(false)
@@ -423,6 +429,8 @@ const savedChallenges = ref<DailyChallengeRecord[]>(initData.savedChallenges)
 const wishPool = ref<WishPoolItem[]>(initData.wishPool)
 
 let toastTimer: ReturnType<typeof setTimeout> | null = null
+let flightEffectTimer: ReturnType<typeof setTimeout> | null = null
+let flightEffectSeq = 0
 const currentLocalDate = ref(getLocalToday())
 let dateClockInitialized = false
 
@@ -463,6 +471,11 @@ export function useWishcraftStore() {
     dismissedSeasonReminderFor.value = ''
     hasCompletedOnboarding.value = false
     toastMessage.value = ''
+    flightEffect.value = null
+    if (flightEffectTimer) {
+      clearTimeout(flightEffectTimer)
+      flightEffectTimer = null
+    }
     space.value = {
       name: '我們的新旅程',
       inviteCode: '',
@@ -1282,7 +1295,27 @@ export function useWishcraftStore() {
     if (toastTimer) clearTimeout(toastTimer)
     toastTimer = setTimeout(() => {
       toastMessage.value = ''
+    flightEffect.value = null
+    if (flightEffectTimer) {
+      clearTimeout(flightEffectTimer)
+      flightEffectTimer = null
+    }
     }, 3400)
+  }
+
+  function triggerFlightEffect(kind: 'postcard' | 'card' | 'stamp', color: string, label?: string) {
+    if (!import.meta.client) return
+    if (flightEffectTimer) clearTimeout(flightEffectTimer)
+    flightEffect.value = {
+      id: ++flightEffectSeq,
+      kind,
+      color,
+      label
+    }
+    flightEffectTimer = setTimeout(() => {
+      flightEffect.value = null
+      flightEffectTimer = null
+    }, 1350)
   }
 
   function fireWarmConfetti() {
@@ -1503,7 +1536,7 @@ export function useWishcraftStore() {
     }
 
     postcards.value.unshift(card)
-    fireWarmConfetti()
+    triggerFlightEffect('card', sender.color, isTruth ? '真心話卡' : '輕鬆大冒險')
     showToast(`已兌換並送出【${isTruth ? '真心話卡' : '輕鬆大冒險卡'}】給 ${receiver.name}！`)
     notifyPartnerBg(
       `${sender.name} 用微習慣積分送來一張${isTruth ? '真心話卡' : '輕鬆大冒險卡'}！`,
@@ -1579,7 +1612,7 @@ export function useWishcraftStore() {
     raw.read = true
 
     const isTruth = raw.postmarkLabel.startsWith('TRUTH ·')
-    fireWarmConfetti()
+    triggerFlightEffect('stamp', me.value.color, '已收錄紀念冊')
     showToast(`已回覆${isTruth ? '真心話' : '大冒險'}，永久收錄進互動卡紀念冊！`)
     notifyPartnerBg(
       `${me.value.name} 回覆了你的${isTruth ? '真心話卡' : '輕鬆大冒險卡'}！`,
@@ -1761,7 +1794,7 @@ export function useWishcraftStore() {
 
     postcards.value.unshift(card)
 
-    fireWarmConfetti()
+    triggerFlightEffect('postcard', sender.color, station.name)
     showToast(payload.customToast || `已蓋上【${station.name}】郵戳寄給 ${receiver.name}！`)
     notifyPartnerBg(
       payload.customPushTitle || `${sender.name} 從【${station.name}】寄了一張明信片給你！`,
@@ -2872,6 +2905,7 @@ export function useWishcraftStore() {
     dailyReminderEnabled,
     setDailyReminderEnabled,
     toastMessage,
+    flightEffect,
     hasCompletedOnboarding,
     space,
     seasonHistory,

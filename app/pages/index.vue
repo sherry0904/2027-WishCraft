@@ -19,6 +19,9 @@
       </Transition>
     </Teleport>
 
+    <!-- 輕量純 CSS 投遞／蓋章轉場動畫（取代日常互動的撒彩帶） -->
+    <SendFlightEffect />
+
     <!-- 100% 滿版沉浸冒險地圖（關閉抽屜後才沿路播放角色移動動畫） -->
     <JourneyMapCanvas
       v-if="canShowGameHud"
@@ -30,135 +33,148 @@
     />
     <div v-else class="fixed inset-0 bg-[#1c2334]" aria-hidden="true" />
 
-    <!-- 頂部手遊浮動 HUD：雙人進度狀態條 ＋ 極簡工具鈕 -->
-    <header v-if="canShowGameHud" class="pointer-events-none fixed inset-x-0 top-0 z-30 mx-auto max-w-[540px] px-3 pt-2.5">
-      <div class="flex items-start justify-between gap-2">
-        <!-- 左上：我的狀態 HUD（點擊開啟今日打卡抽屜） -->
+    <!-- 頂部手遊浮動 HUD：白字標題列 ＋ 黃金三欄（左玩家｜中央暖金大字倒數牌｜右玩家） -->
+    <header v-if="canShowGameHud" class="pointer-events-none fixed inset-x-0 top-0 z-30 mx-auto max-w-[540px] px-3 pt-2">
+      <!-- 第 1 排 · 清晰白字標題列（今日日期 ＋ 冒險名稱 ＋ 右上極簡工具鈕，空間充裕不截字） -->
+      <div class="flex items-center justify-between gap-2">
         <button
           type="button"
-          class="pointer-events-auto flex items-center gap-2 rounded-2xl bg-[#181b24]/76 backdrop-blur-md border border-white/18 px-2.5 py-2 text-left text-[#f8f3e8] shadow-lg cursor-pointer transition-transform active:scale-95 min-w-0 max-w-[48%]"
+          class="pointer-events-auto flex flex-1 min-w-0 items-center gap-1.5 py-0.5 text-left text-white [text-shadow:0_1px_5px_rgba(16,28,48,0.68)] cursor-pointer transition-opacity active:opacity-75"
+          @click="activeSheet = 'season'"
+          title="打開旅程護照與年度總回顧"
+        >
+          <span
+            class="h-1.5 w-1.5 shrink-0 rounded-full shadow-xs"
+            :class="isCoopCampfireLit ? 'bg-[#ffe07d] animate-pulse-soft' : 'bg-white/65'"
+          />
+          <span class="font-display shrink-0 text-xs font-bold tracking-tight">
+            {{ todayTitleLabel }}
+          </span>
+          <span class="opacity-65 shrink-0 text-[11px]">·</span>
+          <span class="truncate text-xs font-bold text-white/95">
+            {{ space.name }}
+          </span>
+        </button>
+
+        <div class="pointer-events-auto flex items-center gap-1 shrink-0">
+          <button
+            type="button"
+            class="flex h-6.5 w-6.5 items-center justify-center rounded-full bg-[#182234]/34 border border-white/28 text-white/95 hover:bg-[#182234]/50 shadow-xs cursor-pointer transition-colors"
+            :aria-label="theme === 'day' ? '切換夜間模式' : '切換日間模式'"
+            @click="toggleTheme"
+          >
+            <Moon v-if="theme === 'day'" class="h-3.5 w-3.5" />
+            <Sun v-else class="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            class="flex h-6.5 w-6.5 items-center justify-center rounded-full bg-[#182234]/34 border border-white/28 text-white/95 hover:bg-[#182234]/50 shadow-xs cursor-pointer transition-colors"
+            aria-label="設定與目標後台"
+            @click="activeSheet = 'settings'"
+          >
+            <SlidersHorizontal class="h-3.5 w-3.5" />
+          </button>
+        </div>
+      </div>
+
+      <!-- 第 2 排 · 黃金三欄構圖（左玩家主卡｜中央大字共同倒數牌｜右玩家主卡，高度齊平完全不壓雪山觀景台） -->
+      <div class="mt-1.5 flex items-stretch gap-1.5">
+        <!-- 左卡：我的進度（點擊開啟今日打卡） -->
+        <button
+          type="button"
+          class="pointer-events-auto flex flex-1 min-w-0 items-center gap-1.5 rounded-2xl bg-[var(--bg-paper)]/95 border border-[var(--border-strong)] border-b-2 px-2 py-1.5 text-left shadow-[0_8px_18px_-8px_rgba(32,24,16,0.28)] cursor-pointer transition-transform active:scale-[0.97]"
           @click="activeSheet = 'passport'"
         >
           <img
             :src="me.avatarImage"
             :alt="me.name"
-            class="h-8 w-8 rounded-full object-cover shrink-0 border-2"
+            class="h-7 w-7 rounded-full object-cover shrink-0 border-2"
             :style="{ borderColor: me.color }"
           />
-          <div class="min-w-0">
-            <div class="flex items-center gap-1">
-              <span class="text-xs font-black truncate">{{ me.name }}</span>
-              <span class="font-display text-[10px] font-bold text-[#f6d365] shrink-0">{{ Math.round(me.mapProgress) }}%</span>
+          <div class="min-w-0 flex-1">
+            <div class="flex items-baseline justify-between gap-1">
+              <span class="text-[11px] font-black text-[var(--ink-primary)] truncate">{{ me.name }}</span>
+              <span class="font-display text-[11px] font-bold shrink-0" :style="{ color: me.color }">
+                {{ Math.round(me.mapProgress) }}%
+              </span>
             </div>
-            <div class="text-[10px] text-white/75 truncate">
+            <div class="text-[10px] font-bold text-[var(--ink-secondary)] truncate leading-tight mt-0.5">
               {{ formatHudGoalSummary(me) }}
             </div>
           </div>
         </button>
 
-        <!-- 右上：對方狀態 HUD（若旅伴尚未加入則顯示一鍵複製邀請連結）＋ 極簡設定/日夜切換 -->
-        <div class="pointer-events-auto flex items-center gap-1.5">
-          <button
-            v-if="isWaitingForPartner"
-            type="button"
-            class="flex items-center gap-2 rounded-2xl bg-[#181b24]/76 backdrop-blur-md border border-[#f6d365]/40 px-3 py-2 text-left text-[#f8f3e8] shadow-lg cursor-pointer transition-transform active:scale-95"
-            @click="isInviteSheetOpen = true"
-          >
-            <div class="flex h-8 w-8 items-center justify-center rounded-full bg-[#f6d365]/20 text-[#f6d365] shrink-0">
-              <UserPlus class="h-4 w-4" />
-            </div>
-            <div class="min-w-0">
-              <div class="text-[11px] font-black text-[#f6d365]">等待旅伴加入</div>
-              <div class="text-[10px] text-white/80">點此邀請旅伴</div>
-            </div>
-          </button>
-
-          <button
-            v-else
-            type="button"
-            class="flex items-center gap-2 rounded-2xl bg-[#181b24]/76 backdrop-blur-md border border-white/18 px-2.5 py-2 text-left text-[#f8f3e8] shadow-lg cursor-pointer transition-transform active:scale-95"
-            @click="activeSheet = 'partner'"
-          >
-            <img
-              :src="partner.avatarImage"
-              :alt="partner.name"
-              class="h-8 w-8 rounded-full object-cover shrink-0 border-2"
-              :style="{ borderColor: partner.color }"
-            />
-            <div class="min-w-0">
-              <div class="flex items-center gap-1.5">
-                <span class="text-xs font-black truncate">{{ partner.name }}</span>
-                <span
-                  v-if="partnerStatus === 'left'"
-                  class="rounded-full bg-white/15 px-1.5 py-0.5 text-[9px] font-bold text-white/85 shrink-0"
-                >
-                  已離開
-                </span>
-                <span v-else class="font-display text-[10px] font-bold text-[#89c7eb]">{{ Math.round(partner.mapProgress) }}%</span>
-              </div>
-              <div class="text-[10px] text-white/75 truncate max-w-[84px]">
-                {{ partnerStatus === 'left' ? '原紀錄已保留' : formatHudGoalSummary(partner) }}
-              </div>
-            </div>
-          </button>
-
-          <div class="flex flex-col gap-1">
-            <button
-              type="button"
-              class="flex h-7 w-7 items-center justify-center rounded-full bg-[#181b24]/76 backdrop-blur-md border border-white/18 text-white/85 hover:text-white cursor-pointer"
-              :aria-label="theme === 'day' ? '切換夜間模式' : '切換日間模式'"
-              @click="toggleTheme"
-            >
-              <Moon v-if="theme === 'day'" class="h-3.5 w-3.5" />
-              <Sun v-else class="h-3.5 w-3.5" />
-            </button>
-            <button
-              type="button"
-              class="flex h-7 w-7 items-center justify-center rounded-full bg-[#181b24]/76 backdrop-blur-md border border-white/18 text-white/85 hover:text-white cursor-pointer"
-              aria-label="設定與目標後台"
-              @click="activeSheet = 'settings'"
-            >
-              <SlidersHorizontal class="h-3.5 w-3.5" />
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <!-- 頂部中下方：今日日期 ＋ 冒險名稱 ＋ 醒目倒數徽章（點擊打開旅程護照與年度總回顧） -->
-      <div class="mt-1.5 flex justify-center">
+        <!-- 中央共同倒數計時器（視覺軸心：大字天數＋下方 D-day 錨點，點擊開啟旅程護照） -->
         <button
           type="button"
-          class="pointer-events-auto inline-flex items-center gap-2 rounded-full bg-[#181b24]/82 backdrop-blur-md border border-white/22 pl-3 pr-1.5 py-1 text-[11px] font-bold text-[#f8f3e8] shadow-lg cursor-pointer transition-transform active:scale-95 max-w-full"
+          class="pointer-events-auto flex shrink-0 min-w-[74px] flex-col items-center justify-center rounded-2xl border border-b-2 px-2.5 py-1 text-center shadow-[0_8px_18px_-8px_rgba(32,24,16,0.34)] cursor-pointer transition-transform active:scale-[0.96]"
+          :class="
+            seasonDaysUntilStart > 0
+              ? 'bg-gradient-to-b from-[#c7e6f9] to-[#89c7eb] border-[#5299c4] text-[#112333]'
+              : !isSeasonExpired && seasonDaysRemaining > 0
+                ? 'bg-gradient-to-b from-[#ffe596] to-[#f4c64d] border-[#c99220] text-[#2b1f08]'
+                : 'bg-gradient-to-b from-[#e8855f] to-[#d96b43] border-[#a84826] text-white'
+          "
           @click="activeSheet = 'season'"
-          title="打開旅程護照與年度總回顧"
+          title="查看本季時間軸與旅程護照"
         >
-          <span
-            class="h-1.5 w-1.5 shrink-0 rounded-full"
-            :class="isCoopCampfireLit ? 'bg-[#f6d365] animate-pulse-soft' : 'bg-white/45'"
+          <div v-if="seasonCountdownCard.number !== null" class="flex items-baseline justify-center leading-none">
+            <span class="font-display text-[17px] font-extrabold tracking-tight">{{ seasonCountdownCard.number }}</span>
+            <span class="text-[10px] font-bold ml-0.5">天</span>
+          </div>
+          <div v-else class="font-display text-[11px] font-bold leading-none whitespace-nowrap">
+            {{ seasonCountdownCard.title }}
+          </div>
+          <div class="font-display text-[9.5px] font-bold leading-none mt-1 opacity-85 whitespace-nowrap">
+            {{ seasonCountdownCard.sublabel }}
+          </div>
+        </button>
+
+        <!-- 右卡：旅伴進度（未加入時顯示邀請卡） -->
+        <button
+          v-if="isWaitingForPartner"
+          type="button"
+          class="pointer-events-auto flex flex-1 min-w-0 items-center gap-1.5 rounded-2xl bg-[var(--bg-paper)]/95 border border-[var(--amber)]/65 border-b-2 px-2 py-1.5 text-left shadow-[0_8px_18px_-8px_rgba(32,24,16,0.28)] cursor-pointer transition-transform active:scale-[0.97]"
+          @click="isInviteSheetOpen = true"
+        >
+          <div class="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--amber-soft)] text-[var(--amber)] shrink-0">
+            <UserPlus class="h-3.5 w-3.5" />
+          </div>
+          <div class="min-w-0 flex-1">
+            <div class="text-[11px] font-black text-[var(--terracotta)] truncate">等待旅伴</div>
+            <div class="text-[10px] font-bold text-[var(--ink-secondary)] truncate leading-tight mt-0.5">複製邀請碼</div>
+          </div>
+        </button>
+
+        <button
+          v-else
+          type="button"
+          class="pointer-events-auto flex flex-1 min-w-0 items-center gap-1.5 rounded-2xl bg-[var(--bg-paper)]/95 border border-[var(--border-strong)] border-b-2 px-2 py-1.5 text-left shadow-[0_8px_18px_-8px_rgba(32,24,16,0.28)] cursor-pointer transition-transform active:scale-[0.97]"
+          @click="activeSheet = 'partner'"
+        >
+          <img
+            :src="partner.avatarImage"
+            :alt="partner.name"
+            class="h-7 w-7 rounded-full object-cover shrink-0 border-2"
+            :style="{ borderColor: partner.color }"
           />
-          <span class="font-display shrink-0 text-white/95">{{ todayShortLabel }}</span>
-          <span class="text-white/35 shrink-0">·</span>
-          <span class="truncate max-w-[116px] text-white/85">{{ space.name }}</span>
-          <span
-            class="shrink-0 whitespace-nowrap rounded-full px-2.5 py-0.5 font-display text-[11px] font-black shadow-xs"
-            :class="
-              seasonDaysUntilStart > 0
-                ? 'bg-[#89c7eb] text-[#112333]'
-                : !isSeasonExpired
-                  ? 'bg-[#f6d365] text-[#261c0a]'
-                  : 'bg-[var(--terracotta)] text-white'
-            "
-          >
-            {{
-              seasonDaysUntilStart > 0
-                ? `距啟程 ${seasonDaysUntilStart} 天`
-                : seasonDaysRemaining > 0
-                  ? `倒數 ${seasonDaysRemaining} 天`
-                  : isSeasonExpired
-                    ? '本季可結算'
-                    : '今日截止'
-            }}
-          </span>
+          <div class="min-w-0 flex-1">
+            <div class="flex items-baseline justify-between gap-1">
+              <span class="text-[11px] font-black text-[var(--ink-primary)] truncate">{{ partner.name }}</span>
+              <span
+                v-if="partnerStatus === 'left'"
+                class="rounded-full bg-[var(--bg-paper-soft)] px-1.5 py-0.5 text-[9px] font-bold text-[var(--ink-secondary)] shrink-0"
+              >
+                已離開
+              </span>
+              <span v-else class="font-display text-[11px] font-bold shrink-0" :style="{ color: partner.color }">
+                {{ Math.round(partner.mapProgress) }}%
+              </span>
+            </div>
+            <div class="text-[10px] font-bold text-[var(--ink-secondary)] truncate leading-tight mt-0.5">
+              {{ partnerStatus === 'left' ? '原紀錄已保留' : formatHudGoalSummary(partner) }}
+            </div>
+          </div>
         </button>
       </div>
     </header>
@@ -498,11 +514,40 @@ const isWaitingForPartner = computed(() => Boolean(authUser.value && !partnerUse
 const canShowGameHud = computed(() => appScreen.value === 'ready')
 
 const WEEKDAYS_ZH = ['週日', '週一', '週二', '週三', '週四', '週五', '週六']
-const todayShortLabel = computed(() => {
+const todayTitleLabel = computed(() => {
   const [y, m, d] = (currentLocalDate.value || '').split('-').map(Number)
   if (!y || !m || !d) return ''
   const weekday = WEEKDAYS_ZH[new Date(y, m - 1, d).getDay()] || ''
   return `${m}/${d} ${weekday}`
+})
+
+function formatShortMonthDay(isoDate?: string): string {
+  const [, m, d] = (isoDate || '').split('-').map(Number)
+  if (!m || !d) return ''
+  return `${m}/${d}`
+}
+
+const seasonCountdownCard = computed<{ number: number | null; title: string; sublabel: string }>(() => {
+  if (seasonDaysUntilStart.value > 0) {
+    const startMd = formatShortMonthDay(space.value.seasonStartDate)
+    return {
+      number: seasonDaysUntilStart.value,
+      title: '',
+      sublabel: startMd ? `${startMd} 啟程` : '即將啟程'
+    }
+  }
+  if (seasonDaysRemaining.value > 0) {
+    const endMd = formatShortMonthDay(space.value.seasonEndDate)
+    return {
+      number: seasonDaysRemaining.value,
+      title: '',
+      sublabel: endMd ? `至 ${endMd}` : '倒數中'
+    }
+  }
+  if (isSeasonExpired.value) {
+    return { number: null, title: '可結算', sublabel: '點擊回顧' }
+  }
+  return { number: null, title: '最後一天', sublabel: '今日截止' }
 })
 
 async function copyInviteCode() {
