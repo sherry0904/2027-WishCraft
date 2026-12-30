@@ -644,32 +644,22 @@
       </div>
 
       <div class="space-y-4 pb-4">
-        <div>
+        <div v-if="MAP_THEME_LIST.length > 1">
           <label class="block text-xs font-bold text-[var(--ink-primary)] mb-1.5">地圖視覺風格</label>
           <div class="grid grid-cols-2 gap-2">
             <button
+              v-for="themeOpt in MAP_THEME_LIST"
+              :key="themeOpt.id"
               type="button"
               class="rounded-xl py-2 px-3 text-xs font-bold border cursor-pointer transition-colors"
               :class="
-                mapStyle === 'fresh'
+                mapStyle === themeOpt.id
                   ? 'bg-[var(--ink-primary)] text-[var(--bg-paper)] border-[var(--ink-primary)]'
                   : 'bg-[var(--bg-paper-soft)] text-[var(--ink-secondary)] border-[var(--border-warm)]'
               "
-              @click="updateSpaceMeta({ mapStyle: 'fresh' })"
+              @click="updateSpaceMeta({ mapStyle: themeOpt.id })"
             >
-              明亮現代 3D 微縮
-            </button>
-            <button
-              type="button"
-              class="rounded-xl py-2 px-3 text-xs font-bold border cursor-pointer transition-colors"
-              :class="
-                mapStyle === 'storybook'
-                  ? 'bg-[var(--ink-primary)] text-[var(--bg-paper)] border-[var(--ink-primary)]'
-                  : 'bg-[var(--bg-paper-soft)] text-[var(--ink-secondary)] border-[var(--border-warm)]'
-              "
-              @click="updateSpaceMeta({ mapStyle: 'storybook' })"
-            >
-              經典繪本手繪
+              {{ themeOpt.name }}
             </button>
           </div>
         </div>
@@ -796,6 +786,7 @@ import {
   hasDuplicateHabitTitle
 } from '~/config/presets'
 import { MAP_CHARACTER_OPTIONS } from '~/config/characters'
+import { MAP_THEME_LIST } from '~/config/mapThemes'
 import type { GoalType, StageMilestone } from '~/types/wishcraft'
 
 const { isConfigured, authUser, bypassAuthForDemo, currentSpaceId, partnerStatus, signOut } = useSupabaseSync()

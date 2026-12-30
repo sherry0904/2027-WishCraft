@@ -11,7 +11,7 @@ import { resolveAppScreen, type AppScreen } from '~/utils/appScreen'
 import { extractPrivateMediaPath, toStoredMediaValue } from '~/utils/mediaPath'
 import { buildEvenlySpacedStages, formatStageTargetLabel, getGoalTypeConfig } from '~/config/goalTypes'
 import { hasDuplicateHabitTitle } from '~/config/presets'
-import { getThemeStation } from '~/config/mapThemes'
+import { getMapTheme, getThemeStation } from '~/config/mapThemes'
 import type {
   BiomeStation,
   DailyChallengeRecord,
@@ -389,7 +389,7 @@ const STORAGE_KEY = 'wishcraft_2027_state_v5'
 const activeTab = ref<'map' | 'postcards' | 'journey' | 'settings'>('map')
 const activePlayerId = ref<'A' | 'B'>('A')
 const theme = ref<'day' | 'night'>('day')
-const mapStyle = ref<'fresh' | 'storybook'>('fresh')
+const mapStyle = ref<string>('fresh')
 const dailyReminderEnabled = ref(false)
 const toastMessage = ref<string>('')
 const flightEffect = ref<{
@@ -583,8 +583,8 @@ export function useWishcraftStore() {
       travelers.value.A.mapCharacterId = myProfile.map_character_id || travelers.value.A.mapCharacterId || 'traveler-beret'
       travelers.value.A.color = myProfile.accent_color || travelers.value.A.color
       travelers.value.A.softColor = `${travelers.value.A.color}24`
-      if (myProfile.map_style === 'fresh' || myProfile.map_style === 'storybook') {
-        mapStyle.value = myProfile.map_style
+      if (typeof myProfile.map_style === 'string' && myProfile.map_style) {
+        mapStyle.value = getMapTheme(myProfile.map_style).id
       }
       dailyReminderEnabled.value = Boolean(myProfile.daily_reminder_enabled)
     }
@@ -968,7 +968,7 @@ export function useWishcraftStore() {
         if (parsed.savedChallenges) savedChallenges.value = parsed.savedChallenges
         if (parsed.wishPool) wishPool.value = parsed.wishPool
         if (parsed.theme === 'day' || parsed.theme === 'night') theme.value = parsed.theme
-        if (parsed.mapStyle === 'fresh' || parsed.mapStyle === 'storybook') mapStyle.value = parsed.mapStyle
+        if (typeof parsed.mapStyle === 'string' && parsed.mapStyle) mapStyle.value = getMapTheme(parsed.mapStyle).id
         if (parsed.activePlayerId === 'A' || parsed.activePlayerId === 'B') activePlayerId.value = parsed.activePlayerId
         if (typeof parsed.hasCompletedOnboarding === 'boolean') {
           hasCompletedOnboarding.value = parsed.hasCompletedOnboarding
@@ -2295,7 +2295,7 @@ export function useWishcraftStore() {
     return { ok: true }
   }
 
-  function updateSpaceMeta(payload: { name?: string; sharedWish?: string; mapStyle?: 'fresh' | 'storybook' }) {
+  function updateSpaceMeta(payload: { name?: string; sharedWish?: string; mapStyle?: string }) {
     if (payload.name !== undefined && payload.name.trim()) {
       space.value.name = payload.name.trim()
     }
@@ -2303,7 +2303,7 @@ export function useWishcraftStore() {
       space.value.sharedWish = payload.sharedWish.trim()
     }
     if (payload.mapStyle) {
-      mapStyle.value = payload.mapStyle
+      mapStyle.value = getMapTheme(payload.mapStyle).id
     }
     if (sync.client && sync.authUser.value) {
       if (sync.currentSpaceId.value && (payload.name !== undefined || payload.sharedWish !== undefined)) {

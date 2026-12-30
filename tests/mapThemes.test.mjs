@@ -9,7 +9,7 @@ import {
 } from '../app/config/mapThemes.ts'
 
 test('MAP_THEMES exposes valid extensible themes with 6 co-located station landmarks and generic effects', () => {
-  assert.ok(MAP_THEME_LIST.length >= 2)
+  assert.ok(MAP_THEME_LIST.length >= 1)
   for (const theme of MAP_THEME_LIST) {
     assert.ok(theme.waypoints.length >= 5)
     assert.equal(theme.stationPins.length, 6)
@@ -26,7 +26,8 @@ test('MAP_THEMES exposes valid extensible themes with 6 co-located station landm
 
 test('getMapTheme and getThemeStation resolve theme landmarks with safe fallbacks', () => {
   assert.equal(getMapTheme('fresh').id, 'fresh')
-  assert.equal(getMapTheme('classic').id, 'classic')
+  assert.equal(getMapTheme('storybook').id, 'fresh')
+  assert.equal(getMapTheme('classic').id, 'fresh')
   assert.equal(getMapTheme('future-island').id, 'fresh')
   assert.equal(getThemeStation('fresh', 0).name, '啟程營地')
   assert.equal(getThemeStation('fresh', 1).name, '晨霧松林')

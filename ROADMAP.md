@@ -61,7 +61,7 @@
      4. **狀態轉移採「成對重置」（Complete State Transitions）**：凡涉及登入／登出、示範／正式、開季／封存等狀態切換，所有會影響 `appScreen` 狀態機的旗標必須在轉移入口成對歸零，避免跨路徑操作殘留舊狀態。
      5. **驗收必走「非預設的真實路徑」（Test Real Paths, Not Just Defaults）**：單元測試只保底純邏輯；凡涉及檔案上傳、私有權限、即時同步、身分切換或手機捲動，驗收不可只用預設靜態資料走快樂路徑，必須實測真實使用路徑。
      6. **資料隨主題歸位、正式上線前不留過渡相容（Domain Co-location & Zero Pre-Launch Legacy）**：屬於同一主題的設定（如地圖底圖、路徑、站點地景名稱、配色與特效）必須集中在同一份主題設定檔（`mapThemes.ts`），不可拆散寫死；正式上線前調整格式一律直接改源頭並清理測試資料，不在程式碼堆疊舊格式相容補丁；跨年紀念資訊一律保留年份，文案須以玩家畫面上看得到的名詞（如 `起點／第 X 站`）作為認知橋樑。
-   - **單一真相設定檔**：新增或調整目標類型請改 [app/config/goalTypes.ts](./app/config/goalTypes.ts)；預設頭像／代表色／微習慣請改 [app/config/presets.ts](./app/config/presets.ts)；地圖主題與路徑請改 [app/config/mapThemes.ts](./app/config/mapThemes.ts)；3D 軟黏土小旅人造型請改 [app/config/characters.ts](./app/config/characters.ts)；數值顯示與步進請一律透過 [app/utils/formatMetric.ts](./app/utils/formatMetric.ts)。
+   - **單一真相設定檔**：新增或調整目標類型請改 [app/config/goalTypes.ts](./app/config/goalTypes.ts)；預設頭像／代表色／微習慣請改 [app/config/presets.ts](./app/config/presets.ts)；地圖主題與路徑請改 [app/config/mapThemes.ts](./app/config/mapThemes.ts)（目前僅啟用 `fresh`，未來新增第 2 張同風格 3D 地圖時，`CampSettingsView` 會自動顯示風格切換鈕，並記得同步以 SQL 放寬 `profiles.map_style` 的 CHECK 限制）；3D 軟黏土小旅人造型請改 [app/config/characters.ts](./app/config/characters.ts)；數值顯示與步進請一律透過 [app/utils/formatMetric.ts](./app/utils/formatMetric.ts)。
    - **地圖座標與造型原則**：地圖背景採「療癒微縮 3D 軟黏土等角模型風」，舞台固定鎖定 9:16 滿版置中（避免 `object-cover` 造成細長手機座標偏移），小人以腳底（`-translate-y-full`）對齊道路；個人大頭照（HUD／明信片／打卡鈕）與地圖小旅人分開設定，外觀 ID 統一存 Supabase `profiles.map_character_id`（不用 `localStorage`）。
    - **資料隔離紅線**：`metric_logs` 同時服務數值紀錄與階段小記（`note`），寫入小記時絕不可覆蓋既有 `value`；`recomputeMapProgress()` 以 `t.currentValue` 計算達標，避免歷史或小記資料污染進度。
    - **已知避坑紀錄（勿回退）**：
