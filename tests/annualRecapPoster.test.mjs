@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
+  buildRematchGoalPresets,
   getAnnualRecapSurpriseYear,
   pickAnnualDuoTitle,
   summarizeAnnualPlayerSeasons
@@ -129,4 +130,24 @@ test('summarizeAnnualPlayerSeasons sums same accumulate goal and tracks continuo
   assert.equal(wl.mode, 'numeric')
   assert.equal(wl.headline, '-6.5 kg')
   assert.equal(wl.detailShort, '健康減重 · 65 → 58.5 kg')
+})
+
+
+test('buildRematchGoalPresets deduplicates past goals and computes smart next-season targets', () => {
+  const presets = buildRematchGoalPresets([
+    { goalTitle: '深度閱讀', goalType: 'accumulate', startValue: 0, endValue: 20, targetValue: 20, unit: '本', unlockedStages: 5 },
+    { goalTitle: '健康減重', goalType: 'weight_loss', startValue: 72, endValue: 69, targetValue: 66, unit: 'kg', unlockedStages: 3 },
+    { goalTitle: '深度閱讀', goalType: 'accumulate', startValue: 0, endValue: 10, targetValue: 10, unit: '本', unlockedStages: 5 }
+  ])
+  assert.equal(presets.length, 2)
+  assert.equal(presets[0].goalTitle, '深度閱讀')
+  assert.equal(presets[0].timesPlayed, 2)
+  assert.equal(presets[0].badge, '進階再戰')
+  assert.equal(presets[0].suggestedStart, 0)
+  assert.equal(presets[0].suggestedTarget, 20)
+
+  assert.equal(presets[1].goalTitle, '健康減重')
+  assert.equal(presets[1].badge, '續戰')
+  assert.equal(presets[1].suggestedStart, 69)
+  assert.equal(presets[1].suggestedTarget, 66)
 })

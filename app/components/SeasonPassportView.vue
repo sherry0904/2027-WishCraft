@@ -215,8 +215,45 @@
 
           <div class="pt-2 border-t border-[var(--border-warm)] space-y-2.5">
             <label class="block text-[11px] font-bold text-[var(--ink-secondary)]">
-              我的新一季目標（已帶入目前數值，也可直接換新類型）
+              我的新一季目標（可再次挑戰過往目標，或換全新類型）
             </label>
+
+            <!-- ↻ 再次挑戰過往目標快捷膠囊（帶入一致名稱與單位，年底自動合併統計） -->
+            <div v-if="rematchGoalPresets.length > 0" class="rounded-2xl bg-[var(--bg-paper-soft)] border border-[var(--border-warm)] p-2.5 space-y-1.5">
+              <div class="flex items-center justify-between gap-2 text-[10.5px] font-bold text-[var(--ink-secondary)]">
+                <span>↻ 再次挑戰過往目標</span>
+                <span class="text-[9.5px] text-[var(--ink-muted)]">同名同單位 · 年底自動合併</span>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                <button
+                  v-for="preset in rematchGoalPresets"
+                  :key="preset.key"
+                  type="button"
+                  class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold border cursor-pointer transition-colors"
+                  :class="
+                    activeRematchKey === preset.key
+                      ? 'bg-[var(--terracotta)] text-white border-[var(--terracotta)]'
+                      : 'bg-[var(--bg-paper)] text-[var(--ink-primary)] border-[var(--border-strong)] hover:border-[var(--terracotta)]/60'
+                  "
+                  @click="applyRematchGoal(preset)"
+                >
+                  <span>{{ preset.goalTitle }}</span>
+                  <span v-if="preset.unit" class="opacity-75 text-[10px]">({{ preset.unit }})</span>
+                  <span
+                    class="rounded-full px-1.5 py-0.2 text-[9px] font-black"
+                    :class="
+                      activeRematchKey === preset.key
+                        ? 'bg-white/22 text-white'
+                        : preset.badge === '進階再戰'
+                          ? 'bg-[var(--sage-soft)] text-[var(--sage)]'
+                          : 'bg-[var(--amber-soft)] text-[#9a6310]'
+                    "
+                  >
+                    {{ preset.badge }}
+                  </span>
+                </button>
+              </div>
+            </div>
             <div class="grid grid-cols-3 gap-1.5">
               <button
                 v-for="gt in goalTypes"
@@ -521,7 +558,14 @@ import { buildSeasonDurationPresets, getDaysBetween, getLocalToday, getSmartSeas
 import { useSupabaseSync } from '~/composables/useSupabaseSync'
 import { GOAL_TYPE_OPTIONS } from '~/config/goalTypes'
 import { getMapTheme } from '~/config/mapThemes'
-import { pickAnnualDuoTitle, summarizeAnnualPlayerSeasons, type AnnualPosterInput } from '~/utils/annualRecapPoster'
+import {
+  buildGoalCanonicalKey,
+  buildRematchGoalPresets,
+  pickAnnualDuoTitle,
+  summarizeAnnualPlayerSeasons,
+  type AnnualPosterInput,
+  type RematchGoalPreset
+} from '~/utils/annualRecapPoster'
 import type { GoalType } from '~/types/wishcraft'
 
 const props = withDefaults(
@@ -538,6 +582,7 @@ const props = withDefaults(
 const {
   space,
   mapStyle,
+  activePlayerId,
   seasonHistory,
   seasonDaysUntilStart,
   seasonDaysRemaining,
@@ -712,6 +757,35 @@ watch(
     nextForm.nextEndDate = getSmartSeasonEndDate(nextStart, safeSpan)
   }
 )
+
+const rematchGoalPresets = computed(() => {
+  const slot = activePlayerId.value
+  const currentSnap = {
+    goalTitle: me.value.goalTitle,
+    goalType: me.value.goalType,
+    startValue: me.value.startValue,
+    endValue: me.value.currentValue,
+    targetValue: me.value.targetValue,
+    unit: me.value.unit,
+    unlockedStages: me.value.stages.filter(s => s.unlocked).length
+  }
+  const pastSnaps = seasonHistory.value
+    .map(s => s.players[slot])
+    .filter((p): p is NonNullable<typeof p> => Boolean(p))
+  return buildRematchGoalPresets([currentSnap, ...pastSnaps])
+})
+
+const activeRematchKey = computed(() =>
+  buildGoalCanonicalKey(nextForm.goalType, nextForm.goalTitle, nextForm.unit)
+)
+
+function applyRematchGoal(preset: RematchGoalPreset) {
+  nextForm.goalType = preset.goalType
+  nextForm.goalTitle = preset.goalTitle
+  nextForm.unit = preset.unit
+  nextForm.startValue = preset.suggestedStart
+  nextForm.targetValue = preset.suggestedTarget
+}
 
 function openNextSeasonForm() {
   const nextNum = space.value.seasonNumber + 1

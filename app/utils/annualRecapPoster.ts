@@ -9,8 +9,95 @@ export interface AnnualSeasonSnapshotInput {
   goalType: 'weight_loss' | 'accumulate' | 'target_number' | 'milestone_only' | string
   startValue: number
   endValue: number
+  targetValue?: number
   unit: string
   unlockedStages: number
+}
+
+export interface RematchGoalPreset {
+  key: string
+  goalTitle: string
+  goalType: 'weight_loss' | 'accumulate' | 'target_number' | 'milestone_only'
+  unit: string
+  timesPlayed: number
+  lastUnlockedStages: number
+  badge: '進階再戰' | '續戰'
+  suggestedStart: number
+  suggestedTarget: number
+}
+
+export function buildGoalCanonicalKey(goalType: string, goalTitle: string, unit: string): string {
+  const normTitle = (goalTitle || '').trim().toLowerCase().replace(/\s+/g, '') || '旅途目標'
+  const normUnit = (unit || '').trim().toLowerCase()
+  return `${goalType}::${normTitle}::${normUnit}`
+}
+
+/**
+ * 從「目前本季 ＋ 過往賽季紀錄」（由新到舊）整理出不重複的「↻ 再次挑戰過往目標」快捷選項。
+ * 與 summarizeAnnualPlayerSeasons 共用同一組 canonical key，保證再次挑戰時年底會精準合併統計。
+ */
+export function buildRematchGoalPresets(snapshotsNewestFirst: AnnualSeasonSnapshotInput[]): RematchGoalPreset[] {
+  const map = new Map<string, { latest: AnnualSeasonSnapshotInput; count: number }>()
+  for (const snap of snapshotsNewestFirst) {
+    const title = (snap.goalTitle || '').trim()
+    if (!title) continue
+    const key = buildGoalCanonicalKey(snap.goalType, title, snap.unit)
+    const existing = map.get(key)
+    if (existing) {
+      existing.count += 1
+    } else {
+      map.set(key, { latest: snap, count: 1 })
+    }
+  }
+
+  const presets: RematchGoalPreset[] = []
+  for (const [key, { latest, count }] of map.entries()) {
+    const goalType = (
+      ['weight_loss', 'accumulate', 'target_number', 'milestone_only'].includes(latest.goalType)
+        ? latest.goalType
+        : 'accumulate'
+    ) as RematchGoalPreset['goalType']
+    const unit = (latest.unit || '').trim()
+    const rawTarget = typeof latest.targetValue === 'number' ? latest.targetValue : latest.endValue
+    const span = Math.abs(rawTarget - latest.startValue)
+
+    let suggestedStart = latest.endValue
+    let suggestedTarget = rawTarget
+
+    if (goalType === 'accumulate') {
+      suggestedStart = 0
+      suggestedTarget = Math.max(1, Math.round((span || rawTarget || 10) * 10) / 10)
+    } else if (goalType === 'weight_loss') {
+      suggestedStart = latest.endValue
+      if (latest.endValue <= rawTarget) {
+        const nextStep = Math.max(2, Math.round((span || 3) * 10) / 10)
+        suggestedTarget = Math.max(1, Math.round((latest.endValue - nextStep) * 10) / 10)
+      } else {
+        suggestedTarget = rawTarget
+      }
+    } else if (goalType === 'target_number') {
+      suggestedStart = latest.endValue
+      if (latest.endValue >= rawTarget) {
+        const nextStep = Math.max(1, Math.round((span || 10) * 10) / 10)
+        suggestedTarget = Math.round((latest.endValue + nextStep) * 10) / 10
+      } else {
+        suggestedTarget = rawTarget
+      }
+    }
+
+    presets.push({
+      key,
+      goalTitle: latest.goalTitle.trim(),
+      goalType,
+      unit,
+      timesPlayed: count,
+      lastUnlockedStages: latest.unlockedStages || 0,
+      badge: (latest.unlockedStages || 0) >= 5 ? '進階再戰' : '續戰',
+      suggestedStart,
+      suggestedTarget
+    })
+  }
+  return presets
 }
 
 export interface AnnualPlayerSummary {
@@ -65,10 +152,8 @@ export function summarizeAnnualPlayerSeasons(snapshots: AnnualSeasonSnapshotInpu
   const groupMap = new Map<string, GroupedGoal>()
   for (const snap of snapshots) {
     const cleanTitle = (snap.goalTitle || '').trim() || '旅途目標'
-    const normTitle = cleanTitle.toLowerCase().replace(/\s+/g, '')
     const cleanUnit = (snap.unit || '').trim()
-    const normUnit = cleanUnit.toLowerCase()
-    const key = `${snap.goalType}::${normTitle}::${normUnit}`
+    const key = buildGoalCanonicalKey(snap.goalType, cleanTitle, cleanUnit)
     const existing = groupMap.get(key)
     if (existing) {
       existing.items.push(snap)
