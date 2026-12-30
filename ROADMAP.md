@@ -56,7 +56,7 @@
      - **階段二 · 季節地圖「開季預覽＋每季鎖定」機制與美術重製交接（機制已完成，美術待重畫，2026-12-30）**：
        - **已完成之機制**：共用預覽挑選＋9:16 燈箱元件 [app/components/MapThemePicker.vue](./app/components/MapThemePicker.vue)（已修正縮圖裁切至頂部主角區 `h-36 object-[50%_22%]` 與標題斷行），串接於開新冒險（`OnboardingWizard.vue`）與開啟下一季（`SeasonPassportView.vue`）；地圖歸屬升格為雙人空間 `spaces.map_theme`（[20261230_space_map_theme.sql](./supabase/migrations/20261230_space_map_theme.sql)），開季後於 `CampSettingsView.vue` 鎖定唯讀顯示，直到開啟下一季才能更換，並同步寫入 `season_history` 與邀請碼預覽 API；目前線上暫留 3 款並已正名對齊實景：**森林雪山秘境（`fresh`）**、**秋日楓紅山城（`autumn`）**、**暮光熱氣球綠洲（`desert`）**（舊海島圖因與雪山過度雷同已先移除）。
        - **目前停在這裡（待下位 AI 於畫圖額度恢復後接手）**：原本生成的 3 張地圖因強參考 `journey-map-fresh.jpg` 的 S 型構圖，導致地形與建築擺位過於相似（像同一張圖換濾鏡）。接手重畫時**務必遵守**：① 僅參考 3D 軟黏土材質與光影，**禁止複製 `fresh` 的同一條 S 型道路與相同建築擺位**；② 每張新地圖各自設計**截然不同的地形輪廓、主色系與獨立道路走向**，再各自獨立取樣 30+ 條 `waypoints` 與 6 個 `stationPins` 並以疊圖驗證踩路準確；③ 優先重畫**真正藍海沙灘版「海島燈塔」**（大片湛藍海水包圍金色沙灘與跨海木棧道，不要綠草山坡），並視需要將 `autumn`／`desert` 亦改為獨立地形（或新增真正深藍滿天星夜空＋發光營火的星夜主題），目標補滿 4～6 款一眼就能認出差別的專屬季節風景。
-     - **階段三 · 年度旅途紀念海報（Spotify Wrapped 風格一鍵匯出）**：以日曆年（`1/1～12/31`，不綁單一賽季結算日）彙整該年度所有紀錄（走過幾季與風景、解鎖站數、合力打卡天數、最常完成的微習慣 Top 1、互寄明信片／互動卡／小券實現統計、已圓夢慶功心願、自動頒發年度趣味稱號），於「旅程護照 → 年度總回顧」提供純前端 Canvas 生成 9:16 繪本風長圖並一鍵存進手機相簿。
+     - **階段三 · 年度旅途紀念海報（Spotify Wrapped 風格一鍵匯出，已完成，2026-12-30）**：新增 [app/utils/annualRecapPoster.ts](./app/utils/annualRecapPoster.ts)（純函式歲末視窗判斷 `getAnnualRecapSurpriseYear`、自動雙人年度稱號 `pickAnnualDuoTitle` 與純前端 HTML5 Canvas `1080×1920` 9:16 繪本風海報繪製引擎）、[app/components/AnnualPosterModal.vue](./app/components/AnnualPosterModal.vue)（預覽與一鍵下載 PNG／iPhone 長按存相簿）與 [tests/annualRecapPoster.test.mjs](./tests/annualRecapPoster.test.mjs)；於 `SeasonPassportView.vue` 年度總回顧常駐「生成年度紀念海報」按鈕，並於 `index.vue` 加入每年 `12/20～隔年 1/7` 每年度自動送達一次的暖金歲末驚喜入口。
    - **實體手機 PWA 推播與忘記密碼驗收**：請先至 Supabase SQL Editor 執行 `supabase/migrations/20261226_private_media_bucket.sql`、`supabase/migrations/20261226_daily_reminder_preference.sql`、`supabase/migrations/20261226_profile_map_character.sql` 與 `supabase/migrations/20261230_space_map_theme.sql`，部署至 Vercel 後雙機加入主畫面實測推播與照片載入並清理測試帳號即可正式啟用。
 
 6. **AI 接手必讀 · 核心開發原則與維護慣例（Handoff Notes）**
@@ -77,7 +77,7 @@
      - `CampSettingsView` 在 `index.vue` 必須保留 `v-if="activeSheet === 'settings'"`，確保開啟設定時表單與雲端同步。
      - 私有媒體 `storage://` 須先經 `createSignedUrlCache`（[app/utils/mediaPath.ts](./app/utils/mediaPath.ts)）完成批次簽署與快取命中後再一次性寫入畫面；`subscribeSpaceRealtime` 保留 250ms 防抖合併；`signOut()` 須一併重設 `bypassAuthForDemo`；`GameBottomSheet` 內捲動卡片勿疊加 `backdrop-filter`；圓形／膠囊徽章（`.map-pin-3d`）勿加無模糊的 `inset 0 1.5px 0` 頂緣內光以免出現月牙錯位縫。
    - **產品共識**：已移除「充電日」機制；頂部狀態條保持簡潔（以底部「今日打卡」按鈕內的迷你頭像辨識本人帳號）；地圖角色氣泡顯示實質進度而非重複 `%`；媒體採私有 bucket ＋ 1 小時 Signed URL（DB 僅存 `storage://`）；推播採「即時推播」與「每日 21:00 提醒」獨立雙開關（`vercel.json` 使用現代 `schedules` 語法）。
-   - **開發與驗證流程**：目前共有 **69 項單元測試**，每次修改請執行 `node --test tests/*.test.mjs` 與 `HOME=/tmp NUXT_TELEMETRY_DISABLED=1 npm run build` 驗證；日常修改先留本地，**等使用者確認沒問題再 `git push`**；遇到視覺或互動設計取捨先簡短討論再動手。
+   - **開發與驗證流程**：目前共有 **71 項單元測試**，每次修改請執行 `node --test tests/*.test.mjs` 與 `HOME=/tmp NUXT_TELEMETRY_DISABLED=1 npm run build` 驗證；日常修改先留本地，**等使用者確認沒問題再 `git push`**；遇到視覺或互動設計取捨先簡短討論再動手。
 
 7. **未來公開分享給多組朋友時的選配升級**
    - 如未來有大量註冊／忘記密碼寄信需求（超過 Supabase 內建免費每小時 2 封），可在 Supabase 串接 Resend 免費 SMTP（每月 3,000 封免費）。

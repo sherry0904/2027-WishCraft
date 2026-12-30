@@ -179,6 +179,31 @@
       </div>
     </header>
 
+    <!-- 歲末年度回顧驚喜入口（每年 12/20 ～ 隔年 1/7 每個年份自動送達一次，點擊直達年度總回顧與海報匯出） -->
+    <div
+      v-if="canShowGameHud && shouldShowAnnualSurpriseBanner"
+      class="pointer-events-none fixed bottom-[84px] left-1/2 -translate-x-1/2 z-30 w-[92%] max-w-[380px] flex justify-center"
+    >
+      <div class="pointer-events-auto inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#ffe596] to-[#f6c851] border border-[#c99220] pl-3.5 pr-1.5 py-1.5 text-[#2b1f08] shadow-[0_10px_24px_-8px_rgba(32,24,16,0.42)]">
+        <button
+          type="button"
+          class="inline-flex items-center gap-1.5 text-[11.5px] font-black cursor-pointer"
+          @click="openAnnualSurpriseRecap"
+        >
+          <Sparkles class="h-3.5 w-3.5 shrink-0" />
+          <span>{{ annualSurpriseYear }} 年度旅途回顧已送達 · 查看海報 ›</span>
+        </button>
+        <button
+          type="button"
+          class="flex h-5 w-5 items-center justify-center rounded-full bg-[#2b1f08]/12 text-[#2b1f08]/80 hover:bg-[#2b1f08]/20 cursor-pointer"
+          aria-label="關閉年度回顧提醒"
+          @click="dismissAnnualSurprise"
+        >
+          <X class="h-3 w-3" />
+        </button>
+      </div>
+    </div>
+
     <!-- 底部極簡手遊 HUD 行動列（取代厚重白底 Tab Bar） -->
     <nav v-if="canShowGameHud" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-30 w-[92%] max-w-[420px]">
       <div class="flex items-center justify-between gap-2 rounded-full bg-[#181b24]/84 backdrop-blur-lg border border-white/18 px-2.5 py-2 shadow-[0_14px_34px_rgba(0,0,0,0.45)]">
@@ -368,7 +393,7 @@
       subtitle="檢視本季期限、走過的旅途篇章與年度總回顧"
       @close="activeSheet = null"
     >
-      <SeasonPassportView />
+      <SeasonPassportView :initial-tab="seasonSheetInitialTab" :initial-recap-year="seasonSheetInitialYear" />
     </GameBottomSheet>
 
     <!-- 5. 目標與配對設定抽屜 -->
@@ -470,13 +495,16 @@ import {
   Mail,
   Moon,
   SlidersHorizontal,
+  Sparkles,
   Sun,
   TrendingUp,
-  UserPlus
+  UserPlus,
+  X
 } from 'lucide-vue-next'
 import { useWishcraftStore } from '~/composables/useWishcraftStore'
 import { useSupabaseSync } from '~/composables/useSupabaseSync'
 import { formatMetricCompact, formatMetricNumber } from '~/utils/formatMetric'
+import { getAnnualRecapSurpriseYear } from '~/utils/annualRecapPoster'
 import type { ArrivalAlbumTab, ArrivalGiftItem } from '~/utils/arrivalGifts'
 import type { TravelerProfile } from '~/types/wishcraft'
 
@@ -497,6 +525,7 @@ const {
   seasonDaysUntilStart,
   seasonDaysRemaining,
   isSeasonExpired,
+  availableRecapYears,
   me,
   partner,
   theme,
@@ -598,6 +627,57 @@ function handleOpenPostcard() {
 
 type SheetKey = null | 'passport' | 'partner' | 'postcards' | 'journey' | 'season' | 'settings'
 const activeSheet = ref<SheetKey>(null)
+const seasonSheetInitialTab = ref<'seasons' | 'recap'>('seasons')
+const seasonSheetInitialYear = ref('')
+const dismissedAnnualSurpriseYears = ref<string[]>([])
+
+const annualSurpriseYear = computed(() =>
+  getAnnualRecapSurpriseYear(currentLocalDate.value, availableRecapYears.value)
+)
+
+const shouldShowAnnualSurpriseBanner = computed(() => {
+  const yr = annualSurpriseYear.value
+  if (!yr || activeSheet.value !== null) return false
+  if (dismissedAnnualSurpriseYears.value.includes(yr)) return false
+  if (import.meta.client) {
+    try {
+      if (localStorage.getItem(`wishcraft_annual_recap_seen_${yr}`) === '1') return false
+    } catch {
+      // ignore storage access errors
+    }
+  }
+  return true
+})
+
+function dismissAnnualSurprise() {
+  const yr = annualSurpriseYear.value
+  if (!yr) return
+  if (!dismissedAnnualSurpriseYears.value.includes(yr)) {
+    dismissedAnnualSurpriseYears.value = [...dismissedAnnualSurpriseYears.value, yr]
+  }
+  if (import.meta.client) {
+    try {
+      localStorage.setItem(`wishcraft_annual_recap_seen_${yr}`, '1')
+    } catch {
+      // ignore
+    }
+  }
+}
+
+function openAnnualSurpriseRecap() {
+  const yr = annualSurpriseYear.value || ''
+  dismissAnnualSurprise()
+  seasonSheetInitialTab.value = 'recap'
+  seasonSheetInitialYear.value = yr
+  activeSheet.value = 'season'
+}
+
+watch(activeSheet, next => {
+  if (next === null) {
+    seasonSheetInitialTab.value = 'seasons'
+    seasonSheetInitialYear.value = ''
+  }
+})
 const albumInitialTab = ref<ArrivalAlbumTab>('postcards')
 const albumInitialPostcardFilter = ref<'all' | 'inbox' | 'sent' | 'coupons'>('all')
 const sideQuestOrbRef = ref<{ openWithTab: (tab: 'question' | 'challenge') => void } | null>(null)

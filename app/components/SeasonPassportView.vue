@@ -386,15 +386,18 @@
           </button>
         </div>
 
-        <div class="text-center space-y-1 pb-3 border-b border-[var(--border-warm)]">
+        <div class="text-center space-y-1.5 pb-3 border-b border-[var(--border-warm)]">
           <span class="inline-block rounded-full bg-[var(--ink-primary)] text-[var(--bg-paper)] px-3 py-0.5 font-display text-[10px] font-bold tracking-widest">
             {{ selectedRecap.year }} ANNUAL RECAP
           </span>
           <h3 class="text-base font-black text-[var(--ink-primary)] pt-1">
             這一年，你們並肩走了 {{ selectedRecap.totalSeasons }} 個賽季
           </h3>
+          <div class="inline-flex items-center gap-1.5 rounded-full bg-[var(--amber-soft)] border border-[var(--amber)]/45 px-3 py-1 text-[11px] font-black text-[var(--ink-primary)]">
+            <span>✦ {{ annualDuoTitle.title }}</span>
+          </div>
           <p class="text-[11px] text-[var(--ink-secondary)]">
-            每一季累積下來的腳步，拼起來就是一整年的風景
+            {{ annualDuoTitle.subtitle }}
           </p>
         </div>
 
@@ -445,7 +448,22 @@
             <div class="text-[10px] text-[var(--ink-secondary)]">心願實現</div>
           </div>
         </div>
+
+        <button
+          type="button"
+          class="btn-tactile w-full inline-flex items-center justify-center gap-1.5 rounded-2xl bg-[var(--terracotta)] py-3 text-xs font-black text-white cursor-pointer"
+          @click="isPosterModalOpen = true"
+        >
+          <Sparkles class="h-4 w-4" />
+          <span>生成 {{ selectedRecap.year }} 年度紀念海報（9:16 存相簿）</span>
+        </button>
       </section>
+
+      <AnnualPosterModal
+        :open="isPosterModalOpen"
+        :poster-input="annualPosterInput"
+        @close="isPosterModalOpen = false"
+      />
     </template>
   </div>
 </template>
@@ -457,7 +475,20 @@ import { useWishcraftStore } from '~/composables/useWishcraftStore'
 import { buildSeasonDurationPresets, getDaysBetween, getLocalToday, getSmartSeasonEndDate, isValidLocalDate, validateSeasonDateRange } from '~/utils/seasonDate'
 import { useSupabaseSync } from '~/composables/useSupabaseSync'
 import { GOAL_TYPE_OPTIONS } from '~/config/goalTypes'
+import { getMapTheme } from '~/config/mapThemes'
+import { pickAnnualDuoTitle, type AnnualPosterInput } from '~/utils/annualRecapPoster'
 import type { GoalType } from '~/types/wishcraft'
+
+const props = withDefaults(
+  defineProps<{
+    initialTab?: 'seasons' | 'recap'
+    initialRecapYear?: string
+  }>(),
+  {
+    initialTab: 'seasons',
+    initialRecapYear: ''
+  }
+)
 
 const {
   space,
@@ -478,9 +509,26 @@ const {
 const { authUser, partnerUserId } = useSupabaseSync()
 const isWaitingForPartner = computed(() => Boolean(authUser.value && !partnerUserId.value))
 
-const passportTab = ref<'seasons' | 'recap'>('seasons')
+const passportTab = ref<'seasons' | 'recap'>(props.initialTab)
 const showNextSeasonForm = ref(false)
-const selectedRecapYear = ref(availableRecapYears.value[0] || getLocalToday().slice(0, 4))
+const isPosterModalOpen = ref(false)
+const selectedRecapYear = ref(props.initialRecapYear || availableRecapYears.value[0] || getLocalToday().slice(0, 4))
+
+watch(
+  () => props.initialTab,
+  tab => {
+    passportTab.value = tab
+  }
+)
+
+watch(
+  () => props.initialRecapYear,
+  yr => {
+    if (yr && availableRecapYears.value.includes(yr)) {
+      selectedRecapYear.value = yr
+    }
+  }
+)
 
 watch(availableRecapYears, years => {
   if (years.length > 0 && !years.includes(selectedRecapYear.value)) {
@@ -489,6 +537,52 @@ watch(availableRecapYears, years => {
 })
 
 const selectedRecap = computed(() => getAnnualRecapForYear(selectedRecapYear.value))
+const annualDuoTitle = computed(() =>
+  pickAnnualDuoTitle({
+    totalSeasons: selectedRecap.value.totalSeasons,
+    totalPostcards: selectedRecap.value.totalPostcards,
+    totalSideQuests: selectedRecap.value.totalSideQuests,
+    totalInteractionCards: selectedRecap.value.totalInteractionCards,
+    totalFulfilledWishes: selectedRecap.value.totalFulfilledWishes,
+    totalUnlockedStages: selectedRecap.value.totalUnlockedStages
+  })
+)
+
+const annualPosterInput = computed<AnnualPosterInput>(() => {
+  const theme = getMapTheme(space.value.mapTheme || mapStyle.value)
+  return {
+    year: selectedRecap.value.year,
+    spaceName: space.value.name,
+    mapImage: theme.image,
+    mapThemeName: theme.name,
+    totalSeasons: selectedRecap.value.totalSeasons,
+    seasonNames: selectedRecap.value.seasonNames,
+    isWaitingForPartner: isWaitingForPartner.value,
+    playerA: {
+      name: selectedRecap.value.playerA.name,
+      color: selectedRecap.value.playerA.color,
+      avatarImage: me.value.avatarImage,
+      headline: selectedRecap.value.playerA.headline,
+      detail: selectedRecap.value.playerA.detail
+    },
+    playerB: isWaitingForPartner.value
+      ? undefined
+      : {
+          name: selectedRecap.value.playerB.name,
+          color: selectedRecap.value.playerB.color,
+          avatarImage: partner.value.avatarImage,
+          headline: selectedRecap.value.playerB.headline,
+          detail: selectedRecap.value.playerB.detail
+        },
+    totalPostcards: selectedRecap.value.totalPostcards,
+    totalSideQuests: selectedRecap.value.totalSideQuests,
+    totalInteractionCards: selectedRecap.value.totalInteractionCards,
+    totalFulfilledWishes: selectedRecap.value.totalFulfilledWishes,
+    totalUnlockedStages: selectedRecap.value.totalUnlockedStages,
+    fulfilledWishTitles: selectedRecap.value.fulfilledWishTitles,
+    sharedWishFallback: space.value.sharedWish
+  }
+})
 
 const meUnlockedStages = computed(() => me.value.stages.filter(s => s.unlocked).length)
 const partnerUnlockedStages = computed(() => partner.value.stages.filter(s => s.unlocked).length)

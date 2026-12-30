@@ -2647,7 +2647,8 @@ export function useWishcraftStore() {
           color: current.color,
           headline: `${sign}${delta} ${snapshots[0].unit}`,
           detail: `${firstStart} → ${latestEnd} ${snapshots[0].unit}（共解鎖 ${totalUnlockedStages} 站）`,
-          seasonsCount: snapshots.length
+          seasonsCount: snapshots.length,
+          unlockedStages: totalUnlockedStages
         }
       }
       const titles = snapshots.map(s => s.goalTitle).filter(Boolean)
@@ -2657,7 +2658,8 @@ export function useWishcraftStore() {
         color: current.color,
         headline: snapshots.length > 0 ? `走過 ${snapshots.length} 季目標` : '尚無該年度賽季紀錄',
         detail: snapshots.length > 0 ? `${titles.join(' · ')}（共解鎖 ${totalUnlockedStages} 站）` : '—',
-        seasonsCount: snapshots.length
+        seasonsCount: snapshots.length,
+        unlockedStages: totalUnlockedStages
       }
     }
 
@@ -2666,19 +2668,31 @@ export function useWishcraftStore() {
       completedQuestions.value.filter(q => q.date.startsWith(year)).length +
       completedChallenges.value.filter(c => c.date.startsWith(year)).length
     const totalInteractionCards = interactionCards.value.filter(c => c.createdAt.startsWith(year)).length
-    const totalFulfilledWishes =
-      wishPool.value.filter(w => w.fulfilled && (w.fulfilledAt || w.createdAt).startsWith(year)).length +
-      pastInYear.filter(s => s.wishFulfilled).length
+    const fulfilledWishItems = wishPool.value
+      .filter(w => w.fulfilled && (w.fulfilledAt || w.createdAt).startsWith(year))
+      .map(w => w.title)
+    const fulfilledSeasonWishes = pastInYear.filter(s => s.wishFulfilled).map(s => s.sharedWish)
+    const fulfilledWishTitles = [...fulfilledSeasonWishes, ...fulfilledWishItems].filter(Boolean)
+    const totalFulfilledWishes = fulfilledWishTitles.length
+    const playerA = summarizePlayer('A')
+    const playerB = summarizePlayer('B')
+    const seasonNames = [
+      ...pastInYear.map(s => s.name),
+      ...(currentInYear ? [space.value.name] : [])
+    ].filter(Boolean)
 
     return {
       year,
       totalSeasons: pastInYear.length + (currentInYear ? 1 : 0),
-      playerA: summarizePlayer('A'),
-      playerB: summarizePlayer('B'),
+      seasonNames,
+      playerA,
+      playerB,
+      totalUnlockedStages: playerA.unlockedStages + playerB.unlockedStages,
       totalPostcards,
       totalSideQuests,
       totalInteractionCards,
-      totalFulfilledWishes
+      totalFulfilledWishes,
+      fulfilledWishTitles
     }
   }
 
