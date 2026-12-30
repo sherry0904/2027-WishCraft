@@ -50,6 +50,7 @@
      - 新增輕量純 CSS 動畫元件 [app/components/SendFlightEffect.vue](./app/components/SendFlightEffect.vue)（僅動 GPU `transform`／`opacity`，零 `canvas` 與毛玻璃，Teleport 至 `body` `z-[95]`），將日常投遞與互動卡回覆從「濫用彩帶」收斂為三拍實體手作摺紙信封動畫（3D 封口蓋闔上＋浮雕火漆章壓印 → 蓄力後仰 → 100% 實色雙軸拋物線飛出螢幕外＋星塵尾跡）與紀念章壓印收進左下角紀念冊；彩帶保留給階段達標、賽季結算、慶功圓夢、現實小券實現與雙人支線共同解鎖。
      - 重構 [app/pages/index.vue](./app/pages/index.vue) 頂部 HUD 為「清晰白字標題列（今日日期＋冒險名稱＋極簡工具鈕）＋ 黃金三欄（左玩家暖奶油主卡｜中央大字暖金倒數牌含 D-day 錨點｜右玩家暖奶油主卡）」，徹底閃開雪山觀景台與第 5 站，並與深炭黑系統 Toast 通知做出明確材質區隔。
      - 統一全站字型（[nuxt.config.ts](./nuxt.config.ts) 與 [app/assets/css/main.css](./app/assets/css/main.css)）：移除偽粗體擠糊的 `Fredoka`，將全站英數統一為圓潤清晰的 `Nunito`（`500/600/700/800`＋`tabular-nums`＋`font-synthesis-weight: none`），中文銜接 `Zen Maru Gothic`；同步清除 `.map-pin-3d` 在圓形徽章造成頂緣月牙錯位縫的無模糊 `inset` 內光。
+     - 微習慣預設單一真相與去重（[app/config/presets.ts](./app/config/presets.ts)、[tests/presets.test.mjs](./tests/presets.test.mjs)）：移除造成開局頁與設定頁分裂的 `shortTitle` 與多餘 `subtitle`，重寫 9 項單一動作、清晰有生活感的推薦微習慣；設定頁已加入項目顯示森綠鎖定態 `✓ 項目名` 防重複點擊，Store 層 `addHabit()` 補齊同名去重提示，打卡頁與引導頁同步改為俐落單行微習慣。
    - **實體手機 PWA 推播與忘記密碼驗收**：請先至 Supabase SQL Editor 執行 `supabase/migrations/20261226_private_media_bucket.sql`、`supabase/migrations/20261226_daily_reminder_preference.sql` 與 `supabase/migrations/20261226_profile_map_character.sql`，部署至 Vercel 後雙機加入主畫面實測推播與照片載入並清理測試帳號即可正式啟用。
 
 6. **AI 接手必讀 · 核心開發原則與維護慣例（Handoff Notes）**
@@ -70,7 +71,7 @@
      - `CampSettingsView` 在 `index.vue` 必須保留 `v-if="activeSheet === 'settings'"`，確保開啟設定時表單與雲端同步。
      - 私有媒體 `storage://` 須先經 `createSignedUrlCache`（[app/utils/mediaPath.ts](./app/utils/mediaPath.ts)）完成批次簽署與快取命中後再一次性寫入畫面；`subscribeSpaceRealtime` 保留 250ms 防抖合併；`signOut()` 須一併重設 `bypassAuthForDemo`；`GameBottomSheet` 內捲動卡片勿疊加 `backdrop-filter`；圓形／膠囊徽章（`.map-pin-3d`）勿加無模糊的 `inset 0 1.5px 0` 頂緣內光以免出現月牙錯位縫。
    - **產品共識**：已移除「充電日」機制；頂部狀態條保持簡潔（以底部「今日打卡」按鈕內的迷你頭像辨識本人帳號）；地圖角色氣泡顯示實質進度而非重複 `%`；媒體採私有 bucket ＋ 1 小時 Signed URL（DB 僅存 `storage://`）；推播採「即時推播」與「每日 21:00 提醒」獨立雙開關（`vercel.json` 使用現代 `schedules` 語法）。
-   - **開發與驗證流程**：目前共有 **65 項單元測試**，每次修改請執行 `node --test tests/*.test.mjs` 與 `HOME=/tmp NUXT_TELEMETRY_DISABLED=1 npm run build` 驗證；日常修改先留本地，**等使用者確認沒問題再 `git push`**；遇到視覺或互動設計取捨先簡短討論再動手。
+   - **開發與驗證流程**：目前共有 **67 項單元測試**，每次修改請執行 `node --test tests/*.test.mjs` 與 `HOME=/tmp NUXT_TELEMETRY_DISABLED=1 npm run build` 驗證；日常修改先留本地，**等使用者確認沒問題再 `git push`**；遇到視覺或互動設計取捨先簡短討論再動手。
 
 7. **未來公開分享給多組朋友時的選配升級**
    - 如未來有大量註冊／忘記密碼寄信需求（超過 Supabase 內建免費每小時 2 封），可在 Supabase 串接 Resend 免費 SMTP（每月 3,000 封免費）。

@@ -551,7 +551,6 @@
                 >
                   <div class="pr-2">
                     <div class="text-xs font-bold">{{ item.title }}</div>
-                    <div class="text-[11px] opacity-75 mt-0.5">{{ item.subtitle }}</div>
                   </div>
                   <span
                     class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border"
@@ -621,7 +620,8 @@ import { GOAL_TYPE_OPTIONS } from '~/config/goalTypes'
 import {
   AVATAR_PRESETS,
   DEFAULT_HABIT_PRESETS,
-  TRAVELER_COLOR_PALETTE
+  TRAVELER_COLOR_PALETTE,
+  hasDuplicateHabitTitle
 } from '~/config/presets'
 import { MAP_CHARACTER_OPTIONS } from '~/config/characters'
 import type { GoalType } from '~/types/wishcraft'
@@ -713,7 +713,7 @@ const milestonePlaceholders = [
 const habitPresets: { title: string; subtitle: string; tier: 'core' | 'bonus' }[] =
   DEFAULT_HABIT_PRESETS.map(p => ({
     title: p.title,
-    subtitle: p.subtitle,
+    subtitle: '',
     tier: p.tier
   }))
 
@@ -725,15 +725,22 @@ const allHabitChoices = computed(() => [...customHabitsList.value, ...habitPrese
 function addCustomHabit() {
   const title = customHabitInput.value.trim()
   if (!title) return
-  if (!allHabitChoices.value.some(h => h.title === title)) {
-    const newItem = {
-      title,
-      subtitle: customHabitTier.value === 'core' ? '自訂保底微習慣' : '自訂加分微習慣',
-      tier: customHabitTier.value
+  if (hasDuplicateHabitTitle(allHabitChoices.value.map(h => h.title), title)) {
+    // 若清單裡已經有同名習慣但尚未勾選，直接幫使用者勾起來
+    const existing = allHabitChoices.value.find(h => hasDuplicateHabitTitle([h.title], title))
+    if (existing && !isHabitPicked(existing.title)) {
+      form.selectedHabits = [...form.selectedHabits, existing]
     }
-    customHabitsList.value.unshift(newItem)
-    form.selectedHabits = [newItem, ...form.selectedHabits]
+    customHabitInput.value = ''
+    return
   }
+  const newItem = {
+    title,
+    subtitle: '',
+    tier: customHabitTier.value
+  }
+  customHabitsList.value.unshift(newItem)
+  form.selectedHabits = [newItem, ...form.selectedHabits]
   customHabitInput.value = ''
 }
 

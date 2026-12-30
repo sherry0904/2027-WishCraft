@@ -328,10 +328,16 @@
             v-for="preset in quickHabitPresets"
             :key="preset.title"
             type="button"
-            class="rounded-full bg-[var(--bg-paper-soft)] border border-[var(--border-warm)] px-2.5 py-1 text-[11px] font-medium text-[var(--ink-secondary)] hover:border-[var(--ink-primary)] hover:text-[var(--ink-primary)] cursor-pointer"
+            :disabled="isHabitAdded(preset.title)"
+            class="rounded-full border px-2.5 py-1 text-[11px] font-bold transition-colors"
+            :class="
+              isHabitAdded(preset.title)
+                ? 'bg-[var(--sage-soft)] border-[var(--sage)]/55 text-[var(--sage)] cursor-default'
+                : 'bg-[var(--bg-paper-soft)] border-[var(--border-warm)] text-[var(--ink-secondary)] hover:border-[var(--ink-primary)] hover:text-[var(--ink-primary)] cursor-pointer'
+            "
             @click="addPresetHabit(preset)"
           >
-            + {{ preset.title }}
+            {{ isHabitAdded(preset.title) ? `✓ ${preset.title}` : `+ ${preset.title}` }}
           </button>
         </div>
 
@@ -786,7 +792,8 @@ import {
 import {
   AVATAR_PRESETS,
   DEFAULT_HABIT_PRESETS,
-  TRAVELER_COLOR_PALETTE
+  TRAVELER_COLOR_PALETTE,
+  hasDuplicateHabitTitle
 } from '~/config/presets'
 import { MAP_CHARACTER_OPTIONS } from '~/config/characters'
 import type { GoalType, StageMilestone } from '~/types/wishcraft'
@@ -824,17 +831,20 @@ const {
 } = useWishcraftStore()
 
 const newHabitTitle = ref('')
-const quickHabitPresets = DEFAULT_HABIT_PRESETS.map(p => ({
-  title: p.shortTitle,
-  subtitle: p.subtitle,
-  tier: p.tier
-}))
+const quickHabitPresets = DEFAULT_HABIT_PRESETS
 
-function addPresetHabit(preset: { title: string; subtitle: string; tier: 'core' | 'bonus' }) {
-  if (me.value.habits.some(h => h.title === preset.title)) return
+function isHabitAdded(title: string): boolean {
+  return hasDuplicateHabitTitle(
+    me.value.habits.map(h => h.title),
+    title
+  )
+}
+
+function addPresetHabit(preset: { title: string; tier: 'core' | 'bonus' }) {
+  if (isHabitAdded(preset.title)) return
   addHabit({
     title: preset.title,
-    subtitle: preset.subtitle || '每日微習慣 · +1 互動積分',
+    subtitle: '',
     icon: '',
     tier: preset.tier
   })
@@ -842,13 +852,15 @@ function addPresetHabit(preset: { title: string; subtitle: string; tier: 'core' 
 
 function handleAddHabit() {
   if (!newHabitTitle.value.trim()) return
-  addHabit({
+  const added = addHabit({
     title: newHabitTitle.value,
-    subtitle: '每日微習慣 · +1 互動積分',
+    subtitle: '',
     icon: '',
     tier: 'core'
   })
-  newHabitTitle.value = ''
+  if (added !== false) {
+    newHabitTitle.value = ''
+  }
 }
 
 const section = ref<'profile' | 'goals' | 'space'>('profile')

@@ -10,6 +10,7 @@ import { calculateGoalProgress } from '~/utils/goalProgress'
 import { resolveAppScreen, type AppScreen } from '~/utils/appScreen'
 import { extractPrivateMediaPath, toStoredMediaValue } from '~/utils/mediaPath'
 import { buildEvenlySpacedStages, formatStageTargetLabel, getGoalTypeConfig } from '~/config/goalTypes'
+import { hasDuplicateHabitTitle } from '~/config/presets'
 import { getThemeStation } from '~/config/mapThemes'
 import type {
   BiomeStation,
@@ -160,10 +161,10 @@ function createInitialState() {
           { index: 5, title: '榮耀山頂', targetLabel: '-10kg', targetValue: 58.0, rewardTitle: '一起拍組好看的紀念寫真！', unlocked: false, celebrated: false }
         ],
         habits: [
-          { id: 'a-water', title: '喝水 1800ml', subtitle: '保底微習慣 · 順順補充水分', icon: '💧', tier: 'core', points: 10, doneToday: true },
-          { id: 'a-veggie', title: '至少一餐有滿滿蔬菜', subtitle: '保底微習慣 · 用加法滋養身體', icon: '🥗', tier: 'core', points: 10, doneToday: true },
-          { id: 'a-walk', title: '飯後散步或伸展 10 分鐘', subtitle: '保底微習慣 · 輕鬆不流汗也可以', icon: '🌿', tier: 'core', points: 10, doneToday: false },
-          { id: 'a-workout', title: '有氧或肌力運動 25 分鐘', subtitle: '狀態好加分 · 沒做完全不扣分', icon: '✨', tier: 'bonus', points: 15, doneToday: false }
+          { id: 'a-water', title: '喝水 1800ml', subtitle: '', icon: '💧', tier: 'core', points: 10, doneToday: true },
+          { id: 'a-veggie', title: '至少一餐有滿滿蔬菜', subtitle: '', icon: '🥗', tier: 'core', points: 10, doneToday: true },
+          { id: 'a-walk', title: '飯後散步或伸展 10 分鐘', subtitle: '', icon: '🌿', tier: 'core', points: 10, doneToday: false },
+          { id: 'a-workout', title: '運動或流汗 25 分鐘', subtitle: '', icon: '✨', tier: 'bonus', points: 15, doneToday: false }
         ],
         metricLogs: [
           { date: getRecentDate(11), value: 68.0 },
@@ -209,9 +210,9 @@ function createInitialState() {
           { index: 5, title: '300K 完賽', targetLabel: '300km', targetValue: 300, rewardTitle: '雙人慶功溫泉旅！', unlocked: false, celebrated: false }
         ],
         habits: [
-          { id: 'b-water', title: '喝水 2000ml', subtitle: '保底微習慣 · 保持專注力', icon: '💧', tier: 'core', points: 10, doneToday: true },
-          { id: 'b-sleep', title: '12 點前放下手機', subtitle: '保底微習慣 · 好好睡覺才有體力', icon: '🌙', tier: 'core', points: 10, doneToday: true },
-          { id: 'b-run', title: '輕鬆跑 3～5 公里', subtitle: '狀態好加分 · 累了改快走也行', icon: '🏃', tier: 'bonus', points: 15, doneToday: true }
+          { id: 'b-water', title: '喝水 2000ml', subtitle: '', icon: '💧', tier: 'core', points: 10, doneToday: true },
+          { id: 'b-sleep', title: '晚上 12 點前放下手機', subtitle: '', icon: '🌙', tier: 'core', points: 10, doneToday: true },
+          { id: 'b-run', title: '輕鬆跑 3～5 公里', subtitle: '', icon: '🏃', tier: 'bonus', points: 15, doneToday: true }
         ],
         metricLogs: [
           { date: getRecentDate(7), value: 96 },
@@ -2154,12 +2155,18 @@ export function useWishcraftStore() {
     return { ok: true }
   }
 
-  function addHabit(payload: { title: string; subtitle: string; icon: string; tier: 'core' | 'bonus' }) {
+  function addHabit(payload: { title: string; subtitle?: string; icon: string; tier: 'core' | 'bonus' }): boolean {
     const t = me.value
+    const cleanTitle = payload.title.trim()
+    if (!cleanTitle) return false
+    if (hasDuplicateHabitTitle(t.habits.map(h => h.title), cleanTitle)) {
+      showToast('這個微習慣已經在清單裡囉！')
+      return false
+    }
     const newHabit: MicroHabit = {
       id: `${t.id.toLowerCase()}-${Date.now()}`,
-      title: payload.title.trim(),
-      subtitle: payload.subtitle.trim() || '每日微習慣',
+      title: cleanTitle,
+      subtitle: (payload.subtitle || '').trim(),
       icon: payload.icon || '',
       tier: payload.tier,
       points: 10,
@@ -2183,6 +2190,7 @@ export function useWishcraftStore() {
           if (data?.id) newHabit.id = data.id
         })
     }
+    return true
   }
 
   function removeHabit(habitId: string) {

@@ -289,7 +289,6 @@
               >
                 {{ habit.title }}
               </div>
-              <div class="text-[11px] text-[var(--ink-secondary)] mt-0.5">{{ habit.subtitle }}</div>
             </div>
           </div>
 
