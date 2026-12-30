@@ -26,7 +26,7 @@
         @click="passportTab = 'recap'"
       >
         <Sparkles class="h-3.5 w-3.5" />
-        <span>{{ selectedRecap.year }} 年度總回顧</span>
+        <span>年度總回顧</span>
       </button>
     </div>
 
@@ -590,7 +590,17 @@ const isWaitingForPartner = computed(() => Boolean(authUser.value && !partnerUse
 const passportTab = ref<'seasons' | 'recap'>(props.initialTab)
 const showNextSeasonForm = ref(false)
 const isPosterModalOpen = ref(false)
-const selectedRecapYear = ref(props.initialRecapYear || availableRecapYears.value[0] || getLocalToday().slice(0, 4))
+
+const isMultiPreviewMode = computed(() => {
+  if (!import.meta.client) return false
+  return new URLSearchParams(window.location.search).get('recapPreview') === 'multi5'
+})
+
+const displayRecapYears = computed(() =>
+  isMultiPreviewMode.value ? ['2027', '2026'] : availableRecapYears.value
+)
+
+const selectedRecapYear = ref(props.initialRecapYear || displayRecapYears.value[0] || getLocalToday().slice(0, 4))
 
 watch(
   () => props.initialTab,
@@ -602,31 +612,16 @@ watch(
 watch(
   () => props.initialRecapYear,
   yr => {
-    if (yr && availableRecapYears.value.includes(yr)) {
+    if (yr && displayRecapYears.value.includes(yr)) {
       selectedRecapYear.value = yr
     }
   }
 )
 
-watch(availableRecapYears, years => {
-  if (years.length > 0 && !years.includes(selectedRecapYear.value)) {
-    selectedRecapYear.value = years[0]
-  }
-})
-
-const isMultiPreviewMode = computed(() => {
-  if (!import.meta.client) return false
-  return new URLSearchParams(window.location.search).get('recapPreview') === 'multi5'
-})
-
-const displayRecapYears = computed(() =>
-  isMultiPreviewMode.value ? ['2027', '2026'] : availableRecapYears.value
-)
-
 watch(
   displayRecapYears,
   years => {
-    if (years.length > 0 && !years.includes(selectedRecapYear.value)) {
+    if (years.length > 0 && (!selectedRecapYear.value || !years.includes(selectedRecapYear.value))) {
       selectedRecapYear.value = years[0]
     }
   },
