@@ -52,7 +52,7 @@
      - 統一全站字型（[nuxt.config.ts](./nuxt.config.ts) 與 [app/assets/css/main.css](./app/assets/css/main.css)）：移除偽粗體擠糊的 `Fredoka`，將全站英數統一為圓潤清晰的 `Nunito`（`500/600/700/800`＋`tabular-nums`＋`font-synthesis-weight: none`），中文銜接 `Zen Maru Gothic`；同步清除 `.map-pin-3d` 在圓形徽章造成頂緣月牙錯位縫的無模糊 `inset` 內光。
      - 微習慣預設單一真相與去重（[app/config/presets.ts](./app/config/presets.ts)、[tests/presets.test.mjs](./tests/presets.test.mjs)）：移除造成開局頁與設定頁分裂的 `shortTitle` 與多餘 `subtitle`，重寫 9 項單一動作、清晰有生活感的推薦微習慣；設定頁已加入項目顯示森綠鎖定態 `✓ 項目名` 防重複點擊，Store 層 `addHabit()` 補齊同名去重提示，打卡頁與引導頁同步改為俐落單行微習慣。
    - **下一階段分期規劃（2026-12-30 討論定案，依序分階段實作）**：
-     - **階段一 · 補齊 3D 小旅人外觀與雙影格步態**：補齊 `traveler-1`（毛帽登山客）缺少的第二張換腳步態圖（`traveler-1b.png`），並新增 2 隻同風格 3D 軟黏土男生小旅人（各含 `a/b` 雙影格走路圖，例：連帽衛衣慢跑客、牛仔外套背包客），讓男女與中性造型選項更平衡（集中維護於 [app/config/characters.ts](./app/config/characters.ts)）。
+     - **階段一 · 補齊 3D 小旅人外觀與雙影格步態（已完成，2026-12-30）**：已補齊 `traveler-1b.png`（毛帽登山客換腳步態圖），並新增 2 隻同風格 3D 軟黏土男生小旅人「連帽慢跑客（`traveler-5.png`／`5b.png`）」與「牛仔外套旅人（`traveler-6.png`／`6b.png`）」，6 隻全身小旅人皆具完整雙影格換腳走路與去背透明 PNG（[app/config/characters.ts](./app/config/characters.ts)、[tests/presets.test.mjs](./tests/presets.test.mjs)）。
      - **階段二 · 4 款同風格 3D 季節地圖 ＋「開季前可預覽、開季後鎖定」機制**：在現有「森林雪山秘境（`fresh`）」外新增 3 款同為 3D 軟黏土等角模型風的不同地貌地圖（建議：海島燈塔步道、秋日楓葉鐵道、星空沙漠營地；每張皆精準取樣 30+ 道路點、6 個專屬地景名稱／郵戳與站點特效）；將地圖歸屬由個人 `profiles.map_style` 升格為**雙人空間每季共同目的地**（開新冒險／開下一季時支援縮圖預覽挑選，開季後鎖定該季風景，直到開啟下一季才能更換，並記錄進 `season_history` 與同步補 SQL migration）。
      - **階段三 · 年度旅途紀念海報（Spotify Wrapped 風格一鍵匯出）**：以日曆年（`1/1～12/31`，不綁單一賽季結算日）彙整該年度所有紀錄（走過幾季與風景、解鎖站數、合力打卡天數、最常完成的微習慣 Top 1、互寄明信片／互動卡／小券實現統計、已圓夢慶功心願、自動頒發年度趣味稱號），於「旅程護照 → 年度總回顧」提供純前端 Canvas 生成 9:16 繪本風長圖並一鍵存進手機相簿。
    - **實體手機 PWA 推播與忘記密碼驗收**：請先至 Supabase SQL Editor 執行 `supabase/migrations/20261226_private_media_bucket.sql`、`supabase/migrations/20261226_daily_reminder_preference.sql` 與 `supabase/migrations/20261226_profile_map_character.sql`，部署至 Vercel 後雙機加入主畫面實測推播與照片載入並清理測試帳號即可正式啟用。
@@ -75,7 +75,7 @@
      - `CampSettingsView` 在 `index.vue` 必須保留 `v-if="activeSheet === 'settings'"`，確保開啟設定時表單與雲端同步。
      - 私有媒體 `storage://` 須先經 `createSignedUrlCache`（[app/utils/mediaPath.ts](./app/utils/mediaPath.ts)）完成批次簽署與快取命中後再一次性寫入畫面；`subscribeSpaceRealtime` 保留 250ms 防抖合併；`signOut()` 須一併重設 `bypassAuthForDemo`；`GameBottomSheet` 內捲動卡片勿疊加 `backdrop-filter`；圓形／膠囊徽章（`.map-pin-3d`）勿加無模糊的 `inset 0 1.5px 0` 頂緣內光以免出現月牙錯位縫。
    - **產品共識**：已移除「充電日」機制；頂部狀態條保持簡潔（以底部「今日打卡」按鈕內的迷你頭像辨識本人帳號）；地圖角色氣泡顯示實質進度而非重複 `%`；媒體採私有 bucket ＋ 1 小時 Signed URL（DB 僅存 `storage://`）；推播採「即時推播」與「每日 21:00 提醒」獨立雙開關（`vercel.json` 使用現代 `schedules` 語法）。
-   - **開發與驗證流程**：目前共有 **67 項單元測試**，每次修改請執行 `node --test tests/*.test.mjs` 與 `HOME=/tmp NUXT_TELEMETRY_DISABLED=1 npm run build` 驗證；日常修改先留本地，**等使用者確認沒問題再 `git push`**；遇到視覺或互動設計取捨先簡短討論再動手。
+   - **開發與驗證流程**：目前共有 **68 項單元測試**，每次修改請執行 `node --test tests/*.test.mjs` 與 `HOME=/tmp NUXT_TELEMETRY_DISABLED=1 npm run build` 驗證；日常修改先留本地，**等使用者確認沒問題再 `git push`**；遇到視覺或互動設計取捨先簡短討論再動手。
 
 7. **未來公開分享給多組朋友時的選配升級**
    - 如未來有大量註冊／忘記密碼寄信需求（超過 Supabase 內建免費每小時 2 封），可在 Supabase 串接 Resend 免費 SMTP（每月 3,000 封免費）。

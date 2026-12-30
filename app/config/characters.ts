@@ -19,7 +19,7 @@ export const MAP_CHARACTER_OPTIONS: MapCharacterConfig[] = [
     label: '毛帽登山客',
     hint: '針織毛帽・圍巾・登山包',
     spriteImage: '/images/traveler-1.png',
-    walkSpriteImage: null
+    walkSpriteImage: '/images/traveler-1b.png'
   },
   {
     id: 'traveler-beret',
@@ -41,6 +41,20 @@ export const MAP_CHARACTER_OPTIONS: MapCharacterConfig[] = [
     hint: '漁夫帽・圓眼鏡・工裝背心',
     spriteImage: '/images/traveler-4.png',
     walkSpriteImage: '/images/traveler-4b.png'
+  },
+  {
+    id: 'traveler-hoodie',
+    label: '連帽慢跑客',
+    hint: '霧藍連帽衣・斜背包・慢跑鞋',
+    spriteImage: '/images/traveler-5.png',
+    walkSpriteImage: '/images/traveler-5b.png'
+  },
+  {
+    id: 'traveler-denim',
+    label: '牛仔外套旅人',
+    hint: '丹寧外套・帆布包・焦糖長褲',
+    spriteImage: '/images/traveler-6.png',
+    walkSpriteImage: '/images/traveler-6b.png'
   },
   {
     id: 'avatar-token',

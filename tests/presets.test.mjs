@@ -1,10 +1,24 @@
 import assert from 'node:assert/strict'
+import { existsSync } from 'node:fs'
 import test from 'node:test'
+import { MAP_CHARACTER_OPTIONS } from '../app/config/characters.ts'
 import {
   DEFAULT_HABIT_PRESETS,
   hasDuplicateHabitTitle,
   normalizeHabitTitle
 } from '../app/config/presets.ts'
+
+test('MAP_CHARACTER_OPTIONS has 6 full-body dual-frame characters with existing PNG assets', () => {
+  const fullBody = MAP_CHARACTER_OPTIONS.filter(c => c.spriteImage !== null)
+  assert.equal(fullBody.length, 6)
+  for (const ch of fullBody) {
+    assert.ok(ch.walkSpriteImage, `${ch.id} should define a dual-frame walkSpriteImage`)
+    const spriteUrl = new URL(`../public${ch.spriteImage}`, import.meta.url)
+    const walkUrl = new URL(`../public${ch.walkSpriteImage}`, import.meta.url)
+    assert.equal(existsSync(spriteUrl), true, `Missing sprite asset: ${ch.spriteImage}`)
+    assert.equal(existsSync(walkUrl), true, `Missing walk sprite asset: ${ch.walkSpriteImage}`)
+  }
+})
 
 test('DEFAULT_HABIT_PRESETS uses a single clean title per habit with no duplicates', () => {
   assert.ok(DEFAULT_HABIT_PRESETS.length >= 8)
