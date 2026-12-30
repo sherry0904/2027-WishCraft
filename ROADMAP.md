@@ -51,6 +51,10 @@
      - 重構 [app/pages/index.vue](./app/pages/index.vue) 頂部 HUD 為「清晰白字標題列（今日日期＋冒險名稱＋極簡工具鈕）＋ 黃金三欄（左玩家暖奶油主卡｜中央大字暖金倒數牌含 D-day 錨點｜右玩家暖奶油主卡）」，徹底閃開雪山觀景台與第 5 站，並與深炭黑系統 Toast 通知做出明確材質區隔。
      - 統一全站字型（[nuxt.config.ts](./nuxt.config.ts) 與 [app/assets/css/main.css](./app/assets/css/main.css)）：移除偽粗體擠糊的 `Fredoka`，將全站英數統一為圓潤清晰的 `Nunito`（`500/600/700/800`＋`tabular-nums`＋`font-synthesis-weight: none`），中文銜接 `Zen Maru Gothic`；同步清除 `.map-pin-3d` 在圓形徽章造成頂緣月牙錯位縫的無模糊 `inset` 內光。
      - 微習慣預設單一真相與去重（[app/config/presets.ts](./app/config/presets.ts)、[tests/presets.test.mjs](./tests/presets.test.mjs)）：移除造成開局頁與設定頁分裂的 `shortTitle` 與多餘 `subtitle`，重寫 9 項單一動作、清晰有生活感的推薦微習慣；設定頁已加入項目顯示森綠鎖定態 `✓ 項目名` 防重複點擊，Store 層 `addHabit()` 補齊同名去重提示，打卡頁與引導頁同步改為俐落單行微習慣。
+   - **下一階段分期規劃（2026-12-30 討論定案，依序分階段實作）**：
+     - **階段一 · 補齊 3D 小旅人外觀與雙影格步態**：補齊 `traveler-1`（毛帽登山客）缺少的第二張換腳步態圖（`traveler-1b.png`），並新增 2 隻同風格 3D 軟黏土男生小旅人（各含 `a/b` 雙影格走路圖，例：連帽衛衣慢跑客、牛仔外套背包客），讓男女與中性造型選項更平衡（集中維護於 [app/config/characters.ts](./app/config/characters.ts)）。
+     - **階段二 · 4 款同風格 3D 季節地圖 ＋「開季前可預覽、開季後鎖定」機制**：在現有「森林雪山秘境（`fresh`）」外新增 3 款同為 3D 軟黏土等角模型風的不同地貌地圖（建議：海島燈塔步道、秋日楓葉鐵道、星空沙漠營地；每張皆精準取樣 30+ 道路點、6 個專屬地景名稱／郵戳與站點特效）；將地圖歸屬由個人 `profiles.map_style` 升格為**雙人空間每季共同目的地**（開新冒險／開下一季時支援縮圖預覽挑選，開季後鎖定該季風景，直到開啟下一季才能更換，並記錄進 `season_history` 與同步補 SQL migration）。
+     - **階段三 · 年度旅途紀念海報（Spotify Wrapped 風格一鍵匯出）**：以日曆年（`1/1～12/31`，不綁單一賽季結算日）彙整該年度所有紀錄（走過幾季與風景、解鎖站數、合力打卡天數、最常完成的微習慣 Top 1、互寄明信片／互動卡／小券實現統計、已圓夢慶功心願、自動頒發年度趣味稱號），於「旅程護照 → 年度總回顧」提供純前端 Canvas 生成 9:16 繪本風長圖並一鍵存進手機相簿。
    - **實體手機 PWA 推播與忘記密碼驗收**：請先至 Supabase SQL Editor 執行 `supabase/migrations/20261226_private_media_bucket.sql`、`supabase/migrations/20261226_daily_reminder_preference.sql` 與 `supabase/migrations/20261226_profile_map_character.sql`，部署至 Vercel 後雙機加入主畫面實測推播與照片載入並清理測試帳號即可正式啟用。
 
 6. **AI 接手必讀 · 核心開發原則與維護慣例（Handoff Notes）**
