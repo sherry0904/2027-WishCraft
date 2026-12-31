@@ -6,7 +6,8 @@ import {
   MAP_THEME_LIST,
   getMapTheme,
   getThemeStation,
-  interpolateThemePoint
+  interpolateThemePoint,
+  resolveSideBySideLateralShift
 } from '../app/config/mapThemes.ts'
 
 test('MAP_THEMES exposes 6 seasonal 3D themes with existing assets, 6 co-located landmarks, and generic effects', () => {
@@ -67,7 +68,25 @@ test('interpolateThemePoint clamps progress to [0, 100], respects safe top margi
   assert.equal(start.top, theme.waypoints[0].top)
   assert.ok(end.top >= 19, 'Summit avatar should stay below top season bar')
 
-  const leftSide = interpolateThemePoint(theme, 0, -7.5, 0.5)
-  const rightSide = interpolateThemePoint(theme, 0, 7.5, -0.5)
+  const leftSide = interpolateThemePoint(theme, 0, -7.5, 0)
+  const rightSide = interpolateThemePoint(theme, 0, 7.5, 0)
   assert.ok(rightSide.left - leftSide.left >= 14, 'Two players at 0% should stand cleanly side by side without overlapping')
+})
+
+test('resolveSideBySideLateralShift always places higher-progress player on the forward side of the trail', () => {
+  // On island (0% -> 10% heads RIGHT), 3% player must be on the RIGHT (+7.5) ahead of 0% player (-7.5)
+  const islandOffsets = resolveSideBySideLateralShift(MAP_THEMES.island, 'A', 3, 0, false)
+  assert.equal(islandOffsets.meLateral, 7.5)
+  assert.equal(islandOffsets.partnerLateral, -7.5)
+
+  // On fresh (0% -> 10% heads LEFT), 3% player must be on the LEFT (-7.5) ahead of 0% player (+7.5)
+  const freshOffsets = resolveSideBySideLateralShift(MAP_THEMES.fresh, 'A', 3, 0, false)
+  assert.equal(freshOffsets.meLateral, -7.5)
+  assert.equal(freshOffsets.partnerLateral, 7.5)
+
+  // Exact tie (0% vs 0%) keeps deterministic A-left / B-right across both devices
+  const tieA = resolveSideBySideLateralShift(MAP_THEMES.fresh, 'A', 0, 0, false)
+  const tieB = resolveSideBySideLateralShift(MAP_THEMES.fresh, 'B', 0, 0, false)
+  assert.equal(tieA.meLateral, -7.5)
+  assert.equal(tieB.meLateral, 7.5)
 })

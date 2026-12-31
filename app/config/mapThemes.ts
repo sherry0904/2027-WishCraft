@@ -735,3 +735,36 @@ export function isTrailHeadingLeft(theme: MapThemeConfig, progress: number, goin
   const dx = goingBackward ? p0.left - p1.left : p1.left - p0.left
   return dx < -0.35
 }
+
+/**
+ * 計算雙人同格／接近時的橫向並肩偏移量（絕不上下錯位導致領先者反而看起來落後）：
+ * - 兩人距離 >= 4%：各自穩踩道路正中央（0）
+ * - 兩人距離 < 4% 且分出前後（例 3% vs 0%）：領先者一律站在道路前進方向的那一側，落後者在另一側
+ * - 完全平手（例 0% vs 0%）：固定 A 左、B 右並肩站開（雙機看到的左右位置一致）
+ */
+export function resolveSideBySideLateralShift(
+  theme: MapThemeConfig,
+  meId: 'A' | 'B',
+  meProgress: number,
+  partnerProgress: number,
+  isWaitingForPartner = false
+): { meLateral: number; partnerLateral: number } {
+  if (isWaitingForPartner) return { meLateral: 0, partnerLateral: 0 }
+  const diff = meProgress - partnerProgress
+  if (Math.abs(diff) >= 4) return { meLateral: 0, partnerLateral: 0 }
+
+  const spread = 7.5
+  if (Math.abs(diff) < 0.05) {
+    return meId === 'A'
+      ? { meLateral: -spread, partnerLateral: spread }
+      : { meLateral: spread, partnerLateral: -spread }
+  }
+
+  const midProgress = (meProgress + partnerProgress) / 2
+  const headingLeft = isTrailHeadingLeft(theme, midProgress)
+  const leaderLateral = headingLeft ? -spread : spread
+  const trailerLateral = -leaderLateral
+  return diff > 0
+    ? { meLateral: leaderLateral, partnerLateral: trailerLateral }
+    : { meLateral: trailerLateral, partnerLateral: leaderLateral }
+}

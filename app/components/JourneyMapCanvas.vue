@@ -356,7 +356,13 @@ import { computed, ref, watch } from 'vue'
 import { useWishcraftStore } from '~/composables/useWishcraftStore'
 import { useSupabaseSync } from '~/composables/useSupabaseSync'
 import { getMapCharacter } from '~/config/characters'
-import { getMapTheme, interpolateThemePoint, isTrailHeadingLeft, type MapStationPinConfig } from '~/config/mapThemes'
+import {
+  getMapTheme,
+  interpolateThemePoint,
+  isTrailHeadingLeft,
+  resolveSideBySideLateralShift,
+  type MapStationPinConfig
+} from '~/config/mapThemes'
 import { formatMetricCompact } from '~/utils/formatMetric'
 import type { TravelerProfile } from '~/types/wishcraft'
 
@@ -605,23 +611,25 @@ const isTravelersClose = computed(
 )
 
 const isNearlyOverlapping = computed(
-  () => !isWaitingForPartner.value && Math.abs(displayMeProgress.value - displayPartnerProgress.value) < 5
+  () => !isWaitingForPartner.value && Math.abs(displayMeProgress.value - displayPartnerProgress.value) < 4
 )
 
-// 平常穩穩踩在道路正中央（0% 偏移），同格或都在起點時左右並肩站開（±7.5%）絕不互相擋住
-const meCoord = computed(() =>
-  interpolateOnTrail(
+const sideBySideOffsets = computed(() =>
+  resolveSideBySideLateralShift(
+    activeTheme.value,
+    me.value.id,
     displayMeProgress.value,
-    isNearlyOverlapping.value ? -7.5 : 0,
-    isNearlyOverlapping.value ? 0.5 : 0
+    displayPartnerProgress.value,
+    isWaitingForPartner.value
   )
 )
+
+// 平常穩踩道路正中央；同格或接近時依道路前進方向左右並肩站開，確保領先者永遠在前方側、絕不反超或遮擋
+const meCoord = computed(() =>
+  interpolateOnTrail(displayMeProgress.value, sideBySideOffsets.value.meLateral, 0)
+)
 const partnerCoord = computed(() =>
-  interpolateOnTrail(
-    displayPartnerProgress.value,
-    isNearlyOverlapping.value ? 7.5 : 0,
-    isNearlyOverlapping.value ? -0.5 : 0
-  )
+  interpolateOnTrail(displayPartnerProgress.value, sideBySideOffsets.value.partnerLateral, 0)
 )
 
 const meFacingLeft = computed(() => {
