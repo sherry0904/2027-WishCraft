@@ -91,8 +91,8 @@ export function useSupabaseSync() {
         setAuthUser(nextUser)
 
         if (nextUser && onSignedIn) {
-          // initAuth 已處理初始會話；同帳號背景換發 token 不重跑阻塞載入
-          if (!userChanged && (event === 'INITIAL_SESSION' || event === 'TOKEN_REFRESHED')) {
+          // initAuth 已處理初始會話；同帳號背景換發 token 或從背景切回重發的 SIGNED_IN 不重跑阻塞載入，避免表單／引導頁被卸載重設
+          if (!userChanged && (event === 'INITIAL_SESSION' || event === 'TOKEN_REFRESHED' || event === 'SIGNED_IN')) {
             return
           }
           const needsBlockingHydration = userChanged || !isCloudSynced.value

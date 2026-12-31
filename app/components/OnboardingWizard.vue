@@ -776,6 +776,90 @@ const form = reactive({
   selectedHabits: [] as { title: string; subtitle: string; tier: 'core' | 'bonus' }[]
 })
 
+// 行動裝置切換 App 若被系統回收重載，自動暫存草稿於 sessionStorage 避免填到一半跳回第 1 步
+const draftStorageKey = computed(() => `wishcraft:onboardingDraft:${authUser.value?.id || 'demo'}`)
+
+function restoreOnboardingDraft() {
+  if (typeof window === 'undefined') return
+  try {
+    const raw = window.sessionStorage.getItem(draftStorageKey.value)
+    if (!raw) return
+    const parsed = JSON.parse(raw)
+    if (parsed && typeof parsed === 'object') {
+      if (typeof parsed.step === 'number' && parsed.step >= 1 && parsed.step <= 4) {
+        step.value = parsed.step
+      }
+      if (typeof parsed.partnerCodeInput === 'string' && parsed.partnerCodeInput) {
+        partnerCodeInput.value = parsed.partnerCodeInput
+      }
+      if (parsed.form && typeof parsed.form === 'object') {
+        const f = parsed.form
+        if (typeof f.spaceName === 'string') form.spaceName = f.spaceName
+        if (typeof f.name === 'string') form.name = f.name
+        if (typeof f.avatarImage === 'string' && f.avatarImage) form.avatarImage = f.avatarImage
+        if (typeof f.mapCharacterId === 'string' && f.mapCharacterId) form.mapCharacterId = f.mapCharacterId
+        if (typeof f.color === 'string' && f.color) form.color = f.color
+        if (typeof f.goalTitle === 'string') form.goalTitle = f.goalTitle
+        if (f.goalType === 'numeric_up' || f.goalType === 'weight_loss' || f.goalType === 'milestone_only') {
+          form.goalType = f.goalType
+        }
+        if (typeof f.startValue === 'number' || f.startValue === null) form.startValue = f.startValue
+        if (typeof f.targetValue === 'number' || f.targetValue === null) form.targetValue = f.targetValue
+        if (typeof f.unit === 'string') form.unit = f.unit
+        if (Array.isArray(f.customMilestoneTitles) && f.customMilestoneTitles.length === 5) {
+          form.customMilestoneTitles = f.customMilestoneTitles.map((x: unknown) => String(x ?? ''))
+        }
+        if (typeof f.sharedWish === 'string') form.sharedWish = f.sharedWish
+        if (typeof f.mapTheme === 'string' && f.mapTheme) form.mapTheme = f.mapTheme
+        if (typeof f.seasonStartDate === 'string' && f.seasonStartDate) form.seasonStartDate = f.seasonStartDate
+        if (typeof f.seasonEndDate === 'string' && f.seasonEndDate) form.seasonEndDate = f.seasonEndDate
+        if (Array.isArray(f.selectedHabits)) form.selectedHabits = f.selectedHabits
+      }
+    }
+  } catch {
+    // ignore corrupted draft
+  }
+}
+
+function saveOnboardingDraft() {
+  if (typeof window === 'undefined') return
+  try {
+    const safeAvatar = form.avatarImage.startsWith('data:') ? '' : form.avatarImage
+    window.sessionStorage.setItem(
+      draftStorageKey.value,
+      JSON.stringify({
+        step: step.value,
+        partnerCodeInput: partnerCodeInput.value,
+        form: {
+          ...form,
+          avatarImage: safeAvatar
+        }
+      })
+    )
+  } catch {
+    // ignore quota / private mode errors
+  }
+}
+
+function clearOnboardingDraft() {
+  if (typeof window === 'undefined') return
+  try {
+    window.sessionStorage.removeItem(draftStorageKey.value)
+  } catch {
+    // ignore storage errors
+  }
+}
+
+restoreOnboardingDraft()
+
+watch(
+  [step, partnerCodeInput, () => ({ ...form, customMilestoneTitles: [...form.customMilestoneTitles], selectedHabits: [...form.selectedHabits] })],
+  () => {
+    saveOnboardingDraft()
+  },
+  { deep: true }
+)
+
 const goalPlaceholders = computed(() => {
   if (form.goalType === 'weight_loss') {
     return {
@@ -890,6 +974,7 @@ async function handleQuickJoin() {
 async function handleSignOutFromWizard() {
   if (isFinishing.value) return
   try {
+    clearOnboardingDraft()
     await signOut()
     showToast('已登出帳號')
   } catch {
@@ -1043,6 +1128,7 @@ async function finish() {
       finishError.value = result.error || '儲存失敗，請稍後再試。'
       return
     }
+    clearOnboardingDraft()
     if (isCreator) emit('spaceCreated')
   } catch {
     finishError.value = '儲存失敗，請稍後再試。'
