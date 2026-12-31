@@ -118,9 +118,10 @@
           @click="activeSheet = 'season'"
           title="查看本季時間軸與旅程護照"
         >
-          <div v-if="seasonCountdownCard.number !== null" class="flex items-baseline justify-center leading-none">
-            <span class="font-display text-[17px] font-extrabold tracking-tight">{{ seasonCountdownCard.number }}</span>
-            <span class="text-[10px] font-bold ml-0.5">天</span>
+          <div v-if="seasonCountdownCard.number !== null" class="flex items-baseline justify-center leading-none whitespace-nowrap">
+            <span v-if="seasonCountdownCard.prefix" class="text-[9.5px] font-bold mr-0.5 opacity-90">{{ seasonCountdownCard.prefix }}</span>
+            <span class="font-display text-[16px] font-extrabold tracking-tight">{{ seasonCountdownCard.number }}</span>
+            <span class="text-[9.5px] font-bold ml-0.5">天</span>
           </div>
           <div v-else class="font-display text-[11px] font-bold leading-none whitespace-nowrap">
             {{ seasonCountdownCard.title }}
@@ -269,8 +270,8 @@
       :title="`${me.name} 的今日小腳步`"
       :subtitle="
         me.goalType === 'milestone_only'
-          ? `${todayShortLabel} · ${me.goalTitle}`
-          : `${todayShortLabel} · ${me.goalTitle}（${formatMetricNumber(me.currentValue)} → ${formatMetricNumber(me.targetValue)} ${me.unit}）`
+          ? `${todayTitleLabel} · ${me.goalTitle}`
+          : `${todayTitleLabel} · ${me.goalTitle}（${formatMetricNumber(me.currentValue)} → ${formatMetricNumber(me.targetValue)} ${me.unit}）`
       "
       @close="activeSheet = null"
     >
@@ -556,27 +557,29 @@ function formatShortMonthDay(isoDate?: string): string {
   return `${m}/${d}`
 }
 
-const seasonCountdownCard = computed<{ number: number | null; title: string; sublabel: string }>(() => {
+const seasonCountdownCard = computed<{ prefix: string; number: number | null; title: string; sublabel: string }>(() => {
   if (seasonDaysUntilStart.value > 0) {
     const startMd = formatShortMonthDay(space.value.seasonStartDate)
     return {
+      prefix: '距啟程',
       number: seasonDaysUntilStart.value,
       title: '',
-      sublabel: startMd ? `${startMd} 啟程` : '即將啟程'
+      sublabel: startMd ? `${startMd} 出發` : '即將出發'
     }
   }
   if (seasonDaysRemaining.value > 0) {
     const endMd = formatShortMonthDay(space.value.seasonEndDate)
     return {
+      prefix: '倒數',
       number: seasonDaysRemaining.value,
       title: '',
       sublabel: endMd ? `至 ${endMd}` : '倒數中'
     }
   }
   if (isSeasonExpired.value) {
-    return { number: null, title: '可結算', sublabel: '點擊回顧' }
+    return { prefix: '', number: null, title: '可結算', sublabel: '點擊回顧' }
   }
-  return { number: null, title: '最後一天', sublabel: '今日截止' }
+  return { prefix: '', number: null, title: '最後一天', sublabel: '今日截止' }
 })
 
 async function copyInviteCode() {
