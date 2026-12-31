@@ -59,11 +59,15 @@ test('space map_theme SQL migration adds idempotent spaces.map_theme column', ()
   assert.match(sql, /add column if not exists map_theme text not null default 'fresh'/i)
 })
 
-test('interpolateThemePoint clamps progress to [0, 100] and respects safe top margin at summit', () => {
+test('interpolateThemePoint clamps progress to [0, 100], respects safe top margin, and applies side-by-side offsets', () => {
   const theme = MAP_THEMES.fresh
   const start = interpolateThemePoint(theme, -10)
   const end = interpolateThemePoint(theme, 120)
   assert.equal(start.left, theme.waypoints[0].left)
   assert.equal(start.top, theme.waypoints[0].top)
   assert.ok(end.top >= 19, 'Summit avatar should stay below top season bar')
+
+  const leftSide = interpolateThemePoint(theme, 0, -7.5, 0.5)
+  const rightSide = interpolateThemePoint(theme, 0, 7.5, -0.5)
+  assert.ok(rightSide.left - leftSide.left >= 14, 'Two players at 0% should stand cleanly side by side without overlapping')
 })

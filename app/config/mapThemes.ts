@@ -304,7 +304,8 @@ export const MAP_THEMES: Record<string, MapThemeConfig> = {
       { left: 21, top: 39, color: 'rgba(255, 180, 140, 0.3)', radius: 22 }
     ],
     waypoints: [
-      { left: 34, top: 83 },
+      { left: 36, top: 87 },
+      { left: 35, top: 83 },
       { left: 41, top: 81 },
       { left: 50, top: 79 },
       { left: 57, top: 77 },
@@ -320,11 +321,11 @@ export const MAP_THEMES: Record<string, MapThemeConfig> = {
       { left: 55, top: 54 },
       { left: 59, top: 51 },
       { left: 63, top: 49 },
-      { left: 57, top: 46 },
-      { left: 50, top: 44 },
-      { left: 43, top: 42 },
-      { left: 36, top: 41 },
-      { left: 34, top: 38.5 },
+      { left: 57, top: 47.5 },
+      { left: 50, top: 46 },
+      { left: 43, top: 44.5 },
+      { left: 37, top: 43 },
+      { left: 34, top: 39.5 },
       { left: 35, top: 36 },
       { left: 39, top: 34 },
       { left: 43, top: 31 },
@@ -700,8 +701,14 @@ export function getThemeStation(themeId: string | undefined, stationIndex: numbe
 
 /**
  * 沿主題道路點陣列做等距線性插值（輸入 0~100%，輸出精準道路中心百分比座標）
+ * 支援兩人同格並肩時的橫向／縱向偏移（並保護不超出左右安全邊距）
  */
-export function interpolateThemePoint(theme: MapThemeConfig, progress: number): MapCoordinate {
+export function interpolateThemePoint(
+  theme: MapThemeConfig,
+  progress: number,
+  lateralShift = 0,
+  verticalShift = 0
+): MapCoordinate {
   const pts = theme.waypoints
   if (!pts.length) return { left: 50, top: 50 }
   const clamped = Math.max(0, Math.min(100, progress))
@@ -711,9 +718,11 @@ export function interpolateThemePoint(theme: MapThemeConfig, progress: number): 
   const ratio = exactIndex - low
   const p1 = pts[low]
   const p2 = pts[high]
+  const rawLeft = p1.left + (p2.left - p1.left) * ratio + lateralShift
+  const rawTop = p1.top + (p2.top - p1.top) * ratio + verticalShift
   return {
-    left: p1.left + (p2.left - p1.left) * ratio,
-    top: p1.top + (p2.top - p1.top) * ratio
+    left: Math.max(10, Math.min(90, rawLeft)),
+    top: Math.max(16, Math.min(92, rawTop))
   }
 }
 

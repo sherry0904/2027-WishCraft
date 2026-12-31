@@ -605,22 +605,22 @@ const isTravelersClose = computed(
 )
 
 const isNearlyOverlapping = computed(
-  () => !isWaitingForPartner.value && Math.abs(displayMeProgress.value - displayPartnerProgress.value) < 4
+  () => !isWaitingForPartner.value && Math.abs(displayMeProgress.value - displayPartnerProgress.value) < 5
 )
 
-// 平常穩穩踩在米黃色小徑正中央（0% 偏移），僅幾乎同格時左右並肩站開（±5%）
+// 平常穩穩踩在道路正中央（0% 偏移），同格或都在起點時左右並肩站開（±7.5%）絕不互相擋住
 const meCoord = computed(() =>
   interpolateOnTrail(
     displayMeProgress.value,
-    isNearlyOverlapping.value ? -5 : 0,
-    0
+    isNearlyOverlapping.value ? -7.5 : 0,
+    isNearlyOverlapping.value ? 0.5 : 0
   )
 )
 const partnerCoord = computed(() =>
   interpolateOnTrail(
     displayPartnerProgress.value,
-    isNearlyOverlapping.value ? 5 : 0,
-    0
+    isNearlyOverlapping.value ? 7.5 : 0,
+    isNearlyOverlapping.value ? -0.5 : 0
   )
 )
 
