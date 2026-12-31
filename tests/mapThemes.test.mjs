@@ -9,10 +9,14 @@ import {
   interpolateThemePoint
 } from '../app/config/mapThemes.ts'
 
-test('MAP_THEMES exposes 3 distinct seasonal 3D themes with existing assets, 6 co-located landmarks, and generic effects', () => {
-  assert.equal(MAP_THEME_LIST.length, 3)
-  for (const id of ['fresh', 'autumn', 'desert']) {
+test('MAP_THEMES exposes 6 seasonal 3D themes with existing assets, 6 co-located landmarks, and generic effects', () => {
+  assert.equal(MAP_THEME_LIST.length, 6)
+  for (const id of ['fresh', 'island', 'sakura', 'starlight', 'autumn', 'desert']) {
     assert.ok(MAP_THEMES[id], `Missing expected seasonal theme: ${id}`)
+  }
+  // Verify the 3 newly redrawn themes have completely independent road geometries from fresh
+  for (const id of ['island', 'sakura', 'starlight']) {
+    assert.notDeepEqual(MAP_THEMES[id].waypoints, MAP_THEMES.fresh.waypoints, `${id} should use its own independent waypoints`)
   }
   for (const theme of MAP_THEME_LIST) {
     assert.ok(theme.badge && theme.name && theme.description)
@@ -32,13 +36,18 @@ test('MAP_THEMES exposes 3 distinct seasonal 3D themes with existing assets, 6 c
 
 test('getMapTheme and getThemeStation resolve active seasonal themes with safe fallbacks', () => {
   assert.equal(getMapTheme('fresh').id, 'fresh')
+  assert.equal(getMapTheme('island').id, 'island')
+  assert.equal(getMapTheme('sakura').id, 'sakura')
+  assert.equal(getMapTheme('starlight').id, 'starlight')
   assert.equal(getMapTheme('autumn').id, 'autumn')
   assert.equal(getMapTheme('desert').id, 'desert')
-  assert.equal(getMapTheme('island').id, 'fresh')
   assert.equal(getMapTheme('storybook').id, 'fresh')
   assert.equal(getMapTheme('classic').id, 'fresh')
   assert.equal(getMapTheme('future-unknown').id, 'fresh')
   assert.equal(getThemeStation('fresh', 0).name, '啟程營地')
+  assert.equal(getThemeStation('island', 5).name, '海角紅白燈塔')
+  assert.equal(getThemeStation('sakura', 5).name, '春櫻三重木塔')
+  assert.equal(getThemeStation('starlight', 5).name, '極光新月觀星亭')
   assert.equal(getThemeStation('autumn', 5).name, '秋山展望塔')
   assert.equal(getThemeStation('desert', 5).name, '暮光天文台')
   assert.equal(getThemeStation('fresh', 99).name, '啟程營地')
