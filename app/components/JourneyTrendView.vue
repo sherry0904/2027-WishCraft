@@ -262,7 +262,7 @@
               font-size="9"
               fill="var(--ink-muted)"
             >
-              {{ pt.date.slice(5) }}
+              {{ pt.date.replaceAll('-', '/') }}
             </text>
           </g>
         </svg>

@@ -107,7 +107,7 @@
         <!-- 中央共同倒數計時器（視覺軸心：大字天數＋下方 D-day 錨點，點擊開啟旅程護照） -->
         <button
           type="button"
-          class="pointer-events-auto flex shrink-0 min-w-[74px] flex-col items-center justify-center rounded-2xl border border-b-2 px-2.5 py-1 text-center shadow-[0_8px_18px_-8px_rgba(32,24,16,0.34)] cursor-pointer transition-transform active:scale-[0.96]"
+          class="pointer-events-auto flex shrink-0 min-w-[74px] flex-col items-center justify-center rounded-2xl border border-b-2 px-2 py-1 text-center shadow-[0_8px_18px_-8px_rgba(32,24,16,0.34)] cursor-pointer transition-transform active:scale-[0.96]"
           :class="
             seasonDaysUntilStart > 0
               ? 'bg-gradient-to-b from-[#c7e6f9] to-[#89c7eb] border-[#5299c4] text-[#112333]'
@@ -126,7 +126,7 @@
           <div v-else class="font-display text-[11px] font-bold leading-none whitespace-nowrap">
             {{ seasonCountdownCard.title }}
           </div>
-          <div class="font-display text-[9.5px] font-bold leading-none mt-1 opacity-85 whitespace-nowrap">
+          <div class="font-display text-[9px] font-bold leading-none mt-1 opacity-85 whitespace-nowrap">
             {{ seasonCountdownCard.sublabel }}
           </div>
         </button>
@@ -548,32 +548,32 @@ const todayTitleLabel = computed(() => {
   const [y, m, d] = (currentLocalDate.value || '').split('-').map(Number)
   if (!y || !m || !d) return ''
   const weekday = WEEKDAYS_ZH[new Date(y, m - 1, d).getDay()] || ''
-  return `${m}/${d} ${weekday}`
+  return `${y}/${m}/${d} ${weekday}`
 })
 
-function formatShortMonthDay(isoDate?: string): string {
-  const [, m, d] = (isoDate || '').split('-').map(Number)
-  if (!m || !d) return ''
-  return `${m}/${d}`
+function formatFullDateLabel(isoDate?: string): string {
+  const [y, m, d] = (isoDate || '').split('-').map(Number)
+  if (!y || !m || !d) return ''
+  return `${y}/${m}/${d}`
 }
 
 const seasonCountdownCard = computed<{ prefix: string; number: number | null; title: string; sublabel: string }>(() => {
   if (seasonDaysUntilStart.value > 0) {
-    const startMd = formatShortMonthDay(space.value.seasonStartDate)
+    const startDate = formatFullDateLabel(space.value.seasonStartDate)
     return {
       prefix: '距啟程',
       number: seasonDaysUntilStart.value,
       title: '',
-      sublabel: startMd ? `${startMd} 出發` : '即將出發'
+      sublabel: startDate ? `${startDate} 出發` : '即將出發'
     }
   }
   if (seasonDaysRemaining.value > 0) {
-    const endMd = formatShortMonthDay(space.value.seasonEndDate)
+    const endDate = formatFullDateLabel(space.value.seasonEndDate)
     return {
       prefix: '倒數',
       number: seasonDaysRemaining.value,
       title: '',
-      sublabel: endMd ? `至 ${endMd}` : '倒數中'
+      sublabel: endDate ? `至 ${endDate}` : '倒數中'
     }
   }
   if (isSeasonExpired.value) {
