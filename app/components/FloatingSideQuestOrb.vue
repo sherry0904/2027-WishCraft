@@ -205,12 +205,22 @@
                   </button>
                 </div>
 
-                <img
+                <button
                   v-if="draftPhoto"
-                  :src="draftPhoto"
-                  alt="預覽照片"
-                  class="w-full max-h-48 rounded-xl object-cover border border-[var(--border-warm)]"
-                />
+                  type="button"
+                  class="group relative block w-full overflow-hidden rounded-xl border border-[var(--border-warm)] cursor-zoom-in"
+                  @click="openPhotoLightbox(draftPhoto, '預覽照片')"
+                >
+                  <img
+                    :src="draftPhoto"
+                    alt="預覽照片"
+                    class="w-full max-h-48 object-cover transition-transform duration-200 group-hover:scale-[1.02]"
+                  />
+                  <span class="pointer-events-none absolute right-2 bottom-2 inline-flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5 text-[10px] font-bold text-white">
+                    <Maximize2 class="h-3 w-3" />
+                    <span>看全圖</span>
+                  </span>
+                </button>
 
                 <button
                   type="button"
@@ -227,23 +237,43 @@
               <div class="rounded-xl bg-[var(--bg-paper)] p-3 border border-[var(--border-warm)] space-y-2">
                 <div class="text-xs font-bold" :style="{ color: me.color }">{{ me.name }}（我）已完成</div>
                 <p class="text-xs text-[var(--ink-primary)]">{{ myChallengeSubmission.note }}</p>
-                <img
+                <button
                   v-if="myChallengeSubmission.photoDataUrl"
-                  :src="myChallengeSubmission.photoDataUrl"
-                  alt="挑戰照片"
-                  class="w-full max-h-48 rounded-xl object-cover"
-                />
+                  type="button"
+                  class="group relative block w-full overflow-hidden rounded-xl cursor-zoom-in"
+                  @click="openPhotoLightbox(myChallengeSubmission.photoDataUrl, `${me.name}：${myChallengeSubmission.note}`)"
+                >
+                  <img
+                    :src="myChallengeSubmission.photoDataUrl"
+                    alt="挑戰照片"
+                    class="w-full max-h-48 object-cover transition-transform duration-200 group-hover:scale-[1.02]"
+                  />
+                  <span class="pointer-events-none absolute right-2 bottom-2 inline-flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5 text-[10px] font-bold text-white">
+                    <Maximize2 class="h-3 w-3" />
+                    <span>看全圖</span>
+                  </span>
+                </button>
               </div>
 
               <div v-if="partnerChallengeSubmission" class="rounded-xl bg-[var(--bg-paper)] p-3 border border-[var(--sage)]/40 space-y-2">
                 <div class="text-xs font-bold" :style="{ color: partner.color }">{{ partner.name }} 已完成</div>
                 <p class="text-xs text-[var(--ink-primary)]">{{ partnerChallengeSubmission.note }}</p>
-                <img
+                <button
                   v-if="partnerChallengeSubmission.photoDataUrl"
-                  :src="partnerChallengeSubmission.photoDataUrl"
-                  alt="夥伴挑戰照片"
-                  class="w-full max-h-48 rounded-xl object-cover"
-                />
+                  type="button"
+                  class="group relative block w-full overflow-hidden rounded-xl cursor-zoom-in"
+                  @click="openPhotoLightbox(partnerChallengeSubmission.photoDataUrl, `${partner.name}：${partnerChallengeSubmission.note}`)"
+                >
+                  <img
+                    :src="partnerChallengeSubmission.photoDataUrl"
+                    alt="夥伴挑戰照片"
+                    class="w-full max-h-48 object-cover transition-transform duration-200 group-hover:scale-[1.02]"
+                  />
+                  <span class="pointer-events-none absolute right-2 bottom-2 inline-flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5 text-[10px] font-bold text-white">
+                    <Maximize2 class="h-3 w-3" />
+                    <span>看全圖</span>
+                  </span>
+                </button>
               </div>
 
               <div v-else class="rounded-xl border border-dashed border-[var(--border-strong)] p-3 text-center text-xs text-[var(--ink-secondary)]">
@@ -263,12 +293,20 @@
         </div>
       </div>
     </Teleport>
+
+    <PhotoLightboxModal
+      :src="lightboxPhoto?.src || null"
+      :caption="lightboxPhoto?.caption"
+      alt="支線挑戰照片"
+      @close="lightboxPhoto = null"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
-import { Camera, ChevronRight, Flame, Lock, MessageCircle, X, Zap } from 'lucide-vue-next'
+import { Camera, ChevronRight, Flame, Lock, Maximize2, MessageCircle, X, Zap } from 'lucide-vue-next'
+import PhotoLightboxModal from '~/components/PhotoLightboxModal.vue'
 import { useWishcraftStore } from '~/composables/useWishcraftStore'
 import { compressImageToWebP } from '~/utils/imageCompress'
 
@@ -294,6 +332,11 @@ const draftAnswer = ref('')
 const draftChallengeNote = ref('')
 const draftPhoto = ref('')
 const isCompressing = ref(false)
+const lightboxPhoto = ref<{ src: string; caption?: string } | null>(null)
+
+function openPhotoLightbox(src: string, caption?: string) {
+  lightboxPhoto.value = { src, caption }
+}
 
 const pos = reactive({ x: 320, y: 520 })
 let dragging = false

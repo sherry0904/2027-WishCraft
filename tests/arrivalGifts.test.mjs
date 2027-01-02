@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { buildArrivalGifts, selectArrivalGiftBatch } from '../app/utils/arrivalGifts.ts'
+import {
+  buildArrivalGifts,
+  isPersistentArrivalGiftKey,
+  selectArrivalGiftBatch
+} from '../app/utils/arrivalGifts.ts'
 
 test('buildArrivalGifts detects unread postcards, coupons, cards, side quests, and wishes with accurate targets', () => {
   const gifts = buildArrivalGifts({
@@ -50,4 +54,74 @@ test('selectArrivalGiftBatch caps sequential relay at 3 and reports overflow cou
   assert.deepEqual(batch.visible.map(g => g.key), ['k2', 'k3', 'k4'])
   assert.equal(batch.overflowCount, 1)
   assert.deepEqual(batch.allKeys, ['k2', 'k3', 'k4', 'k5'])
+})
+
+test('buildArrivalGifts emits unlocked side-quest notifications only when partner completed them today', () => {
+  const gifts = buildArrivalGifts({
+    activePlayerId: 'A',
+    partnerName: '小至',
+    today: '2027-01-02',
+    regularPostcards: [],
+    interactionCards: [],
+    pendingQuestions: [],
+    pendingChallenges: [],
+    completedQuestions: [
+      {
+        id: 'q-today',
+        date: '2027-01-02',
+        prompt: '今天最想吃什麼？',
+        answers: { A: '火鍋', B: '壽司' },
+        answeredAt: { A: '2027-01-02', B: '2027-01-02' }
+      },
+      {
+        id: 'q-past-unlocked-today',
+        date: '2027-01-01',
+        prompt: '跨日接力問答',
+        answers: { A: '好', B: '太棒了' },
+        answeredAt: { A: '2027-01-01', B: '2027-01-02' }
+      },
+      {
+        id: 'q-old',
+        date: '2026-12-30',
+        prompt: '前幾天已完成的問答',
+        answers: { A: '舊A', B: '舊B' },
+        answeredAt: { A: '2026-12-30', B: '2026-12-30' }
+      }
+    ],
+    completedChallenges: [
+      {
+        id: 'ch-today',
+        date: '2027-01-02',
+        prompt: '拍一張今天的晚餐',
+        submissions: {
+          A: { note: '煮了沙拉', doneAt: '2027-01-02' },
+          B: { note: '吃拉麵', doneAt: '2027-01-02' }
+        }
+      },
+      {
+        id: 'ch-old',
+        date: '2026-12-29',
+        prompt: '舊挑戰',
+        submissions: {
+          A: { note: 'done', doneAt: '2026-12-29' },
+          B: { note: 'done', doneAt: '2026-12-29' }
+        }
+      }
+    ],
+    wishPool: []
+  })
+
+  assert.deepEqual(
+    gifts.map(g => g.key),
+    ['question-unlocked:q-today', 'question-unlocked:q-past-unlocked-today', 'challenge-unlocked:ch-today']
+  )
+  assert.equal(gifts[0].target, 'orb')
+  assert.equal(gifts[0].orbTab, 'question')
+  assert.equal(gifts[1].target, 'album')
+  assert.equal(gifts[1].albumTab, 'campfire')
+  assert.equal(gifts[2].target, 'orb')
+  assert.equal(gifts[2].orbTab, 'challenge')
+  assert.equal(isPersistentArrivalGiftKey('question-unlocked:q-today'), true)
+  assert.equal(isPersistentArrivalGiftKey('challenge-unlocked:ch-today'), true)
+  assert.equal(isPersistentArrivalGiftKey('question:q1'), false)
 })

@@ -408,11 +408,21 @@
               </button>
             </div>
             <div v-if="pendingPhotoMap[c.id]" class="relative inline-block">
-              <img
-                :src="pendingPhotoMap[c.id]"
-                alt="挑戰照片預覽"
-                class="max-h-40 rounded-xl object-cover border border-[var(--border-warm)]"
-              />
+              <button
+                type="button"
+                class="group relative block overflow-hidden rounded-xl border border-[var(--border-warm)] cursor-zoom-in"
+                @click="openPhotoLightbox(pendingPhotoMap[c.id], '挑戰照片預覽')"
+              >
+                <img
+                  :src="pendingPhotoMap[c.id]"
+                  alt="挑戰照片預覽"
+                  class="max-h-40 object-cover transition-transform duration-200 group-hover:scale-[1.02]"
+                />
+                <span class="pointer-events-none absolute left-1.5 bottom-1.5 inline-flex items-center gap-0.5 rounded-full bg-black/60 px-1.5 py-0.5 text-[9.5px] font-bold text-white">
+                  <Maximize2 class="h-2.5 w-2.5" />
+                  <span>全圖</span>
+                </span>
+              </button>
               <button
                 type="button"
                 class="absolute top-1.5 right-1.5 rounded-full bg-black/65 px-2 py-0.5 text-[10px] font-bold text-white cursor-pointer"
@@ -423,8 +433,25 @@
             </div>
           </div>
 
-          <div v-else class="text-xs text-[var(--ink-secondary)]">
-            你已完成：「{{ c.submissions[activePlayerId]?.note }}」，等待 {{ partner.name }} 接力完成。
+          <div v-else class="space-y-2 text-xs text-[var(--ink-secondary)]">
+            <p>你已完成：「{{ c.submissions[activePlayerId]?.note }}」，等待 {{ partner.name }} 接力完成。</p>
+            <button
+              v-if="c.submissions[activePlayerId]?.photoDataUrl"
+              type="button"
+              class="group relative block overflow-hidden rounded-xl border border-[var(--border-warm)] cursor-zoom-in"
+              @click="openPhotoLightbox(c.submissions[activePlayerId]!.photoDataUrl!, `${travelers[activePlayerId].name}：${c.submissions[activePlayerId]?.note || ''}`)"
+            >
+              <img
+                :src="c.submissions[activePlayerId]?.photoDataUrl"
+                alt="我的挑戰照片"
+                loading="lazy"
+                class="max-h-36 object-cover transition-transform duration-200 group-hover:scale-[1.02]"
+              />
+              <span class="pointer-events-none absolute right-1.5 bottom-1.5 inline-flex items-center gap-0.5 rounded-full bg-black/60 px-1.5 py-0.5 text-[9.5px] font-bold text-white">
+                <Maximize2 class="h-2.5 w-2.5" />
+                <span>看全圖</span>
+              </span>
+            </button>
           </div>
         </div>
       </section>
@@ -507,13 +534,23 @@
                   <span class="text-[11px] font-bold" :style="{ color: travelers[pid].color }">{{ travelers[pid].name }}</span>
                   <span v-if="entry.challenge.submissions[pid]?.doneAt" class="text-[9.5px] text-[var(--ink-muted)]">完成 {{ entry.challenge.submissions[pid]?.doneAt }}</span>
                 </div>
-                <img
+                <button
                   v-if="entry.challenge.submissions[pid]?.photoDataUrl"
-                  :src="entry.challenge.submissions[pid]?.photoDataUrl"
-                  alt="挑戰紀念照"
-                  loading="lazy"
-                  class="w-full h-28 rounded-lg object-cover"
-                />
+                  type="button"
+                  class="group relative block w-full overflow-hidden rounded-lg cursor-zoom-in"
+                  @click="openPhotoLightbox(entry.challenge.submissions[pid]!.photoDataUrl!, `${travelers[pid].name}：${entry.challenge.submissions[pid]?.note || ''}`)"
+                >
+                  <img
+                    :src="entry.challenge.submissions[pid]?.photoDataUrl"
+                    alt="挑戰紀念照"
+                    loading="lazy"
+                    class="w-full h-28 object-cover transition-transform duration-200 group-hover:scale-[1.03]"
+                  />
+                  <span class="pointer-events-none absolute right-1.5 bottom-1.5 inline-flex items-center gap-0.5 rounded-full bg-black/60 px-1.5 py-0.5 text-[9.5px] font-bold text-white">
+                    <Maximize2 class="h-2.5 w-2.5" />
+                    <span>全圖</span>
+                  </span>
+                </button>
                 <p class="text-[11px] text-[var(--ink-primary)]">{{ entry.challenge.submissions[pid]?.note }}</p>
               </div>
             </div>
@@ -622,12 +659,22 @@
                 {{ card.type === 'truth' ? '送出真心話回覆' : '完成大冒險' }}
               </button>
             </div>
-            <img
+            <button
               v-if="pendingPhotoMap[card.id]"
-              :src="pendingPhotoMap[card.id]"
-              alt="互動卡回覆預覽"
-              class="max-h-40 rounded-xl object-cover border border-[var(--border-warm)]"
-            />
+              type="button"
+              class="group relative block overflow-hidden rounded-xl border border-[var(--border-warm)] cursor-zoom-in"
+              @click="openPhotoLightbox(pendingPhotoMap[card.id], '互動卡回覆預覽')"
+            >
+              <img
+                :src="pendingPhotoMap[card.id]"
+                alt="互動卡回覆預覽"
+                class="max-h-40 object-cover transition-transform duration-200 group-hover:scale-[1.02]"
+              />
+              <span class="pointer-events-none absolute right-1.5 bottom-1.5 inline-flex items-center gap-0.5 rounded-full bg-black/60 px-1.5 py-0.5 text-[9.5px] font-bold text-white">
+                <Maximize2 class="h-2.5 w-2.5" />
+                <span>看全圖</span>
+              </span>
+            </button>
           </div>
 
           <!-- 尚未回覆：我是出題者 → 等待對方 -->
@@ -659,13 +706,23 @@
               </span>
             </div>
             <p class="text-xs leading-relaxed text-[var(--ink-primary)] whitespace-pre-wrap">{{ card.replyText }}</p>
-            <img
+            <button
               v-if="card.replyPhotoUrl"
-              :src="card.replyPhotoUrl"
-              alt="互動卡照片紀錄"
-              loading="lazy"
-              class="max-h-52 rounded-xl object-cover border border-[var(--border-warm)]"
-            />
+              type="button"
+              class="group relative block overflow-hidden rounded-xl border border-[var(--border-warm)] cursor-zoom-in"
+              @click="openPhotoLightbox(card.replyPhotoUrl, `${travelers[card.toId].name}：${card.replyText || ''}`)"
+            >
+              <img
+                :src="card.replyPhotoUrl"
+                alt="互動卡照片紀錄"
+                loading="lazy"
+                class="max-h-52 object-cover transition-transform duration-200 group-hover:scale-[1.02]"
+              />
+              <span class="pointer-events-none absolute right-2 bottom-2 inline-flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5 text-[10px] font-bold text-white">
+                <Maximize2 class="h-3 w-3" />
+                <span>看全圖</span>
+              </span>
+            </button>
             <div class="font-display text-[10px] text-[var(--ink-muted)] pt-1 border-t border-[var(--border-warm)]/60">
               出題 {{ card.createdAt }} · 回覆 {{ card.repliedAt || card.createdAt }}
             </div>
@@ -948,12 +1005,20 @@
         </div>
       </section>
     </template>
+
+    <PhotoLightboxModal
+      :src="lightboxPhoto?.src || null"
+      :caption="lightboxPhoto?.caption"
+      alt="紀念冊照片"
+      @close="lightboxPhoto = null"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
-import { Bell, Camera, Check, CheckCircle2, ChevronDown, Clock, Flame, Heart, Mail, PenLine, Sparkles, Ticket } from 'lucide-vue-next'
+import { Bell, Camera, Check, CheckCircle2, ChevronDown, Clock, Flame, Heart, Mail, Maximize2, PenLine, Sparkles, Ticket } from 'lucide-vue-next'
+import PhotoLightboxModal from '~/components/PhotoLightboxModal.vue'
 import { useWishcraftStore } from '~/composables/useWishcraftStore'
 import { getThemeStation } from '~/config/mapThemes'
 import {
@@ -1136,6 +1201,11 @@ const visibleInteractionCards = computed(() =>
 
 const pendingReplyMap = reactive<Record<string, string>>({})
 const pendingPhotoMap = reactive<Record<string, string>>({})
+const lightboxPhoto = ref<{ src: string; caption?: string } | null>(null)
+
+function openPhotoLightbox(src: string, caption?: string) {
+  lightboxPhoto.value = { src, caption }
+}
 
 const filteredPostcards = computed(() => {
   let list = regularPostcards.value

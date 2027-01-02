@@ -87,6 +87,9 @@ import { useSupabaseSync } from '~/composables/useSupabaseSync'
 import { useWishcraftStore } from '~/composables/useWishcraftStore'
 import {
   buildArrivalGifts,
+  getArrivalPersistentSeenStorageKey,
+  isPersistentArrivalGiftKey,
+  markPersistentArrivalGiftSeen,
   selectArrivalGiftBatch,
   type ArrivalGiftItem
 } from '~/utils/arrivalGifts'
@@ -113,6 +116,8 @@ const {
   interactionCards,
   pendingQuestions,
   pendingChallenges,
+  completedQuestions,
+  completedChallenges,
   wishPool
 } = useWishcraftStore()
 
@@ -130,6 +135,13 @@ const visibleCards = computed(() =>
 
 const seenStorageKey = computed(
   () => `wishcraft:arrival-seen:${currentSpaceId.value || 'local'}:${authUser.value?.id || activePlayerId.value}`
+)
+
+const persistentSeenStorageKey = computed(() =>
+  getArrivalPersistentSeenStorageKey(
+    currentSpaceId.value || 'local',
+    authUser.value?.id || activePlayerId.value
+  )
 )
 
 function setCardRef(key: string, el: HTMLElement | null) {
@@ -152,14 +164,30 @@ function clearAllTimers() {
 
 function readSeenKeys(): Set<string> {
   if (typeof window === 'undefined') return new Set()
+  const set = new Set<string>()
   try {
     const raw = window.sessionStorage.getItem(seenStorageKey.value)
-    if (!raw) return new Set()
-    const arr = JSON.parse(raw)
-    return new Set(Array.isArray(arr) ? arr : [])
+    if (raw) {
+      const arr = JSON.parse(raw)
+      if (Array.isArray(arr)) {
+        for (const k of arr) set.add(k)
+      }
+    }
   } catch {
-    return new Set()
+    // ignore
   }
+  try {
+    const rawPersistent = window.localStorage.getItem(persistentSeenStorageKey.value)
+    if (rawPersistent) {
+      const arr = JSON.parse(rawPersistent)
+      if (Array.isArray(arr)) {
+        for (const k of arr) set.add(k)
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return set
 }
 
 function saveSeenKeys(keys: string[]) {
@@ -170,6 +198,13 @@ function saveSeenKeys(keys: string[]) {
     window.sessionStorage.setItem(seenStorageKey.value, JSON.stringify(Array.from(set).slice(-120)))
   } catch {
     // ignore storage errors
+  }
+  const spaceKey = currentSpaceId.value || 'local'
+  const userKey = authUser.value?.id || activePlayerId.value
+  for (const k of keys) {
+    if (isPersistentArrivalGiftKey(k)) {
+      markPersistentArrivalGiftSeen(spaceKey, userKey, k)
+    }
   }
 }
 
@@ -355,6 +390,8 @@ const allGifts = computed(() =>
     interactionCards: interactionCards.value,
     pendingQuestions: pendingQuestions.value,
     pendingChallenges: pendingChallenges.value,
+    completedQuestions: completedQuestions.value,
+    completedChallenges: completedChallenges.value,
     wishPool: wishPool.value
   })
 )

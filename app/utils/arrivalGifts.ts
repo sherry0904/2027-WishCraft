@@ -49,6 +49,19 @@ export interface ArrivalGiftSource {
     acceptedBy: ('A' | 'B')[]
     submissions: { A?: { note: string }; B?: { note: string } }
   }>
+  completedQuestions?: Array<{
+    id: string
+    date: string
+    prompt: string
+    answers: { A?: string; B?: string }
+    answeredAt?: { A?: string; B?: string }
+  }>
+  completedChallenges?: Array<{
+    id: string
+    date: string
+    prompt: string
+    submissions: { A?: { note: string; doneAt?: string }; B?: { note: string; doneAt?: string } }
+  }>
   wishPool: Array<{
     id: string
     authorId: 'A' | 'B'
@@ -179,6 +192,47 @@ export function buildArrivalGifts(src: ArrivalGiftSource): ArrivalGiftItem[] {
     }
   }
 
+  // 4b. 對方今天剛接力完成的支線問答與挑戰（通知先完成的一方雙方已解鎖）
+  for (const q of src.completedQuestions || []) {
+    if (q.answers[meId] && q.answers[partnerId] && q.answeredAt?.[partnerId] === src.today) {
+      const isToday = q.date === src.today
+      gifts.push({
+        key: `question-unlocked:${q.id}`,
+        kind: 'sidequest',
+        target: isToday ? 'orb' : 'album',
+        albumTab: isToday ? undefined : 'campfire',
+        orbTab: isToday ? 'question' : undefined,
+        accent: 'amber',
+        badge: '問答解鎖',
+        title: `${partnerName} 回覆了問答，快看雙方答案！`,
+        preview: truncatePreview(`「${q.prompt}」`),
+        targetLabel: isToday ? '今日營火支線' : '旅途紀念冊 · 支線冊'
+      })
+    }
+  }
+
+  for (const c of src.completedChallenges || []) {
+    if (
+      c.submissions[meId] &&
+      c.submissions[partnerId] &&
+      c.submissions[partnerId]?.doneAt === src.today
+    ) {
+      const isToday = c.date === src.today
+      gifts.push({
+        key: `challenge-unlocked:${c.id}`,
+        kind: 'sidequest',
+        target: isToday ? 'orb' : 'album',
+        albumTab: isToday ? undefined : 'campfire',
+        orbTab: isToday ? 'challenge' : undefined,
+        accent: 'sage',
+        badge: '挑戰解鎖',
+        title: `${partnerName} 完成了小挑戰，快看雙方紀錄！`,
+        preview: truncatePreview(`「${c.prompt}」`),
+        targetLabel: isToday ? '今日營火支線' : '旅途紀念冊 · 支線冊'
+      })
+    }
+  }
+
   // 5. 許願池新心願待回應
   for (const w of src.wishPool) {
     if (!w.fulfilled && w.authorId !== meId && !w.resonatedBy.includes(meId)) {
@@ -197,6 +251,28 @@ export function buildArrivalGifts(src: ArrivalGiftSource): ArrivalGiftItem[] {
   }
 
   return gifts
+}
+
+export function isPersistentArrivalGiftKey(key: string): boolean {
+  return key.startsWith('question-unlocked:') || key.startsWith('challenge-unlocked:')
+}
+
+export function getArrivalPersistentSeenStorageKey(spaceId: string, userKey: string): string {
+  return `wishcraft:arrival-unlocked-seen:${spaceId || 'local'}:${userKey}`
+}
+
+export function markPersistentArrivalGiftSeen(spaceId: string, userKey: string, key: string): void {
+  if (typeof window === 'undefined' || !key) return
+  try {
+    const storageKey = getArrivalPersistentSeenStorageKey(spaceId, userKey)
+    const raw = window.localStorage.getItem(storageKey)
+    const arr = raw ? JSON.parse(raw) : []
+    const set = new Set<string>(Array.isArray(arr) ? arr : [])
+    set.add(key)
+    window.localStorage.setItem(storageKey, JSON.stringify(Array.from(set).slice(-80)))
+  } catch {
+    // ignore storage errors
+  }
 }
 
 export function selectArrivalGiftBatch(

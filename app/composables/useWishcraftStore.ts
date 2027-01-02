@@ -13,6 +13,7 @@ import { buildEvenlySpacedStages, formatStageTargetLabel, getGoalTypeConfig } fr
 import { hasDuplicateHabitTitle } from '~/config/presets'
 import { getMapTheme, getThemeStation } from '~/config/mapThemes'
 import { summarizeAnnualPlayerSeasons } from '~/utils/annualRecapPoster'
+import { markPersistentArrivalGiftSeen } from '~/utils/arrivalGifts'
 import type {
   BiomeStation,
   DailyChallengeRecord,
@@ -1926,7 +1927,7 @@ export function useWishcraftStore() {
     hasOpenedTodayOrb.value = true
   }
 
-  function syncQuestionToSupabase(target: DailyQuestionRecord) {
+  async function syncQuestionToSupabase(target: DailyQuestionRecord) {
     if (!sync.client || !sync.authUser.value || !sync.currentSpaceId.value) return
     const answersDb: Record<string, string> = {}
     const answeredAtDb: Record<string, string> = {}
@@ -1936,7 +1937,7 @@ export function useWishcraftStore() {
       if (uid && target.answeredAt?.[slot]) answeredAtDb[uid] = target.answeredAt[slot]!
     }
     const promptIndex = Math.max(0, DAILY_QUESTIONS_365.indexOf(target.prompt))
-    sync.client
+    const { data } = await sync.client
       .from('daily_questions')
       .upsert(
         {
@@ -1951,9 +1952,7 @@ export function useWishcraftStore() {
       )
       .select('id')
       .single()
-      .then(({ data }) => {
-        if (data?.id) target.id = data.id
-      })
+    if (data?.id) target.id = data.id
   }
 
   async function syncChallengeToSupabase(target: DailyChallengeRecord, newPhotoDataUrl?: string) {
@@ -2011,16 +2010,41 @@ export function useWishcraftStore() {
     target.answers[activePlayerId.value] = answer.trim()
     if (!target.answeredAt) target.answeredAt = {}
     target.answeredAt[activePlayerId.value] = getRecentDate(0)
-    syncQuestionToSupabase(target)
 
     const bothAnswered = Boolean(target.answers.A) && Boolean(target.answers.B)
+    const pushTitle = bothAnswered
+      ? `${me.value.name} 回覆了營火問答，已解鎖雙方答案！`
+      : `${me.value.name} 回答了今日營火問答`
+    const pushBody = bothAnswered
+      ? `「${target.prompt.slice(0, 32)}…」快來看看對方寫了什麼`
+      : `「${target.prompt.slice(0, 32)}…」快來答題解鎖`
+
     if (bothAnswered) {
       fireWarmConfetti()
       showToast(`雙方都作答完成！已解鎖 ${partner.value.name} 的回答並收入紀念冊`)
+      markPersistentArrivalGiftSeen(
+        sync.currentSpaceId.value || 'local',
+        sync.authUser.value?.id || activePlayerId.value,
+        `question-unlocked:${target.id}`
+      )
     } else {
       showToast(`已送出回答並保留至「進行中」，等待 ${partner.value.name} 解鎖`)
-      notifyPartnerBg(`${me.value.name} 回答了今日營火問答`, `「${target.prompt.slice(0, 32)}…」快來答題解鎖`)
     }
+
+    syncQuestionToSupabase(target)
+      .then(() => {
+        if (bothAnswered) {
+          markPersistentArrivalGiftSeen(
+            sync.currentSpaceId.value || 'local',
+            sync.authUser.value?.id || activePlayerId.value,
+            `question-unlocked:${target.id}`
+          )
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        notifyPartnerBg(pushTitle, pushBody)
+      })
   }
 
   // 接受今日小挑戰（只要 1 人按下收藏，就會保留在進行中等雙方完成）
@@ -2032,9 +2056,12 @@ export function useWishcraftStore() {
     if (!target) return
     if (!target.acceptedBy.includes(activePlayerId.value)) {
       target.acceptedBy.push(activePlayerId.value)
-      syncChallengeToSupabase(target)
       showToast(`已收藏這題小挑戰至紀念冊「進行中」`)
-      notifyPartnerBg(`${me.value.name} 收藏了今日小挑戰`, target.prompt.slice(0, 48))
+      syncChallengeToSupabase(target)
+        .catch(() => {})
+        .finally(() => {
+          notifyPartnerBg(`${me.value.name} 收藏了今日小挑戰`, target.prompt.slice(0, 48))
+        })
     }
   }
 
@@ -2055,16 +2082,41 @@ export function useWishcraftStore() {
       photoDataUrl,
       doneAt: getRecentDate(0)
     }
-    syncChallengeToSupabase(target, photoDataUrl)
 
     const bothDone = Boolean(target.submissions.A) && Boolean(target.submissions.B)
+    const pushTitle = bothDone
+      ? `${me.value.name} 完成了小挑戰，雙方紀錄已解鎖！`
+      : `${me.value.name} 完成了今日小挑戰`
+    const pushBody = bothDone
+      ? (photoDataUrl ? '對方還附上了照片，快來紀念冊看完整紀錄！' : '快來看看對方的挑戰紀錄並收進紀念冊')
+      : (photoDataUrl ? '對方附上了照片，快來看看並接力完成！' : '快來看看對方傳了什麼並接力完成')
+
     if (bothDone) {
       fireWarmConfetti()
       showToast('兩人都完成小挑戰！已永久收進紀念冊')
+      markPersistentArrivalGiftSeen(
+        sync.currentSpaceId.value || 'local',
+        sync.authUser.value?.id || activePlayerId.value,
+        `challenge-unlocked:${target.id}`
+      )
     } else {
       showToast(`已送出你的挑戰紀錄，保留在進行中等待 ${partner.value.name} 完成`)
-      notifyPartnerBg(`${me.value.name} 完成了今日小挑戰`, '快來看看對方傳了什麼並接力完成')
     }
+
+    syncChallengeToSupabase(target, photoDataUrl)
+      .then(() => {
+        if (bothDone) {
+          markPersistentArrivalGiftSeen(
+            sync.currentSpaceId.value || 'local',
+            sync.authUser.value?.id || activePlayerId.value,
+            `challenge-unlocked:${target.id}`
+          )
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        notifyPartnerBg(pushTitle, pushBody)
+      })
   }
 
   async function updateTravelerAdmin(
